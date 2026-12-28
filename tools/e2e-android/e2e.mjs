@@ -5,8 +5,8 @@ import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, becomeRoot, displayWidth, isGone, KEYCODE_BACK, keyboardTop, muteServer, notRespondingReports, pick, pixelsPerDp,
-  press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
+  adb, becomeRoot, displayWidth, isGone, KEYCODE_BACK, keyboardTop, mutedPackets, muteServer, notRespondingReports, pick,
+  pixelsPerDp, press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
   until,
 } from './device.mjs';
 
@@ -81,12 +81,13 @@ test('sem internet, entrar diz que falta conexão; com ela, entra', async () => 
   await tap(SIGN_IN, shows(HOME));
 });
 
-test('fechado e reaberto, o app continua na conta: com rede, sem rede e com o servidor mudo', async () => {
+test('fechado e reaberto, o app continua na conta: com rede, com o servidor mudo e sem rede', async () => {
   await becomeRoot();
   const states = {
     'com rede': () => {},
-    'sem rede': setAirplaneMode,
     'servidor mudo': muteServer,
+    // Por último: a rede demora a voltar, e sem ela o servidor mudo não seria testado.
+    'sem rede': setAirplaneMode,
   };
   for (const [state, change] of Object.entries(states)) {
     closeApp();
@@ -98,6 +99,7 @@ test('fechado e reaberto, o app continua na conta: com rede, sem rede e com o se
       const seconds = (Date.now() - start) / 1000;
       report(`${state}: abriu em ${seconds.toFixed(1)} s, contando a leitura da tela`);
       assert.ok(shows(HOME)(screen), `${state}: a conta deveria continuar`);
+      if (state === 'servidor mudo') assert.ok(mutedPackets() > 0, 'o app deveria ter procurado o servidor');
       // RNF-03. Sem o limite, o SDK esperaria 60 s.
       assert.ok(seconds <= 10, `${state}: demorou ${seconds.toFixed(1)} s`);
     } finally {
