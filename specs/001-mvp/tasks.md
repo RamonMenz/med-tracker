@@ -34,7 +34,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-201** 🤖 `firestore.rules`, índices, caminhos, tipos e schemas Zod. *Pronto quando* os schemas aceitam e recusam os mesmos casos que as rules.
 - [x] **T-202** 🤖 Testes das rules e job no CI. *Pronto quando* RP-01 a RP-07 e RN-01 a RN-19 passam, e tirar uma condição da rule faz algum falhar.
 - [x] **T-203** 🤖 Domínio da agenda. *Pronto quando* passam os casos 1 a 6 e 10 do [plano §9](./plan.md#9-testes).
-- [ ] **T-204** 🤖 `planReminders`. *Pronto quando* passam os casos 7 a 9, inclusive com agendas ao acaso.
+- [x] **T-204** 🤖 `planReminders`. *Pronto quando* passam os casos 7 a 9, inclusive com agendas ao acaso.
 - [ ] **T-205** 👤 Publicar rules e índice no projeto de teste. *Pronto quando* o console mostra a versão e o índice ativos.
 
 **Fase pronta quando:** as regras de negócio existem e estão testadas, sem nenhuma tela.

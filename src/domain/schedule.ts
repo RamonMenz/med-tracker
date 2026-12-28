@@ -30,7 +30,7 @@ export function scheduleInForce(versions: Schedule[], day: LocalDay, time: Local
 }
 
 /** O Luxon conta a partir de segunda-feira; aqui, 1 é domingo. */
-const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc' }).weekday % 7) + 1;
+export const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc' }).weekday % 7) + 1;
 
 function hasSlot({ times, weekdays, endDate }: Schedule, day: LocalDay, time: LocalTime): boolean {
   return (
@@ -40,6 +40,12 @@ function hasSlot({ times, weekdays, endDate }: Schedule, day: LocalDay, time: Lo
   );
 }
 
+/** Versão que pede uma dose neste dia e horário, se houver. As versões são de um remédio só. */
+export function scheduleWithDose(versions: Schedule[], day: LocalDay, time: LocalTime): Schedule | null {
+  const version = scheduleInForce(versions, day, time);
+  return version && hasSlot(version, day, time) ? version : null;
+}
+
 /** Instante de um horário local. O que não existe, porque o relógio adiantou, vai para depois do salto: 02:30 → 03:30. */
 export function instantOf(day: LocalDay, time: LocalTime, timeZone: string): Date {
   const moment = DateTime.fromISO(`${day}T${time}`, { zone: timeZone });
@@ -47,18 +53,24 @@ export function instantOf(day: LocalDay, time: LocalTime, timeZone: string): Dat
   return moment.toJSDate();
 }
 
+export function groupBy<Key, Item>(items: Item[], keyOf: (item: Item) => Key): Map<Key, Item[]> {
+  const groups = new Map<Key, Item[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
 /** Doses previstas de um dia, de todos os remédios, por horário. */
 export function expectedDoses(versions: Schedule[], day: LocalDay, timeZone: string): ExpectedDose[] {
-  const byMedication = new Map<string, Schedule[]>();
-  for (const version of versions) {
-    byMedication.set(version.medicationId, [...(byMedication.get(version.medicationId) ?? []), version]);
-  }
-
-  const doses = [...byMedication].flatMap(([medicationId, ownVersions]) => {
+  const doses = [...groupBy(versions, (version) => version.medicationId)].flatMap(([medicationId, ownVersions]) => {
     const times = new Set(ownVersions.flatMap((version) => version.times));
     return [...times].flatMap((slotTime) => {
-      const version = scheduleInForce(ownVersions, day, slotTime);
-      if (!version || !hasSlot(version, day, slotTime)) return [];
+      const version = scheduleWithDose(ownVersions, day, slotTime);
+      if (!version) return [];
       return {
         id: doseIdFor(medicationId, day, slotTime),
         medicationId,

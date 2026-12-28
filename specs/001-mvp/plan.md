@@ -104,7 +104,11 @@ Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa d
 | Algum remédio com início futuro ou data de fim | **Com data:** um por dia | Vai até o limite abaixo |
 | Exceção pendente: dose já registrada antes da hora ou horário inexistente à frente | **Com data**, até a exceção passar e o app ser aberto | Vai até o limite abaixo |
 
-**Limite dos avisos com data:** `dias = min(60, (400 − avisos repetidos) ÷ horários com data)`. Com 24 horários, o máximo da spec, sobram 16 dias; com até 4, são 60. Calculado para todas as combinações de 1 a 24 horários com data. O último aviso do período, se ainda houver tratamento, diz "Abra o app para continuar recebendo os lembretes".
+**Limite dos avisos com data:** 60 dias, contando hoje, e no máximo 400 avisos somando os repetidos. Se não couber tudo, ficam os mais próximos. Com 24 horários por dia, o máximo da spec, sobram pelo menos 16 dias; com até 4 horários com data, são os 60. Conferido em teste para 1 a 24 horários com data (T-204).
+
+**O último aviso com data de cada horário**, se ainda houver tratamento, diz "Abra o app para continuar recebendo os lembretes". É um por horário porque eles podem acabar em dias diferentes.
+
+**Limite aceito:** um remédio cujo primeiro dia fica depois dos 60 dias só entra no plano quando o app for aberto mais perto da data.
 
 **Por que não usar só avisos repetidos:** um tratamento encerrado continuaria tocando se o app não fosse aberto (SEG-07). **Por que não usar só avisos com data:** um remédio contínuo ficaria mudo depois do limite.
 
