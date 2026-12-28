@@ -19,8 +19,8 @@ const HOUR = 60 * MINUTE;
 const letters = (count: number) => 'ç'.repeat(count);
 const times = (count: number) => Array.from({ length: count }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
 
-const medication = { name: 'Remédio A', note: null, status: 'active' };
-const schedule = {
+export const validMedication = { name: 'Remédio A', note: null, status: 'active' };
+export const validSchedule = {
   medicationId: MEDICATION_ID,
   kind: 'fixed',
   doseLabel: '1 comprimido',
@@ -38,21 +38,24 @@ function build(base: Record<string, unknown>, change: Record<string, unknown>) {
   return Object.fromEntries(Object.entries({ ...base, ...change }).filter(([, value]) => value !== undefined));
 }
 
+export const validDose = (now: Date) => ({
+  medicationId: MEDICATION_ID,
+  medicationName: 'Remédio A',
+  doseLabel: '1 comprimido',
+  day: '2026-12-28',
+  slotTime: '08:00',
+  scheduledFor: new Date(now.getTime() - HOUR),
+  status: 'taken',
+  takenAt: new Date(now.getTime() - HOUR),
+  timeZone: 'America/Sao_Paulo',
+  note: null,
+});
+export const AS_NEEDED = { slotTime: null, scheduledFor: null };
+
 export function documentCases(now: Date): DocumentCase[] {
   const fromNow = (ms: number) => new Date(now.getTime() + ms);
-  const dose = {
-    medicationId: MEDICATION_ID,
-    medicationName: 'Remédio A',
-    doseLabel: '1 comprimido',
-    day: '2026-12-28',
-    slotTime: '08:00',
-    scheduledFor: fromNow(-HOUR),
-    status: 'taken',
-    takenAt: fromNow(-HOUR),
-    timeZone: 'America/Sao_Paulo',
-    note: null,
-  };
-  const asNeeded = { slotTime: null, scheduledFor: null, id: 'gerado' };
+  const dose = validDose(now);
+  const asNeeded = { ...AS_NEEDED, id: 'gerado' };
 
   const accepts = (kind: DocumentCase['kind'], base: Record<string, unknown>) => (name: string, change = {}) => ({
     name, kind, isAccepted: true, data: build(base, change),
@@ -60,14 +63,16 @@ export function documentCases(now: Date): DocumentCase[] {
   const refuses = (kind: DocumentCase['kind'], base: Record<string, unknown>) => (name: string, change: object) => ({
     name, kind, isAccepted: false, data: build(base, { ...change }),
   });
+  const withoutEachField = (refuse: ReturnType<typeof refuses>, base: object) =>
+    Object.keys(base).map((field) => refuse(`sem o campo ${field}`, { [field]: undefined }));
   const withDoseId = (doseCase: DocumentCase): DocumentCase => {
     const { medicationId, day, slotTime } = doseCase.data;
     const id = doseCase.data.id ?? doseIdFor(String(medicationId), String(day), String(slotTime));
     return { ...doseCase, data: { ...doseCase.data, id } };
   };
 
-  const [goodMedication, badMedication] = [accepts('medication', medication), refuses('medication', medication)];
-  const [goodSchedule, badSchedule] = [accepts('schedule', schedule), refuses('schedule', schedule)];
+  const [goodMedication, badMedication] = [accepts('medication', validMedication), refuses('medication', validMedication)];
+  const [goodSchedule, badSchedule] = [accepts('schedule', validSchedule), refuses('schedule', validSchedule)];
   const [goodDose, badDose] = [accepts('dose', dose), refuses('dose', dose)];
   const [goodConsent, badConsent] = [accepts('consent', { version: '1' }), refuses('consent', { version: '1' })];
 
@@ -81,11 +86,12 @@ export function documentCases(now: Date): DocumentCase[] {
     badMedication('nome vazio', { name: '' }),
     badMedication('nome com 81 letras', { name: letters(81) }),
     badMedication('nome que não é texto', { name: 10 }),
-    badMedication('sem nome', { name: undefined }),
+    badMedication('nome em lista', { name: ['Remédio A'] }),
     badMedication('observação com 281 letras', { note: letters(281) }),
-    badMedication('sem o campo da observação', { note: undefined }),
+    badMedication('observação em lista', { note: ['com água'] }),
     badMedication('situação desconhecida', { status: 'stopped' }),
     badMedication('campo extra', { color: 'azul' }),
+    ...withoutEachField(badMedication, validMedication),
 
     goodSchedule('horários fixos todos os dias'),
     goodSchedule('horários fixos em alguns dias, com fim', { weekdays: [2, 4, 6], endDate: '2027-01-05' }),
@@ -113,12 +119,16 @@ export function documentCases(now: Date): DocumentCase[] {
     badSchedule('dia da semana 8', { weekdays: [8] }),
     badSchedule('dia da semana repetido', { weekdays: [2, 2] }),
     badSchedule('nenhum dia da semana', { weekdays: [] }),
+    badSchedule('dias da semana que não são lista', { weekdays: '2' }),
     badSchedule('intervalo em horários fixos', { intervalHours: 12 }),
     badSchedule('a cada 5 horas', { ...interval, intervalHours: 5 }),
+    badSchedule('a cada 3 horas, que também fecha o dia', { ...interval, intervalHours: 3, times: times(8) }),
+    badSchedule('a cada 8 horas com um horário inválido', { ...interval, times: ['06:00', '14:00', '25:00'] }),
     badSchedule('a cada 8 horas com dois horários', { ...interval, times: ['06:00', '14:00'] }),
     badSchedule('a cada 8 horas em alguns dias', { ...interval, weekdays: [2] }),
     badSchedule('intervalo sem dizer de quanto', { ...interval, intervalHours: null }),
     badSchedule('se necessário com horário', { kind: 'asNeeded' }),
+    badSchedule('se necessário com texto vazio nos horários', { ...withoutTimes, kind: 'asNeeded', times: '' }),
     badSchedule('encerrada com dias da semana', { ...withoutTimes, kind: 'stopped', weekdays: [2] }),
     badSchedule('encerrada com intervalo', { ...withoutTimes, kind: 'stopped', intervalHours: 8 }),
     badSchedule('sem quantidade', { doseLabel: '' }),
@@ -126,11 +136,13 @@ export function documentCases(now: Date): DocumentCase[] {
     badSchedule('início sem horário', { effectiveFrom: '2026-12-28' }),
     badSchedule('início com espaço no lugar do T', { effectiveFrom: '2026-12-28 00:00' }),
     badSchedule('início no mês 13', { effectiveFrom: '2026-13-01T00:00' }),
+    badSchedule('início às 25:00', { effectiveFrom: '2026-12-28T25:00' }),
+    badSchedule('início com texto a mais', { effectiveFrom: '2026-12-28T00:00T00:00' }),
     badSchedule('fim antes do início', { endDate: '2026-12-27' }),
     badSchedule('fim que não é data', { endDate: 'amanhã' }),
     badSchedule('sem remédio', { medicationId: '' }),
     badSchedule('campo extra', { reminder: true }),
-    badSchedule('sem o campo do fim', { endDate: undefined }),
+    ...withoutEachField(badSchedule, validSchedule),
 
     ...[
       goodDose('dose tomada'),
@@ -153,6 +165,7 @@ export function documentCases(now: Date): DocumentCase[] {
       badDose('dia que não existe no calendário', { day: '2026-12-32' }),
       badDose('situação desconhecida', { status: 'forgotten' }),
       badDose('hora que não é data', { takenAt: '08:10' }),
+      badDose('instante previsto que não é data', { scheduledFor: '08:00' }),
       badDose('sem o nome do remédio', { medicationName: '' }),
       badDose('sem a quantidade', { doseLabel: '' }),
       badDose('sem fuso', { timeZone: '' }),
@@ -160,13 +173,14 @@ export function documentCases(now: Date): DocumentCase[] {
       badDose('observação com 281 letras', { note: letters(281) }),
       badDose('observação com 141 emojis', { note: '💊'.repeat(141) }),
       badDose('campo extra', { mood: 'bem' }),
+      ...withoutEachField(badDose, dose),
     ].map(withDoseId),
 
     goodConsent('aceite'),
     goodConsent('versão no limite', { version: letters(32) }),
     badConsent('versão vazia', { version: '' }),
     badConsent('versão com 33 letras', { version: letters(33) }),
-    badConsent('sem versão', { version: undefined }),
     badConsent('campo extra no aceite', { name: 'Pessoa' }),
+    ...withoutEachField(badConsent, { version: '1' }),
   ];
 }

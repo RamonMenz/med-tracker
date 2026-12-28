@@ -47,3 +47,36 @@ jobs:
       - name: Testes
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test -- --ci
+
+  rules:
+    # Este nome também é para a proteção das branches exigir.
+    name: Regras do banco (emulador do Firestore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # A versão do emulador vem do firebase-tools, travado no package-lock.json.
+      - name: Cache do emulador do Firestore
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testar as regras
+        run: npm run test:rules
