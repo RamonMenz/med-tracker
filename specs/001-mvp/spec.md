@@ -281,7 +281,7 @@ Só entrariam com nova spec, revisão de profissional de saúde e análise regul
 | Estoque | Exige conta por unidade e conciliação entre aparelhos |
 | Dependentes e cuidador | Muda as rules e o consentimento |
 | Intervalos que não dividem o dia, dias alternados, mensal | Precisam de outro cálculo de agenda |
-| Quantidade diferente por horário | Contorno: cadastrar duas vezes, com quantidades diferentes (A-07) |
+| Quantidade diferente por horário | Contorno: cadastrar duas vezes, com quantidades diferentes (DEC-28) |
 | Segundo aviso automático | O botão de adiar cobre o caso principal |
 | iOS, push e lembretes na Web | Custo e plano Spark |
 | Voz, fotografia e OCR | Experimentos do Aferi que não devem ser trazidos |
