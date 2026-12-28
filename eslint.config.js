@@ -47,6 +47,11 @@ module.exports = defineConfig([
     rules: { 'expo/no-dynamic-env-var': 'off' },
   },
   {
+    // Roda no navegador, fora da página (service worker).
+    files: ['public/app-sw.js'],
+    languageOptions: { globals: { self: 'readonly', caches: 'readonly' } },
+  },
+  {
     files: ['app/**'],
     rules: { 'no-restricted-imports': ['error', { paths: [SYSTEM_SCHEME], patterns: [FIREBASE] }] },
   },

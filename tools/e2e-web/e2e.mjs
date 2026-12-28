@@ -1,7 +1,7 @@
 // Abre a versão Web no Chromium, contra o emulador de login. Uso: ver README.md.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -74,6 +74,25 @@ after(async () => {
 const signIn = (page) => page.getByRole('button', { name: 'Entrar com o Google' });
 const home = (page) => page.getByRole('heading', { name: 'App em construção' });
 
+async function waitUntil(description, isDone, timeout = 15_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await isDone()) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.fail(`tempo esgotado: ${description}`);
+}
+
+/** Endereços que o navegador guardou para abrir sem internet. */
+const savedFiles = (page) =>
+  page.evaluate(async () => {
+    const files = [];
+    for (const name of await caches.keys()) {
+      for (const { url } of await (await caches.open(name)).keys()) files.push(new URL(url).pathname);
+    }
+    return files.sort();
+  });
+
 /** Navegador novo, sem nada guardado. No fim, nenhum erro e nenhum pedido para fora do computador. */
 async function withPage(run) {
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'pt-BR' });
@@ -136,3 +155,100 @@ test('com o servidor de login fora do ar ou mudo, o app abre em até 10 s na mes
       await context.unroute(AUTH_EMULATOR);
     }
   }));
+
+test('fechada e reaberta sem internet, a página abre na mesma conta', () =>
+  withPage(async ({ context, page }) => {
+    await signIn(page).click();
+    await home(page).waitFor();
+    // A cópia começa 10 s depois da primeira abertura.
+    await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
+    const files = await savedFiles(page);
+    assert.ok(files.length > 1);
+    assert.deepEqual(files.filter((file) => file !== '/' && !file.startsWith('/_expo/static/')), [], 'só arquivos do app');
+
+    await page.close();
+    await context.setOffline(true);
+    const reopened = await context.newPage();
+    await reopened.goto(`${origin}/sign-in`);
+    await home(reopened).waitFor({ timeout: 10_000 });
+  }));
+
+test('o app guardado no navegador não prende ninguém numa versão antiga ou quebrada', async () => {
+  const worker = readFileSync('public/app-sw.js');
+  const site = { version: 1, isDown: false, isIncomplete: false, scriptDelay: 0, isMute: false };
+  const script = (version) => `/_expo/static/js/v${version}.js`;
+  const fakeSite = createServer(async (request, response) => {
+    const { version, isDown, isIncomplete, scriptDelay, isMute } = site;
+    if (isMute) return;
+    const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
+    if (isDown) send(500, 'text/html', 'erro');
+    else if (request.url === '/app-sw.js') send(200, 'text/javascript', worker);
+    else if (request.url === '/politica.html') send(200, 'text/html', 'política');
+    else if (!request.url.startsWith('/_expo/')) send(200, 'text/html', `<p id="v"></p><script src="${script(version)}"></script>`);
+    // Só a versão publicada está no servidor.
+    else if (request.url !== script(version) || isIncomplete) send(404, 'text/plain', '');
+    else {
+      await new Promise((resolve) => setTimeout(resolve, scriptDelay));
+      const code = `document.getElementById('v').textContent = 'v${version}'; navigator.serviceWorker.register('/app-sw.js');`;
+      send(200, 'text/javascript', code);
+    }
+  });
+  await new Promise((resolve) => fakeSite.listen(0, '127.0.0.1', resolve));
+  const context = await browser.newContext();
+  try {
+    const address = `http://127.0.0.1:${fakeSite.address().port}`;
+    const page = await context.newPage();
+    const open = async (pathname = '/historico') => {
+      await page.goto(address + pathname);
+      return (await page.textContent('body')).trim();
+    };
+    const keeps = (...versions) => {
+      const expected = ['/', ...versions.map(script)].join();
+      return waitUntil(`arquivos guardados: ${expected}`, async () => (await savedFiles(page)).join() === expected);
+    };
+
+    assert.equal(await open(), 'v1');
+    await keeps(1);
+
+    site.version = 2;
+    assert.equal(await open(), 'v2', 'a versão nova vale já na primeira abertura');
+    await keeps(1, 2);
+
+    site.isDown = true;
+    assert.equal(await open(), 'v2', 'servidor com erro: abre a guardada');
+    site.isDown = false;
+
+    // A página nova chega ao servidor antes do arquivo dela.
+    Object.assign(site, { version: 3, isIncomplete: true });
+    assert.equal(await open(), 'v2', 'publicação pela metade: abre a última completa');
+    await context.setOffline(true);
+    assert.equal(await open(), 'v2', 'e também sem rede');
+    await context.setOffline(false);
+    site.isIncomplete = false;
+    assert.equal(await open(), 'v3');
+    await keeps(2, 3);
+
+    // Sinal fraco: a versão nova demora mais que a espera e termina de chegar com a antiga na tela.
+    Object.assign(site, { version: 4, scriptDelay: 4000 });
+    assert.equal(await open(), 'v3', 'enquanto a nova não chega, vale a guardada');
+    await keeps(3, 4);
+    site.scriptDelay = 0;
+    assert.equal(await open(), 'v4');
+
+    assert.equal(await open('/politica.html'), 'política', 'arquivo do site não vira tela do app');
+
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin: address, quotaSize: 1 });
+    site.version = 5;
+    assert.equal(await open(), 'v5', 'navegador sem espaço: a versão nova abre pela rede');
+
+    site.isMute = true;
+    const start = Date.now();
+    assert.equal(await open(), 'v4', 'servidor mudo: abre a guardada');
+    assert.ok(Date.now() - start < 8000, 'em poucos segundos');
+  } finally {
+    await context.close();
+    fakeSite.closeAllConnections();
+    fakeSite.close();
+  }
+});
