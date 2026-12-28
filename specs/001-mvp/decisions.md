@@ -4,7 +4,7 @@ Fato, hipótese e decisão ficam separados. Uma decisão não é apagada: outra 
 
 ## 1. Decisões tomadas
 
-### 1.1 Aprovadas pelo autor em 28/12/2026
+### 1.1 Perguntas respondidas antes das specs, em 28/12/2026
 
 | ID | Decisão | Motivo |
 |---|---|---|
@@ -23,11 +23,11 @@ Fato, hipótese e decisão ficam separados. Uma decisão não é apagada: outra 
 | DEC-13 | Projeto pessoal, sem prazo | — |
 | DEC-14 | Adiar por 15 minutos fixos; CSV entra e PDF não | Escopo pequeno |
 
-### 1.2 Propostas desta spec, para o autor revisar
+### 1.2 Propostas desta spec, aprovadas pelo autor em 28/12/2026
 
-Surgiram ao escrever e não estavam nas perguntas. Aprovar o PR as aprova.
+Surgiram ao escrever e não estavam nas perguntas.
 
-| ID | Proposta | Alternativa |
+| ID | Decisão | Alternativa descartada |
 |---|---|---|
 | DEC-20 | A agenda é feita de versões que não mudam | Editar no lugar, o que reescreveria o passado |
 | DEC-21 | Lembretes ligados e nome na notificação valem **por aparelho** | Guardar na conta, como no Aferi |
@@ -37,7 +37,7 @@ Surgiram ao escrever e não estavam nas perguntas. Aprovar o PR as aprova.
 | DEC-25 | Avisos repetidos para uso contínuo e com data para tratamentos com fim | Só um dos dois tipos ([plano §3.2](./plan.md#32-plano-de-avisos)) |
 | DEC-26 | Até 12 horários por remédio e 24 por dia | Limites maiores reduzem os dias agendados |
 | DEC-27 | Apagar remédio ou conta exige internet | Exclusão parcial sem rede |
-| DEC-28 | Uma quantidade por remédio, igual em todos os horários | Ver A-07 |
+| DEC-28 | Uma quantidade por remédio, igual em todos os horários. Resolve A-07 | Quantidade por horário ("1 de manhã, 2 à noite"). Contorno: cadastrar o remédio duas vezes |
 
 ## 2. Decisões em aberto
 
@@ -49,7 +49,6 @@ Surgiram ao escrever e não estavam nas perguntas. Aprovar o PR as aprova.
 | A-04 | Conferir na fonte as políticas da Play: alarmes exatos, declaração de saúde, política de privacidade | Autor e assistente | T-902 | Não publicar |
 | A-05 | Conferir na Anvisa se o app fica fora da RDC 657/2022 | Autor | Antes de qualquer divulgação | Não publicar na loja |
 | A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
-| A-07 | Quantidade diferente por horário ("1 de manhã, 2 à noite") entra no MVP? | Autor | Antes de T-201, porque muda os dados | Fica fora; cadastrar duas vezes |
 | A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
 | A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
 | A-10 | Filtrar na parte nativa o aviso de dose já registrada? | T-106 responde | T-601 | Fica o limite de B-21 |
