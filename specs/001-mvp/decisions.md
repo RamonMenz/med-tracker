@@ -51,7 +51,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
 | A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
 | A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
-| A-10 | Filtrar na parte nativa o aviso de dose já registrada? | T-106 responde | T-601 | Fica o limite de B-21 |
+| A-10 | Filtrar na parte nativa o aviso de dose já registrada? Recomendação: **sim**. Funcionou no emulador com o app fechado ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)); falta o aparelho | Autor | T-601 | Fica o limite de B-21 |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
 
@@ -73,7 +73,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | R-06 | Nome do remédio visto na tela bloqueada | Exposição de saúde | RF-35, com a escolha antes de ligar |
 | R-07 | Exclusão que não apaga tudo | Violação de privacidade | RF-04, T-305 lê o banco depois |
 | R-08 | Módulo nativo quebra com atualização do Expo | Adiar e fuso param | T-802; biblioteca com versão fixa |
-| R-09 | Limite real de alarmes menor que o suposto | Avisos faltando | Teto de 400; T-106 |
+| R-09 | Passar de 500 alarmes: o Android recusa os novos e também refazer os que existem | Avisos faltando ou na hora do fuso antigo | Teto de 400, conferido antes de agendar |
 | R-10 | Cota gratuita esgotada | App só com dados locais até o dia seguinte | Janela curta; T-705 |
 | R-11 | Loja ou Anvisa exigirem mais do que o previsto | Publicação adiada | A-04, A-05; o APK próprio não depende disso |
 | R-12 | Código copiado do Aferi traz defeito já corrigido lá depois | Defeito repetido | Copiar da `staging` atual, com os testes, e citar a origem no PR |
@@ -86,14 +86,15 @@ Surgiram ao escrever e não estavam nas perguntas.
 |---|---|
 | Código e registro do Aferi | Lidos no repositório, em 28/12/2026 |
 | Rules do modelo de dados | **Executadas** no emulador do Firestore: 13 testes, 0 falhas |
-| `expo-notifications` 57.0.7 | Código do pacote lido |
-| Horário de verão no gatilho diário | Lógica **reproduzida** em Java no computador; falta ver no Android (T-106) |
+| `expo-notifications` 57.0.26 | Código do pacote lido e prova no emulador (T-106) |
+| Horário de verão no gatilho diário | **Visto** no emulador (T-106); corrige o que o Java do computador indicava |
 | Alarmes no Android | Documentação oficial lida |
 | App e peças de tela no Android | **Executados** no emulador, Android 14 (T-105); falta um aparelho |
-| Limite de 500 alarmes | Só relatos; falta provar (T-106) |
+| Limite de 500 alarmes | **Provado** no emulador com Android 14 (T-106); sem fonte oficial |
 | Políticas da Play e Anvisa | Só trechos de busca; as páginas não abriram neste ambiente |
-| Botão de ação com o app fechado pela biblioteca | Consta no histórico de versões dela; não testado |
-| Login e avisos sem `google-services.json` | Hipótese (T-106 e T-302) |
+| Botão de ação com o app fechado pela biblioteca | **Provado** no emulador com o serviço próprio que estende o dela (T-106) |
+| Avisos sem `google-services.json` | **Provado** no emulador (T-106) |
+| Login sem `google-services.json` | Hipótese (T-302) |
 | Cota diária | Estimativa (T-705) |
 
 No Aferi, quase tudo do Android foi conferido em **emulador**. O comportamento em aparelho, sobretudo a economia de energia dos fabricantes, é a maior incerteza deste projeto.

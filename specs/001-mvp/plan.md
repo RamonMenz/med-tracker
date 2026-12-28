@@ -86,12 +86,13 @@ Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa d
 |---|---|---|
 | Em economia de energia, os alarmes de um app podem ficar a cerca de 15 min uns dos outros | Documentação do `AlarmManager` | **Um aviso por horário**, com todos os remédios. Horários com poucos minutos de diferença podem atrasar |
 | No Android 14 ou mais novo, `SCHEDULE_EXACT_ALARM` vem negada em instalação nova; retirá-la apaga os alarmes exatos | Documentação do Android | Pedir com explicação; sem ela, agendar inexato e avisar |
-| O gatilho diário e o semanal repetem para sempre e não pulam um dia | Código do `expo-notifications` 57.0.7 | Tratamento com fim precisa de avisos com data |
+| O gatilho diário e o semanal repetem para sempre e não pulam um dia | Código do `expo-notifications` 57.0.26 | Tratamento com fim precisa de avisos com data |
 | O aviso com data que venceu com o celular desligado é descartado | Mesmo código | A tela Hoje mostra as doses sem registro (B-06) |
-| A biblioteca refaz a agenda ao reiniciar e atualizar, mas não ao mudar o fuso | Mesmo código | Módulo próprio |
-| O receptor de fuso do Aferi só recalcula avisos que repetem; o aviso com data guarda um instante fixo | `TimeZoneReceiver.kt` e `DateTrigger` | O módulo novo precisa **recalcular** os avisos com data |
-| No dia em que o relógio adianta, o gatilho diário das 02:30 tocaria às 01:30 **e** às 03:30, e no dia seguinte às 03:30 | Mesma lógica executada em Java 21, no computador, com o fuso de Nova York | Horário inexistente nos próximos 60 dias usa avisos com data. Resta o limite de quem passar mais de 60 dias sem abrir o app |
-| Há relatos de um limite de 500 alarmes por app | Mensagem de erro relatada; **sem fonte oficial** | Teto próprio de 400, mais os adiados |
+| A biblioteca refaz a agenda ao reiniciar e atualizar, mas não ao mudar o fuso | Mesmo código, e visto no emulador (3.8) | Módulo próprio |
+| O receptor de fuso do Aferi só recalcula avisos que repetem; o aviso com data guarda um instante fixo | `TimeZoneReceiver.kt` e `DateTrigger` | O módulo novo precisa **recalcular** os avisos com data. Provado no emulador |
+| No dia em que o relógio adianta, o gatilho diário das 02:30 toca uma vez, às 03:30, como pede B-01. **No dia seguinte, toca uma hora atrasado**, às 03:30, e depois volta às 02:30 | Emulador com Android 14, no fuso de Nova York. A mesma lógica em Java 21, no computador, tocava também às 01:30: o Android faz a conta de outro jeito | Horário inexistente nos próximos 60 dias usa avisos com data. Quem passar mais de 60 dias sem abrir o app recebe um aviso uma hora atrasado |
+| O Android aceita no máximo 500 alarmes por app. O 501º é recusado com erro, e a biblioteca o guarda mesmo assim | Emulador com Android 14; **sem fonte oficial** | Teto próprio de 400, mais os adiados |
+| Com os 500 ocupados, o Android recusa até **trocar** um alarme que já existe: na mudança de fuso, os 501 avisos guardados falharam e ficaram na hora antiga | Mesmo teste | O teto não pode ser só do cálculo: o app confere o total antes de agendar |
 
 ### 3.2 Plano de avisos
 
@@ -131,9 +132,12 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 |---|---|---|
 | `canScheduleExactAlarms` | Diz se a permissão existe | Nenhuma |
 | `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
-| `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados |
+| `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados. Trabalha fora da thread principal |
+| Receptor de reinício e atualização | Refaz a agenda depois de ligar o celular ou atualizar o app | Novo. Substitui o da biblioteca, que manteria o instante antigo se o fuso mudasse com o celular desligado |
 
-**Limite conhecido:** ao viajar para oeste, o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. Ao tocar, a tela mostra "Tomada". Filtrar o aviso na parte nativa, na hora de mostrar, é a alternativa avaliada em T-106 ([A-10](./decisions.md#2-decisões-em-aberto)).
+**Viagem para oeste:** o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. A prova mostrou que dá para filtrar esse aviso na parte nativa, na hora de mostrar, com o app fechado: o app grava no aparelho as doses registradas (dia e horário, sem nome) e o serviço as consulta. O filtro só conhece o que este aparelho já recebeu. Adotá-lo é a recomendação de [A-10](./decisions.md#2-decisões-em-aberto).
+
+**Viagem para leste:** o relógio pula. Um horário que ficou para trás no salto não toca; a dose aparece "Sem registro" em Hoje, como em B-06.
 
 ### 3.6 Permissões e Play Store
 
@@ -161,6 +165,22 @@ Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` 
 | Custo | Zero | Exige cartão, alerta de orçamento e manutenção |
 
 **Recomendação para o futuro:** manter o aviso local e usar o FCM só para avisar que a agenda mudou. Entrariam `functions/`, uma coleção escrita só pelo servidor, novas rules e o cálculo de horário baseado em `bp-tracker/functions/src/lib/nextRun.ts`.
+
+### 3.8 Prova dos lembretes (T-106)
+
+App descartável, com outro nome e outro pacote, na branch `chore/prova-lembretes` (não mesclada). Emulador com Android 14, `expo-notifications` 57.0.26, 28/12/2026. "App fechado" é o processo encerrado, conferido antes de cada passo. O relógio foi adiantado para perto de cada aviso, então **a prova não mede atraso por economia de energia** (T-605).
+
+| Item | Emulador | Aparelho |
+|---|---|---|
+| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Falta |
+| (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | Falta |
+| (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Falta |
+| (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Falta |
+| (d) Filtro da dose já registrada | Filtrou o aviso com data, o diário e o repetido pela viagem para oeste; o aviso de controle tocou | Falta |
+| (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Falta |
+| Horário que não existe | Ver 3.1 | Só no emulador |
+
+Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem autorização dada; o teste a concedeu por comando.
 
 ## 4. Telas
 
