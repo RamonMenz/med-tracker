@@ -5,8 +5,9 @@ import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, displayWidth, isGone, KEYCODE_BACK, keyboardTop, notRespondingReports, pick, pixelsPerDp, press, quote, readBytes,
-  readColors, readScreen, report, scrollDown, scrollUp, shell, shows, sleep, tap, until,
+  adb, becomeRoot, displayWidth, isGone, KEYCODE_BACK, keyboardTop, muteServer, notRespondingReports, pick, pixelsPerDp,
+  press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
+  until,
 } from './device.mjs';
 
 const { android, name: APP_NAME, scheme: SCHEME } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
@@ -45,9 +46,64 @@ after(() => {
   report(shell('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split('\n').slice(-40).join('\n# '));
 });
 
-test('o app abre na tela inicial', async () => {
+const SIGN_IN = 'Entrar com o Google';
+const HOME = 'App em construção';
+
+test('sem conta, o app abre na tela de entrada', async () => {
   report(openApp().trim().replaceAll('\n', '; '));
-  await until('a tela inicial aparece', shows('App em construção'), { timeout: 120_000 });
+  await until('a tela de entrada aparece', shows(SIGN_IN), { timeout: 120_000 });
+  capture('entrada');
+});
+
+test('sem os serviços do Google, entrar vira uma mensagem', async () => {
+  // O primeiro toque usa o login de verdade (tools/emulators/google.native.ts).
+  const message = 'Não foi possível entrar. Tente de novo.';
+  press(pick(readScreen(), SIGN_IN)[0]);
+  await until('a mensagem de falha', shows(message), {
+    act: (screen) => {
+      // O Android pode cobrir a tela com um aviso próprio sobre os serviços que faltam.
+      if (screen.length === 0 || shows(SIGN_IN)(screen)) return;
+      capture('servicos-do-google');
+      report(`aviso do Android: ${screen.flatMap(({ names }) => names).join(' | ')}`);
+      shell('input', 'keyevent', KEYCODE_BACK);
+    },
+  });
+});
+
+test('sem internet, entrar diz que falta conexão; com ela, entra', async () => {
+  setAirplaneMode(true);
+  try {
+    await tap(SIGN_IN, shows('Sem conexão com a internet. Verifique a rede e tente de novo.'));
+    capture('entrada-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+  await tap(SIGN_IN, shows(HOME));
+});
+
+test('fechado e reaberto, o app continua na conta: com rede, sem rede e com o servidor mudo', async () => {
+  await becomeRoot();
+  const states = {
+    'com rede': () => {},
+    'sem rede': setAirplaneMode,
+    'servidor mudo': muteServer,
+  };
+  for (const [state, change] of Object.entries(states)) {
+    closeApp();
+    change(true);
+    try {
+      const start = Date.now();
+      openApp();
+      const screen = await until(`${state}: uma das telas`, (elements) => shows(HOME)(elements) || shows(SIGN_IN)(elements));
+      const seconds = (Date.now() - start) / 1000;
+      report(`${state}: abriu em ${seconds.toFixed(1)} s, contando a leitura da tela`);
+      assert.ok(shows(HOME)(screen), `${state}: a conta deveria continuar`);
+      // RNF-03. Sem o limite, o SDK esperaria 60 s.
+      assert.ok(seconds <= 10, `${state}: demorou ${seconds.toFixed(1)} s`);
+    } finally {
+      change(false);
+    }
+  }
 });
 
 test('endereço malformado não trava o app', async () => {

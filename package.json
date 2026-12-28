@@ -18,14 +18,17 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-med-tracker \"jest --config jest.rules.config.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-med-tracker \"jest --config jest.rules.config.js\"",
+    "test:e2e:web": "firebase emulators:exec --only auth --project demo-med-tracker \"node --test tools/e2e-web/e2e.mjs\""
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-google-signin/google-signin": "^16.2.0",
     "expo": "~57.0.34",
     "expo-constants": "~57.0.25",
     "expo-linking": "~57.0.14",
     "expo-router": "~57.0.32",
+    "firebase": "^12.19.0",
     "lucide-react-native": "^1.96.0",
     "luxon": "^3.7.2",
     "nativewind": "4.2.6",
@@ -53,7 +56,6 @@
     "eslint": "^9.39.5",
     "eslint-config-expo": "~57.0.0",
     "eslint-import-resolver-typescript": "3.6.3",
-    "firebase": "^12.19.0",
     "firebase-tools": "^15.40.0",
     "jest": "29.7.0",
     "jest-expo": "~57.0.6",

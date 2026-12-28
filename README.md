@@ -7,7 +7,7 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 ## Situação
 
 - O projeto segue **Spec-Driven Development (SDD)**: primeiro as especificações, depois o código.
-- As especificações do MVP foram **aprovadas**. O código está no começo: o app abre no Android e na Web, ainda sem funcionalidades.
+- As especificações do MVP foram **aprovadas**. O código está no começo: o app abre no Android e na Web e tem a tela de entrada com o Google, ainda sem ligação com um projeto real do Firebase.
 - "med-tracker" é um nome provisório: o **nome comercial ainda não foi decidido**.
 
 ## Por onde ler
@@ -31,6 +31,7 @@ npm run lint        # regras de código
 npm run typecheck   # tipos
 npm test            # testes
 npm run test:rules  # regras do banco no emulador do Firestore; pede Java 21 ou mais novo
+npm run test:e2e:web # versão Web no Chromium, com o emulador de login; pede o Playwright (tools/e2e-web)
 ```
 
 O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).
