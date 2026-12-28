@@ -1,0 +1,124 @@
+# Decisões, riscos e glossário — 001 MVP
+
+Fato, hipótese e decisão ficam separados. Uma decisão não é apagada: outra a substitui e cita o número dela.
+
+## 1. Decisões tomadas
+
+### 1.1 Aprovadas pelo autor em 28/12/2026
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| DEC-01 | Android e Web; lembretes só no Android; sem iOS | Mesmas plataformas do Aferi; custo zero |
+| DEC-02 | Formato do GitHub Spec Kit, sem instalar a ferramenta | Arquivos simples; o Aferi também não a usa |
+| DEC-03 | MVP com horários fixos, dias da semana, a cada 4, 6, 8 ou 12 h e "se necessário" só como registro | Cobre os casos comuns sem cálculo de dose |
+| DEC-04 | Situações: tomada, pulada e sem registro | Não afirmar o que o app não sabe |
+| DEC-05 | O toque no aviso abre as doses do horário; botão "Tomei" no aviso só depois | Precisa de prova em aparelho |
+| DEC-06 | Nome do remédio na notificação ligado por padrão, com opção de esconder | Utilidade; a pessoa decide sobre a privacidade |
+| DEC-07 | Firebase no plano Spark, sem `functions/` | Sem custo recorrente |
+| DEC-08 | Dois projetos Firebase, separados do Aferi | O Aferi testava em produção (D-003) |
+| DEC-09 | Branches `main` e `staging`; o resto por PR | Como no Aferi |
+| DEC-10 | Repositório público | Proteção de branch e Actions gratuitos |
+| DEC-11 | APK próprio primeiro; `SCHEDULE_EXACT_ALARM`, não `USE_EXACT_ALARM` | Política da loja |
+| DEC-12 | Sem Crashlytics nem Sentry no MVP | Problemas do Aferi com os dois (E-120, E-189) |
+| DEC-13 | Projeto pessoal, sem prazo | — |
+| DEC-14 | Adiar por 15 minutos fixos; CSV entra e PDF não | Escopo pequeno |
+
+### 1.2 Propostas desta spec, para o autor revisar
+
+Surgiram ao escrever e não estavam nas perguntas. Aprovar o PR as aprova.
+
+| ID | Proposta | Alternativa |
+|---|---|---|
+| DEC-20 | A agenda é feita de versões que não mudam | Editar no lugar, o que reescreveria o passado |
+| DEC-21 | Lembretes ligados e nome na notificação valem **por aparelho** | Guardar na conta, como no Aferi |
+| DEC-22 | O banco não guarda nome, e-mail, foto nem fuso no perfil | Copiar, como no Aferi |
+| DEC-23 | Perto do horário (30 min), "Tomei" usa a hora atual; fora disso, o app pergunta quando foi | Sempre usar a hora atual |
+| DEC-24 | Ao mudar a agenda no dia de uma dose já registrada, a pessoa escolhe entre agora e amanhã | Valer sempre já, com risco de aviso a mais |
+| DEC-25 | Avisos repetidos para uso contínuo e com data para tratamentos com fim | Só um dos dois tipos ([plano §3.2](./plan.md#32-plano-de-avisos)) |
+| DEC-26 | Até 12 horários por remédio e 24 por dia | Limites maiores reduzem os dias agendados |
+| DEC-27 | Apagar remédio ou conta exige internet | Exclusão parcial sem rede |
+| DEC-28 | Uma quantidade por remédio, igual em todos os horários | Ver A-07 |
+
+## 2. Decisões em aberto
+
+| ID | Pergunta | Quem | Até quando | Se nada for decidido |
+|---|---|---|---|---|
+| A-01 | **Nome comercial** do app | Autor | Antes da Play Store | Segue "med-tracker", em `APP_NAME` |
+| A-02 | Confirmar o pacote `com.ramonmenz.medtracker` | Autor | T-005; **não muda depois de publicado** | Usa esse |
+| A-03 | Tipo da conta da Play (pessoal ou empresa) e data de criação | Autor | T-902 | Supor a regra mais rígida: 12 testadores por 14 dias |
+| A-04 | Conferir na fonte as políticas da Play: alarmes exatos, declaração de saúde, política de privacidade | Autor e assistente | T-902 | Não publicar |
+| A-05 | Conferir na Anvisa se o app fica fora da RDC 657/2022 | Autor | Antes de qualquer divulgação | Não publicar na loja |
+| A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
+| A-07 | Quantidade diferente por horário ("1 de manhã, 2 à noite") entra no MVP? | Autor | Antes de T-201, porque muda os dados | Fica fora; cadastrar duas vezes |
+| A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
+| A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
+| A-10 | Filtrar na parte nativa o aviso de dose já registrada? | T-106 responde | T-601 | Fica o limite de B-21 |
+| A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
+| A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
+
+## 3. Suposições
+
+- Uma pessoa por conta. Quem cuida de outra pessoa não é atendido no MVP.
+- Quem usa sabe o que o médico prescreveu. O app não confere.
+- O autor tem ao menos um aparelho Android para as fases 1, 6 e 8.
+
+## 4. Riscos
+
+| ID | Risco | Efeito | Resposta |
+|---|---|---|---|
+| R-01 | **Aviso não toca ou atrasa** (economia de energia, fabricante, permissão, app parado à força) | Dose não lembrada | SEG-09, RF-36, T-605 e 14 dias de uso |
+| R-02 | **Aviso de remédio encerrado**, por mudança feita em outro aparelho | Dose indevida | Aviso na Web (RF-38); a tela do horário mostra a agenda atual; plano refeito ao abrir |
+| R-03 | **Aviso repetido** de dose já registrada depois de viagem | Dose em dobro | B-21, A-10 |
+| R-04 | **Registro errado** (remédio trocado, em dobro ou perdido) | Histórico falso | Identificador calculado, formulário do zero, META-3 |
+| R-05 | "Sem registro" lido como "não tomei" | Dose em dobro | SEG-02, SEG-04, SEG-08 |
+| R-06 | Nome do remédio visto na tela bloqueada | Exposição de saúde | RF-35, com a escolha antes de ligar |
+| R-07 | Exclusão que não apaga tudo | Violação de privacidade | RF-04, T-305 lê o banco depois |
+| R-08 | Módulo nativo quebra com atualização do Expo | Adiar e fuso param | T-802; biblioteca com versão fixa |
+| R-09 | Limite real de alarmes menor que o suposto | Avisos faltando | Teto de 400; T-106 |
+| R-10 | Cota gratuita esgotada | App só com dados locais até o dia seguinte | Janela curta; T-705 |
+| R-11 | Loja ou Anvisa exigirem mais do que o previsto | Publicação adiada | A-04, A-05; o APK próprio não depende disso |
+| R-12 | Código copiado do Aferi traz defeito já corrigido lá depois | Defeito repetido | Copiar da `staging` atual, com os testes, e citar a origem no PR |
+| R-13 | Repositório público expõe segredo ou dado real | Vazamento | `.gitignore`, dados sintéticos, revisão antes do commit |
+| R-14 | Última mudança a chegar vence entre dois aparelhos | Agenda antiga volta | Limite aceito no MVP; mostrar a agenda atual em Hoje |
+
+## 5. O que foi conferido e o que falta
+
+| Assunto | Situação |
+|---|---|
+| Código e registro do Aferi | Lidos no repositório, em 28/12/2026 |
+| Rules do modelo de dados | **Executadas** no emulador do Firestore: 13 testes, 0 falhas |
+| `expo-notifications` 57.0.7 | Código do pacote lido |
+| Horário de verão no gatilho diário | Lógica **reproduzida** em Java no computador; falta ver no Android (T-106) |
+| Alarmes no Android | Documentação oficial lida |
+| Limite de 500 alarmes | Só relatos; falta provar (T-106) |
+| Políticas da Play e Anvisa | Só trechos de busca; as páginas não abriram neste ambiente |
+| Botão de ação com o app fechado pela biblioteca | Consta no histórico de versões dela; não testado |
+| Login e avisos sem `google-services.json` | Hipótese (T-106 e T-302) |
+| Cota diária | Estimativa (T-705) |
+
+No Aferi, quase tudo do Android foi conferido em **emulador**. O comportamento em aparelho, sobretudo a economia de energia dos fabricantes, é a maior incerteza deste projeto.
+
+## 6. Glossário
+
+| Termo | Significado |
+|---|---|
+| **Agenda** | Quando e quanto tomar de um remédio. Muda por versões |
+| **Alarme exato** | Alarme do Android que toca na hora marcada; depende de permissão |
+| **App Check** | Serviço do Firebase que dificulta o uso do banco fora do app |
+| **Blaze / Spark** | Plano pago por uso / plano gratuito do Firebase |
+| **Cópia local** | Dados guardados no celular para o app funcionar sem internet |
+| **Deep link** | Endereço que abre uma tela específica do app |
+| **Dose prevista** | Dose que a agenda diz que existe em um dia e horário |
+| **Dose registrada** | O que a pessoa informou: tomada ou pulada |
+| **Doze** | Economia de energia do Android com o celular parado |
+| **Emulador** | Programa que imita o celular ou o Firebase no computador |
+| **Encerrar uso** | Parar lembretes de um remédio, mantendo o histórico |
+| **FCM** | Serviço do Google que envia notificações pela internet |
+| **LGPD** | Lei brasileira de proteção de dados pessoais |
+| **Offline / pendente** | Sem internet / registrado no aparelho e ainda não confirmado pelo servidor |
+| **PR** | Pedido de mudança no GitHub, revisado antes de entrar |
+| **Rules** | Regras do Firestore que decidem quem lê e grava o quê |
+| **"Se necessário"** | Remédio sem horário fixo, tomado conforme a orientação recebida |
+| **Sem registro** | A hora passou e nada foi informado. Não quer dizer que a dose não foi tomada |
+| **Versão da agenda** | Registro imutável de como a agenda ficou a partir de um momento |
+| **Zod** | Biblioteca que confere o formato dos dados lidos |

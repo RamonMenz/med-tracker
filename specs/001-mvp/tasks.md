@@ -1,0 +1,127 @@
+# Tarefas — 001 MVP
+
+Cada fase termina com algo que dá para conferir. Cada tarefa cabe em um PR pequeno para a `staging`.
+
+**Onde se confere:** 🤖 CI ou emulador · 📱 aparelho físico · 👤 depende do autor (conta, console ou decisão)
+
+Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o resultado no PR.
+
+**Pronto, em toda tarefa de código:** lint, tipos e testes passam; a spec foi atualizada se o comportamento mudou; não há dado de saúde em log; textos em português conferidos contra a [spec §4](./spec.md#4-segurança-do-paciente).
+
+## Fase 0 — Preparação
+
+- [ ] **T-001** 👤 Revisar e aprovar as specs neste PR.
+- [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório depois de T-102.
+- [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.**
+- [ ] **T-004** 👤 Criar o projeto na Vercel, com as variáveis de cada ambiente.
+- [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02).
+
+**Fase pronta quando:** as specs estão na `staging`, e os dois projetos Firebase existem.
+
+## Fase 1 — Fundação
+
+- [ ] **T-101** 🤖 Criar o projeto Expo com TypeScript estrito, ESLint, Jest e versões conferidas. *Pronto quando* um teste de exemplo passa, e `npm audit` tem cada achado explicado.
+- [ ] **T-102** 🤖 CI com lint, tipos e testes em PR e na `staging`, sem segredos. *Pronto quando* um erro proposital falha o CI.
+- [ ] **T-103** 🤖 Configuração: `APP_NAME` única, `.env.example`, erro claro para variável ausente, backup desligado. *Pronto quando* um teste falha se o nome for escrito à mão (RNF-09).
+- [ ] **T-104** 🤖 Tema, tokens e peças de `ui/`. *Pronto quando* o teste de contraste passa nos dois temas, e o de papéis e nomes cobre as peças.
+- [ ] **T-105** 🤖 Primeira versão Android e Web com uma tela. *Pronto quando* o APK abre no emulador, e a Web, no Chromium.
+- [ ] **T-106** 🤖📱 **Prova dos lembretes**, descartável, antes de construir o resto. Conferir: (a) aviso com data recalculado na mudança de fuso com o app fechado; (b) dois adiados ao mesmo tempo; (c) 400 avisos agendados e o que ocorre perto de 500; (d) filtro nativo do aviso já registrado (A-10); (e) biblioteca sem `google-services.json`. *Pronto quando* cada item tem resultado no emulador **e** em um aparelho, e o plano §3 foi confirmado ou corrigido.
+
+**Fase pronta quando:** o app vazio roda nas duas plataformas, e o desenho dos lembretes foi provado.
+
+## Fase 2 — Dados, rules e domínio
+
+- [ ] **T-201** 🤖 `firestore.rules`, índices, caminhos, tipos e schemas Zod. *Pronto quando* os schemas aceitam e recusam os mesmos casos que as rules.
+- [ ] **T-202** 🤖 Testes das rules e job no CI. *Pronto quando* RP-01 a RP-07 e RN-01 a RN-19 passam, e tirar uma condição da rule faz algum falhar.
+- [ ] **T-203** 🤖 Domínio da agenda. *Pronto quando* passam os casos 1 a 6 e 10 do [plano §9](./plan.md#9-testes).
+- [ ] **T-204** 🤖 `planReminders`. *Pronto quando* passam os casos 7 a 9, inclusive com agendas ao acaso.
+- [ ] **T-205** 👤 Publicar rules e índice no projeto de teste. *Pronto quando* o console mostra a versão e o índice ativos.
+
+**Fase pronta quando:** as regras de negócio existem e estão testadas, sem nenhuma tela.
+
+## Fase 3 — Conta e consentimento
+
+- [ ] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
+- [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do APK. *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
+- [ ] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. O texto da política é revisado pelo autor (A-09).
+- [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
+- [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
+
+**Fase pronta quando:** dá para entrar, aceitar, sair e excluir a conta nas duas plataformas.
+
+## Fase 4 — Remédios e agenda
+
+- [ ] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez.
+- [ ] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo.
+- [ ] **T-403** 🤖 Mudar, encerrar e retomar. *Pronto quando* RF-15 a RF-17 passam, e abrir dois remédios seguidos não mistura dados.
+- [ ] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio.
+
+**Fase pronta quando:** a agenda completa pode ser montada e mudada sem alterar o passado.
+
+## Fase 5 — Hoje e registro
+
+- [ ] **T-501** 🤖 Repositório de doses e reenvio. *Pronto quando* RF-26 e META-3 passam no teste de uso ao acaso, com queda de rede, app fechado e dois aparelhos.
+- [ ] **T-502** 🤖 Tela Hoje. *Pronto quando* RF-20 e B-04 passam, e carregando, incompleto e "sem registro" são diferentes.
+- [ ] **T-503** 🤖 Registrar, pular, "Tomei todos" e "se necessário". *Pronto quando* RF-21 a RF-23, RF-25 e META-2 passam.
+- [ ] **T-504** 🤖 Desfazer, corrigir e apagar registro. *Pronto quando* RF-24 passa.
+- [ ] **T-505** 🤖 Segurança do paciente. *Pronto quando* o teste de textos proibidos cobre todas as telas, e SEG-04 e SEG-08 passam.
+
+**Fase pronta quando:** o app já é útil sem lembretes, inclusive sem internet.
+
+## Fase 6 — Lembretes no Android
+
+- [ ] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar e mudar o fuso funcionam no emulador com o app fechado (RF-33 e RF-37).
+- [ ] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos.
+- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem.
+- [ ] **T-604** 🤖 Convite, Ajustes, nome na notificação e avisos de bloqueio. *Pronto quando* RF-30, RF-35, RF-36 e RF-38 passam.
+- [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes.
+
+**Fase pronta quando:** os avisos chegam no aparelho do autor, e cada atraso está anotado.
+
+## Fase 7 — Histórico e exportação
+
+- [ ] **T-701** 🤖 Histórico por dia, em partes, com aviso de lista incompleta. *Pronto quando* RF-40 passa.
+- [ ] **T-702** 🤖 Filtro por remédio. *Pronto quando* RF-41 passa, inclusive para remédio encerrado.
+- [ ] **T-703** 🤖 CSV na Web e no Android. *Pronto quando* RF-42 passa, com nome de remédio que começa por `=`.
+- [ ] **T-704** 👤 Conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. *Pronto quando* a lista abre sem erro.
+- [ ] **T-705** 👤 Medir as leituras de um dia de uso. *Pronto quando* o número real substitui a estimativa do plano §8.
+
+**Fase pronta quando:** dá para levar o histórico a uma consulta.
+
+## Fase 8 — Robustez e entrega
+
+- [ ] **T-801** 🤖 e2e da Web completo no CI: 360 px, 200%, servidor mudo, alvos de 48 px.
+- [ ] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas.
+- [ ] **T-803** 🤖 Medir com um ano de histórico (RNF-07).
+- [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
+- [ ] **T-805** 👤 Decidir App Check (A-08) e conferir a política de privacidade publicada.
+- [ ] **T-806** 👤 Primeiro release: `staging` → `main`, rules em produção, Web e APK.
+- [ ] **T-807** 📱 Catorze dias de uso. *Pronto quando* o [critério de aceite](./spec.md#8-critério-de-aceite-do-mvp) foi preenchido.
+
+**Fase pronta quando:** o MVP foi aceito.
+
+## Fase 9 — Depois do MVP
+
+Cada item começa por spec própria (`specs/002-…`).
+
+- [ ] **T-901** 📱 Prova do botão "Tomei" na notificação com o app fechado (A-06).
+- [ ] **T-902** 👤 Preparar a Play Store: A-03, A-04 e A-05.
+- [ ] **T-903** Avaliar estoque, PDF, outros intervalos, dependentes e quantidade por horário.
+
+## Ordem e paralelismo
+
+`0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8`. A fase 7 não depende da 6 e pode vir antes se o aparelho não estiver disponível.
+
+## Rastreio
+
+| Requisitos | Tarefas |
+|---|---|
+| RF-01 a RF-04 | T-301 a T-305 |
+| RF-10 a RF-18 | T-401 a T-404 |
+| RF-20 a RF-26 | T-501 a T-505 |
+| RF-30 a RF-38 | T-106, T-601 a T-605 |
+| RF-40 a RF-42 | T-701 a T-705 |
+| RF-50 | T-104, T-303 a T-305, T-604, T-703 |
+| SEG-01 a SEG-11 | T-203, T-204, T-303, T-402, T-505, T-602 |
+| B-01 a B-21 | T-106, T-202 a T-204, T-305, T-401 a T-404, T-501 a T-504, T-601 a T-605 |
+| RNF-01 a RNF-09 | T-103, T-104, T-202, T-301, T-705, T-801 a T-804 |

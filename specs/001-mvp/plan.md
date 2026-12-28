@@ -1,0 +1,284 @@
+# Plano técnico — 001 MVP
+
+Diz **como** cumprir a [spec](./spec.md), dentro da [constituição](../../constitution.md). Dados e rules estão no [modelo de dados](./data-model.md).
+
+**Situação:** proposta. Não há código ainda. Neste documento, "verificado" quer dizer lido no código, na documentação oficial ou executado; o resto está marcado como hipótese.
+
+## 1. Tecnologia
+
+| Camada | Escolha | Origem no Aferi |
+|---|---|---|
+| App | React Native com Expo SDK 57, Expo Router e Dev Client | `bp-tracker/package.json` |
+| Login | Firebase Auth, só Google | `bp-tracker/src/features/auth/` |
+| Banco | Cloud Firestore, SDK JavaScript | `bp-tracker/src/services/firebase/` |
+| Lembretes | `expo-notifications`, locais, e um módulo Android pequeno | `bp-tracker/native-modules/aferi-reminders/` |
+| Estilo | NativeWind 4 | `bp-tracker/tailwind.config.js`, `metro.config.js` |
+| Datas com fuso | Luxon | `bp-tracker/functions/src/lib/nextRun.ts`, `src/lib/report/report-period.ts` |
+| Validação | Zod 4 | `bp-tracker/src/features/readings/reading.schema.ts` |
+| Testes | Jest, emuladores do Firebase e Playwright | `bp-tracker/jest.config.js`, `tools/e2e-web/` |
+
+As versões partem do `package.json` do Aferi, já provadas juntas. Atualizações de segurança são avaliadas em T-101, com `bp-tracker/docs/auditoria-dependencias-2026-12.md` como ponto de partida.
+
+**Ficam de fora:** `functions/`, `@react-native-firebase/*`, Crashlytics, Sentry, PDF, gráfico, câmera, voz e OCR. O código aproveitado é **copiado e adaptado**, sem pacote compartilhado.
+
+## 2. Arquitetura
+
+```
+app/                      rotas: só composição
+  (auth)/sign-in  consent  onboarding
+  (app)/                  abas: Hoje | Remédios | Histórico | Ajustes
+  slot/[day]/[time]       destino da notificação
+src/
+  components/ui/          peças sem domínio
+  components/med/         peças do domínio: DoseRow, SlotGroup, ScheduleFields
+  features/
+    auth/ privacy/ onboarding/ theme/
+    medications/          remédio e agenda
+    doses/                hoje, registro, histórico
+    reminders/            plano aplicado ao aparelho
+    export/
+  services/firebase/
+  domain/                 agenda, ocorrências, situação da dose, plano de avisos
+  lib/                    caminhos, datas, CSV, logger, textos legais, nome do app
+  theme/  types/
+native-modules/med-reminders/
+```
+
+A pasta `src/store/` (Zustand), citada no `CLAUDE.md` do Aferi, não existe no código dele e não é criada aqui. O estado de tela usa hooks e contexto.
+
+### 2.1 Domínio puro
+
+| Função | Entrada → saída |
+|---|---|
+| `scheduleInForce` | versões da agenda, dia e horário → versão que vale |
+| `expectedDoses` | versões, dia, fuso → doses previstas do dia |
+| `doseState` | dose prevista, registro, agora, dados completos? → tomada, pulada, sem registro, prevista ou desconhecida |
+| `intervalTimes` | primeiro horário, intervalo → horários |
+| `planReminders` | agenda, registros, agora, fuso, limite → lista de avisos |
+
+Nenhuma lê o relógio ou o fuso por conta própria. Isso permite testar viagem, horário de verão e virada de dia sem aparelho.
+
+### 2.2 Abertura do app
+
+Ordem herdada de `bp-tracker/app/_layout.tsx`: tema → sessão → retomada de exclusão → lembretes → consentimento → apresentação → abas. Nenhum link pula o consentimento (`bp-tracker/src/features/privacy/useConsentGate.ts`).
+
+### 2.3 Escrita e falta de rede
+
+1. O toque grava no Firestore e, no Android, também na cópia local. A tela muda na hora.
+2. O servidor confirma, e a cópia local é apagada.
+3. Se o app fechar antes, a cópia é reenviada na próxima abertura, com o **mesmo identificador**, nesta ordem: remédios, agendas, doses. As rules exigem o remédio antes da agenda e da dose.
+4. Se o servidor recusar, o app lê o que há lá antes de dizer que falhou (E-203).
+
+Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `reading-sync-status.ts`, `useResumeInterruptedWrites.ts` e `history-copy.repo.ts`. O reenvio é a parte mais delicada do Aferi, com corridas corrigidas em E-202 e E-203. Os testes dele são trazidos junto.
+
+Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa do servidor para achar todos os registros. Sem ela, o app diz isso e não começa.
+
+**Apagar um remédio:** marca `deleting` → apaga doses em lotes de até 500 → apaga agendas → apaga o remédio. A marca impede escrita atrasada, e a presença dela na abertura retoma a exclusão.
+
+**Excluir a conta:** marcador → doses, agendas, remédios, perfil → avisos locais → cópias locais → conta de acesso. É a ordem de `bp-tracker/src/features/auth/deleteAccount.ts`, com mais coleções.
+
+## 3. Lembretes no Android
+
+### 3.1 Fatos que limitam o desenho
+
+| Fato | Como foi conferido | Consequência |
+|---|---|---|
+| Em economia de energia, os alarmes de um app podem ficar a cerca de 15 min uns dos outros | Documentação do `AlarmManager` | **Um aviso por horário**, com todos os remédios. Horários com poucos minutos de diferença podem atrasar |
+| No Android 14 ou mais novo, `SCHEDULE_EXACT_ALARM` vem negada em instalação nova; retirá-la apaga os alarmes exatos | Documentação do Android | Pedir com explicação; sem ela, agendar inexato e avisar |
+| O gatilho diário e o semanal repetem para sempre e não pulam um dia | Código do `expo-notifications` 57.0.7 | Tratamento com fim precisa de avisos com data |
+| O aviso com data que venceu com o celular desligado é descartado | Mesmo código | A tela Hoje mostra as doses sem registro (B-06) |
+| A biblioteca refaz a agenda ao reiniciar e atualizar, mas não ao mudar o fuso | Mesmo código | Módulo próprio |
+| O receptor de fuso do Aferi só recalcula avisos que repetem; o aviso com data guarda um instante fixo | `TimeZoneReceiver.kt` e `DateTrigger` | O módulo novo precisa **recalcular** os avisos com data |
+| No dia em que o relógio adianta, o gatilho diário das 02:30 tocaria às 01:30 **e** às 03:30, e no dia seguinte às 03:30 | Mesma lógica executada em Java 21, no computador, com o fuso de Nova York | Horário inexistente nos próximos 60 dias usa avisos com data. Resta o limite de quem passar mais de 60 dias sem abrir o app |
+| Há relatos de um limite de 500 alarmes por app | Mensagem de erro relatada; **sem fonte oficial** | Teto próprio de 400, mais os adiados |
+
+### 3.2 Plano de avisos
+
+`planReminders` agrupa as doses por horário e escolhe o tipo de aviso:
+
+| Horário | Aviso | Se o app não for aberto |
+|---|---|---|
+| Só remédios de uso contínuo, sem exceção pendente | **Repetido:** diário, ou um por dia da semana quando os remédios variam | Continua |
+| Algum remédio com início futuro ou data de fim | **Com data:** um por dia | Vai até o limite abaixo |
+| Exceção pendente: dose já registrada antes da hora ou horário inexistente à frente | **Com data**, até a exceção passar e o app ser aberto | Vai até o limite abaixo |
+
+**Limite dos avisos com data:** `dias = min(60, (400 − avisos repetidos) ÷ horários com data)`. Com 24 horários, o máximo da spec, sobram 16 dias; com até 4, são 60. Calculado para todas as combinações de 1 a 24 horários com data. O último aviso do período, se ainda houver tratamento, diz "Abra o app para continuar recebendo os lembretes".
+
+**Por que não usar só avisos repetidos:** um tratamento encerrado continuaria tocando se o app não fosse aberto (SEG-07). **Por que não usar só avisos com data:** um remédio contínuo ficaria mudo depois do limite.
+
+**Diferença do Aferi:** lá, o horário já atendido vira seis avisos semanais (`bp-tracker/src/lib/reminder-plan.ts`). Aqui, o conteúdo muda por dia e há data de fim, então o aviso com data resolve os três casos com uma regra só.
+
+### 3.3 Quando refazer o plano
+
+Ao abrir ou voltar ao app; ao mudar remédio, agenda, registro ou preferência; ao chegar mudança de outro aparelho; ao mudar a permissão; ao reiniciar, atualizar ou mudar o fuso (parte nativa).
+
+As mudanças passam por uma fila única e são aplicadas por diferença, com identificador estável, como em `bp-tracker/src/features/reminders/localReminders.native.ts`. Se os remédios ainda não carregaram, o plano atual é **mantido**. Lista vazia só cancela avisos quando a fonte é confiável.
+
+### 3.4 Conteúdo e toque
+
+- Título "Hora do remédio" e horário. Com o nome ligado: "Remédio A, 1 comprimido" e os demais, até cinco; depois, "e mais 2".
+- Com o nome desligado, nem o texto **nem os dados internos** do aviso levam o nome. A biblioteca guarda esse conteúdo no armazenamento do app.
+- Dados internos: dono (`uid`), horário e, se houver, o dia.
+- O aviso repetido tem sempre o mesmo conteúdo e não sabe o dia. O app usa a hora de entrega: vale a ocorrência mais recente daquele horário até aquele momento. Um aviso das 23:50 entregue às 00:02 é do dia anterior.
+- O toque abre `medtracker://slot/2026-12-28/0800`. O endereço nunca leva nome de remédio. Aviso de outra conta não abre dados. Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
+
+### 3.5 Módulo Android `med-reminders`
+
+Parte de `bp-tracker/native-modules/aferi-reminders/`:
+
+| Peça | Papel | Mudança em relação ao Aferi |
+|---|---|---|
+| `canScheduleExactAlarms` | Diz se a permissão existe | Nenhuma |
+| `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
+| `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados |
+
+**Limite conhecido:** ao viajar para oeste, o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. Ao tocar, a tela mostra "Tomada". Filtrar o aviso na parte nativa, na hora de mostrar, é a alternativa avaliada em T-106 ([A-10](./decisions.md#2-decisões-em-aberto)).
+
+### 3.6 Permissões e Play Store
+
+| Permissão | Uso |
+|---|---|
+| `POST_NOTIFICATIONS` | Pedida só depois do toque no convite (RF-30) |
+| `SCHEDULE_EXACT_ALARM` | Autorizada pela pessoa nas configurações; o app funciona sem ela |
+| `RECEIVE_BOOT_COMPLETED` | Restaurar a agenda |
+
+`USE_EXACT_ALARM` não é usada: a política a reserva a alarmes, timers e calendários. Os pontos de loja (declaração de saúde, política de privacidade, teste fechado) vieram de trechos de busca e precisam ser conferidos na fonte ([A-04](./decisions.md#2-decisões-em-aberto)).
+
+### 3.7 O que mudaria com Blaze e FCM
+
+Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` §3 e `functions/`, sem implantação.
+
+| Assunto | Hoje, com avisos locais | Com Blaze e FCM |
+|---|---|---|
+| Mudança feita na Web | Chega ao celular quando o app abre | Uma mensagem poderia refazer a agenda |
+| Lembrete na Web | Não existe | Possível no navegador |
+| App sem abrir por meses | Vale o limite de 3.2 | O servidor continuaria enviando |
+| Sem internet | **Funciona** | Não funciona |
+| Dados | Ficam no aparelho e no Firestore | O texto do push não deve levar o nome do remédio |
+| Custo | Zero | Exige cartão, alerta de orçamento e manutenção |
+
+**Recomendação para o futuro:** manter o aviso local e usar o FCM só para avisar que a agenda mudou. Entrariam `functions/`, uma coleção escrita só pelo servidor, novas rules e o cálculo de horário baseado em `bp-tracker/functions/src/lib/nextRun.ts`.
+
+## 4. Telas
+
+| Tela | Conteúdo | Cuidado |
+|---|---|---|
+| **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro |
+| **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
+| **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
+| **Editar** | Nome, quantidade, horários, dias, início e fim | Começa do zero a cada abertura (E-151) |
+| **Histórico** | Por dia, com filtro por remédio | Partes de 30 dias |
+| **Ajustes** | RF-50 | — |
+
+- Visual "Medical Clean" do Aferi: primária `#2563EB`, fundo claro, cantos suaves. **Vermelho só para apagar.** "Sem registro" usa cor neutra.
+- `Alert.alert` não funciona na Web; usar o equivalente de `bp-tracker/src/components/ui/ConfirmDialog.tsx`.
+- Preservar `inlineRem: 16` (`bp-tracker/metro.config.js`): sem ele, o texto nativo ficava menor (E-124).
+- **Nome do app:** constante `APP_NAME`, lida por `app.config.ts`, telas e página de política. O pacote é outra constante.
+
+## 5. Do Aferi para o med-tracker
+
+| Arquivo do Aferi | Aqui | Aproveitamento |
+|---|---|---|
+| `CLAUDE.md`, `constitution.md` | `constitution.md` | Adaptado |
+| `app.config.ts`, `eas.json`, `metro.config.js`, `tailwind.config.js` | Mesmos nomes | Adaptar; tirar voz, câmera, Sentry e Crashlytics |
+| `vercel.json` | `vercel.json` | Adaptar; só `main` e `staging` publicam |
+| `.github/workflows/ci.yml` | Mesmo nome | Só lint, tipos, testes, rules e Web |
+| `.github/workflows/android-e2e.yml`, `tools/e2e-android/` | Mesmos nomes | Adaptar os cenários |
+| `app/_layout.tsx`, `app/(app)/_layout.tsx` | Mesmos nomes | Adaptar; quatro abas |
+| `app/record.tsx` | `app/slot/[day]/[time].tsx` | Refeito; leva dia e horário |
+| `app/consent.tsx`, `app/onboarding.tsx` | Mesmos nomes | Textos novos |
+| `src/services/firebase/firebase.*.ts`, `limit-auth-opening.ts` | Mesmos nomes | Quase igual, sem Messaging |
+| `src/features/auth/*` | Mesma pasta | Quase igual; exclusão com três coleções |
+| `src/features/auth/ensureUserProfile.ts` | Mesmo nome | Reduzido: sem nome, e-mail, foto e fuso |
+| `src/features/privacy/*`, `onboarding/*`, `theme/*` | Mesmas pastas | Quase igual |
+| `src/features/readings/reading-outbox.ts` | `src/lib` + `features/doses/` | Generalizar para três tipos de documento |
+| `src/features/readings/history-copy.repo.ts`, `history-windows.ts` | `src/features/doses/` | Adaptar para dia em texto |
+| `src/features/readings/readings.repo.ts`, `reading.schema.ts` | `doses.repo.ts`, `dose.schema.ts` e pares em `medications/` | Refeitos no mesmo padrão |
+| `src/features/readings/useToday.ts` | `src/features/doses/` | Quase igual |
+| `src/features/reminders/localReminders.*.ts` | Mesmos nomes | Manter fila e identificadores; trocar o plano |
+| `src/features/reminders/useReminderSettings.tsx` | Mesmo nome | Simplificado: preferência só do aparelho |
+| `src/features/reminders/useNotificationRedirect.*`, `reminders-blocked.ts` | Mesmos nomes | Adaptar |
+| `src/lib/reminder-plan.ts` | `src/domain/plan-reminders.ts` | Refeito |
+| `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |
+| `src/domain/bp-classification.ts` | — | Sem equivalente: o app não classifica |
+| `src/lib/csv.ts`, `file.*.ts` | Mesmos nomes | Novas colunas; mesmo cuidado com fórmulas e cache |
+| `src/lib/logger.ts` | Mesmo nome | Novos campos proibidos |
+| `src/lib/firestore-paths.ts`, `legal.ts` | Mesmos nomes | Adaptar |
+| `src/theme/*`, `src/components/ui/*` | Mesmas pastas | Quase igual |
+| `src/components/bp/RemindersBlockedNotice.tsx`, `ReminderOfferCard.tsx` | `src/components/med/` | Adaptar |
+| `firestore.rules`, `firestore.indexes.json` | Mesmos nomes | Refeitos no mesmo padrão |
+| `tests/*.rules.test.ts`, `jest.rules.config.js` | Mesmos nomes | Refeitos |
+| `tools/e2e-web/`, `test-mocks/audit-accessibility.ts` | Mesmos nomes | Adaptar |
+| `__tests__/app-name.test.ts`, `__tests__/theme/contrast.test.ts` | Mesmos nomes | Quase igual |
+| `tools/with-gwp-asan-off.js`, `with-picker-colors.js` | Avaliar em T-105 | Só se o problema existir aqui |
+| `functions/`, `pocs/`, voz, fotografia, relatório PDF | — | Não vêm |
+
+## 6. Exportação CSV
+
+Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;observacao;enviada_em`.
+
+- Uma linha por dose tomada, pulada ou sem registro, até agora. Doses futuras não entram.
+- Formato de `bp-tracker/src/lib/csv.ts`: `;`, BOM (marca que preserva os acentos no Excel) e `sep=;`. Texto que começa com `=`, `+`, `-` ou `@` é protegido, inclusive **nome e quantidade**, que aqui são livres.
+- Registro ainda não enviado sai com "pendente" em `enviada_em`.
+
+## 7. Segurança
+
+- **Rules:** seção 7 do modelo de dados. O texto passou no emulador em 28/12/2026, com 13 testes que cobrem os casos RP-01 a RP-07 e RN-01 a RN-19. Os testes foram temporários; os definitivos nascem em T-202.
+- **Segredos:** `.env.local` e variáveis da EAS e da Vercel. `.env.example` sem valores.
+- **Aparelho:** `allowBackup: false`. Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
+- **Web:** ao sair, a cópia do Firestore no navegador deve ser apagada. No Aferi isso ficou pendente (Q-067). T-304 trata disso.
+- **App Check** (barreira contra uso da API fora do app): decisão A-08. No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
+
+## 8. Uso da cota gratuita
+
+Estimativa para 4 remédios e 12 doses por dia, **ainda não medida**:
+
+| Ação | Leituras por dia |
+|---|---|
+| 10 aberturas (3 dias de doses, remédios, agendas e perfil) | cerca de 510 |
+| 2 consultas ao Histórico (30 dias) | cerca de 720 |
+| 12 registros (2 leituras das rules em cada) | cerca de 24 |
+| **Total** | **cerca de 1.250** |
+
+O limite é de 50 mil por dia no projeto: por volta de 40 pessoas ativas. Basta para uso próprio e para um teste fechado de 12 pessoas. Por isso a tela Hoje escuta só três dias, e não um mês.
+
+## 9. Testes
+
+| Nível | O que cobre | Ferramenta |
+|---|---|---|
+| Domínio puro | Ocorrências, versões da agenda, situação da dose, plano de avisos, CSV | Jest, com fusos fixos |
+| Propriedades | Sequências ao acaso de mudanças e registros | Jest, semente fixa |
+| Rules | RP-01 a RP-07 e RN-01 a RN-19 | Emulador do Firestore |
+| Sincronização | Rede que cai, app fechado, dois aparelhos, resposta perdida | Emulador, modelo de `tests/random-use.rules.test.ts` |
+| Telas | Comportamento, papéis, nomes, textos proibidos | Testing Library |
+| Tema | Contraste AA | Jest |
+| Web de ponta a ponta | Do login ao CSV, 360 px, 200%, servidor mudo, alvos de 48 px | Playwright e emuladores |
+| Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede, letra no máximo | Emulador Android, no GitHub, fora dos PRs |
+| Aparelho | Doze real, fabricante, TalkBack, 14 dias de uso | Roteiro manual |
+
+**Casos obrigatórios do domínio**
+
+1. Dose no primeiro e no último dia; um dia antes e um depois.
+2. Virada de mês, de ano e 29 de fevereiro.
+3. Relógio que adianta e que atrasa, em `America/New_York`; `America/Sao_Paulo` hoje e em 2018, quando havia horário de verão.
+4. Mudança de fuso entre o cadastro e o cálculo.
+5. Troca de horário hoje, amanhã, encerramento e retomada, sem mudar o passado.
+6. Dois remédios no mesmo horário, um deles só em alguns dias e outro com fim.
+7. Dose registrada antes da hora: aquele aviso some, e o do dia seguinte fica.
+8. Nenhum aviso depois do fim ou do encerramento.
+9. Nunca mais de 400 avisos no plano e nunca dois para o mesmo dia e horário.
+10. Dados incompletos resultam em "desconhecida", nunca em "sem registro".
+
+**Regra do emulador:** o passo que só o emulador provou fica marcado assim, e o roteiro de aparelho o repete.
+
+## 10. Ambientes e entrega
+
+| Ambiente | Branch | Firebase | Web | Android |
+|---|---|---|---|---|
+| Local e CI | qualquer | Emuladores, projeto `demo-med-tracker` | Playwright | Emulador |
+| Teste | `staging` | Projeto de teste | Vercel | APK interno |
+| Produção | `main` | Projeto de produção | Vercel | APK interno; Play Store depois |
+
+- O PR precisa de CI verde. Depois que a proteção de branch existir, isso é obrigatório.
+- As rules são publicadas à mão, primeiro no projeto de teste, e **antes** do app que depende delas.
+- Release: PR `staging` → `main`, testes, rules, Web, APK e registro.
