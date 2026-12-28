@@ -212,7 +212,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `CLAUDE.md`, `constitution.md` | `constitution.md` | Adaptado |
 | `app.config.ts`, `eas.json`, `metro.config.js`, `tailwind.config.js` | Mesmos nomes | Adaptar; tirar voz, câmera, Sentry e Crashlytics |
 | `vercel.json` | `vercel.json` | Adaptar; só `main` e `staging` publicam |
-| `public/app-sw.js`, `src/services/registerAppShell.*.ts` | Mesmos nomes | Quase igual (T-306) |
+| `public/app-sw.js`, `src/services/registerAppShell.*.ts` | `public/app-sw.js`, `src/features/offline/useOfflineApp.*.ts` | Adaptado (T-306): a versão nova só vale depois de completa, e os arquivos da anterior ficam até a troca seguinte |
 | `.github/workflows/ci.yml` | Mesmo nome | Só lint, tipos, testes, rules e Web |
 | `.github/workflows/android-e2e.yml`, `tools/e2e-android/` | Mesmos nomes | Adaptar os cenários |
 | `app/_layout.tsx`, `app/(app)/_layout.tsx` | Mesmos nomes | Adaptar; quatro abas |

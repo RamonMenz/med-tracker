@@ -47,7 +47,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
 - [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
 
-- [ ] **T-306** 🤖 Web que abre sem internet (DEC-30), adaptando `app-sw.js` e `registerAppShell` do Aferi. Antes da T-505. *Pronto quando*, no Chromium e sem rede, a página fechada reabre na mesma conta; uma versão nova vale na primeira abertura com rede; uma publicação pela metade não impede de abrir; e só arquivos do app ficam guardados, sem conta nem dado de saúde.
+- [x] **T-306** 🤖 Web que abre sem internet (DEC-30), adaptando `app-sw.js` e `registerAppShell` do Aferi. Antes da T-505. *Pronto quando*, no Chromium e sem rede, a página fechada reabre na mesma conta; uma versão nova vale na primeira abertura com rede; uma publicação pela metade não impede de abrir; e só arquivos do app ficam guardados, sem conta nem dado de saúde.
 
 **Fase pronta quando:** dá para entrar, aceitar, sair e excluir a conta nas duas plataformas, e a Web abre sem internet.
 

@@ -5,10 +5,13 @@ import { Stack } from 'expo-router';
 import { Loading } from '@/components/ui/Loading';
 import { SystemBars } from '@/components/ui/SystemBars';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { useOfflineApp } from '@/features/offline/useOfflineApp';
 import { ThemePreferenceProvider } from '@/features/theme/ThemePreferenceProvider';
 import { usePalette } from '@/theme/useColorScheme';
 
 export default function RootLayout() {
+  useOfflineApp();
+
   return (
     <ThemePreferenceProvider>
       <SessionProvider>
