@@ -1,10 +1,15 @@
 import { setLogLevel } from 'firebase/app';
-import { setLogLevel as setFirestoreLogLevel } from 'firebase/firestore';
+import {
+  clearIndexedDbPersistence,
+  type Firestore,
+  setLogLevel as setFirestoreLogLevel,
+  terminate,
+} from 'firebase/firestore';
 
-import { auth } from './firebase';
+import { auth, openFirestore } from './firebase';
 import { limitAuthOpening } from './limit-auth-opening';
 
-export { auth, firestore } from './firebase';
+export { auth } from './firebase';
 
 // Ao falhar, o SDK escreve no log do aparelho o pedido inteiro, com o que a pessoa gravou. As falhas chegam
 // ao app de qualquer forma, e ele registra só o código (src/lib/logger.ts). São duas chamadas porque, no Android,
@@ -13,3 +18,27 @@ setLogLevel('silent');
 setFirestoreLogLevel('silent');
 
 limitAuthOpening(auth);
+
+let firestore = openFirestore();
+let lastReplacement: Promise<void> = Promise.resolve();
+
+/** Chame a cada uso, sem guardar o resultado: a instância muda quando a conta muda. */
+export const currentFirestore = (): Firestore => firestore;
+
+/**
+ * Encerra a instância atual e abre outra. O SDK só deixa apagar a cópia local com a instância encerrada, e uma
+ * instância encerrada não volta a funcionar.
+ */
+export function replaceFirestore({ eraseLocalCopy }: { eraseLocalCopy: boolean }): Promise<void> {
+  const replacement = lastReplacement.then(async () => {
+    const previous = firestore;
+    try {
+      await terminate(previous);
+      if (eraseLocalCopy) await clearIndexedDbPersistence(previous);
+    } finally {
+      firestore = openFirestore();
+    }
+  });
+  lastReplacement = replacement.catch(() => undefined);
+  return replacement;
+}

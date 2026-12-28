@@ -7,12 +7,13 @@ import { writeAcceptedConsent } from '@/features/privacy/accepted-consent.storag
 import { PRIVACY_POLICY_VERSION } from '@/lib/legal';
 
 /** Faz o papel do SDK: avisa quem está conectado. Exige `jest.mock('firebase/auth')` no teste. */
-export async function announceUser(uid: string | null): Promise<void> {
+export const announceUser = (uid: string | null): Promise<void> => act(async () => tellObservers(uid));
+
+/** O mesmo, para usar dentro de uma ação que o teste já está esperando. */
+export function tellObservers(uid: string | null): void {
   const observers = jest.mocked(onAuthStateChanged).mock.calls.map(([, observer]) => observer);
   const user = uid === null ? null : ({ uid } as User);
-  await act(async () => {
-    for (const observer of observers) if (typeof observer === 'function') void observer(user);
-  });
+  for (const observer of observers) if (typeof observer === 'function') void observer(user);
 }
 
 /** Aparelho em que `uid` já usou o app: autorizou e viu a apresentação. */

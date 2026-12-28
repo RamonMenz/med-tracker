@@ -258,7 +258,7 @@ Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;obse
 - **Rules:** seção 7 do modelo de dados. O texto passou no emulador em 28/12/2026, com 13 testes que cobrem os casos RP-01 a RP-07 e RN-01 a RN-19. Os testes foram temporários; os definitivos nascem em T-202.
 - **Segredos:** `.env.local` e variáveis da EAS e da Vercel. `.env.example` sem valores.
 - **Aparelho:** `allowBackup: false`. Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
-- **Web:** ao sair, a cópia do Firestore no navegador deve ser apagada. No Aferi isso ficou pendente (Q-067). T-304 trata disso.
+- **Web:** a cópia do Firestore fica no navegador (IndexedDB) e é apagada ao sair (DEC-33). No Aferi isso ficou pendente (Q-067). O SDK só deixa apagá-la com a instância encerrada; por isso, o banco é pedido a `currentFirestore()` a cada uso, e nunca guardado em variável.
 - **App Check** (barreira contra uso da API fora do app): decisão A-08. No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
 
 ## 8. Uso da cota gratuita

@@ -4,16 +4,19 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { Text } from '@/components/ui/Text';
 import { signOut } from '@/features/auth/signOut';
+import { findUnsent } from '@/features/auth/unsent.repo';
 import { ONBOARDING_SEEN_KEY } from '@/features/onboarding/onboarding-seen.storage';
 import { ACCEPTED_CONSENT_KEY } from '@/features/privacy/accepted-consent.storage';
 import { readAcceptedVersion, saveAcceptedVersion } from '@/features/privacy/consent.repo';
 import { CONSENT_TEXT, PRIVACY_POLICY_VERSION } from '@/lib/legal';
+import { replaceFirestore } from '@/services/firebase';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 import { announceUser, prepareDeviceOf } from '../../test-utils/session';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 jest.mock('@/features/auth/signOut', () => ({ signOut: jest.fn(async () => undefined) }));
+jest.mock('@/features/auth/unsent.repo', () => ({ findUnsent: jest.fn(async () => null) }));
 jest.mock('@/features/privacy/consent.repo', () => ({ readAcceptedVersion: jest.fn(), saveAcceptedVersion: jest.fn() }));
 
 const readVersion = jest.mocked(readAcceptedVersion);
@@ -76,6 +79,17 @@ describe('antes de autorizar', () => {
     await userEvent.press(button('Sair da conta'));
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(saveVersion).not.toHaveBeenCalled();
+  });
+
+  it('com uma versão nova da política, não autorizar também avisa do que não foi enviado', async () => {
+    jest.mocked(findUnsent).mockResolvedValueOnce(['doses']);
+    await openAs('pessoa');
+    await userEvent.press(button('Não autorizo'));
+    await userEvent.press(button('Sair da conta'));
+    expect(screen.getByText(/Ainda não chegaram ao servidor: doses\./)).toBeOnTheScreen();
+    expect(signOut).not.toHaveBeenCalled();
+    await userEvent.press(button('Sair e perder'));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it('se a saída falhar, avisa', async () => {
@@ -147,6 +161,7 @@ describe('o que já foi autorizado', () => {
     await openAs('pessoa');
     expect(screen.getByRole('header', home)).toBeOnTheScreen();
     expect(readVersion).not.toHaveBeenCalled();
+    expect(replaceFirestore).not.toHaveBeenCalled();
   });
 
   it('confirmado em outro aparelho: pergunta uma vez, guarda e segue', async () => {
@@ -157,9 +172,15 @@ describe('o que já foi autorizado', () => {
     expect(await AsyncStorage.getItem(ACCEPTED_CONSENT_KEY)).toContain('pessoa');
   });
 
-  it('por outra conta: não vale para esta', async () => {
+  it('por outra conta: não vale para esta, e os dados daquela são apagados antes de perguntar ao servidor', async () => {
     await prepareDeviceOf('outra');
+    let finishErasing: () => void = () => undefined;
+    jest.mocked(replaceFirestore).mockReturnValueOnce(new Promise((resolve) => { finishErasing = resolve; }));
     await openAs('pessoa');
+    expect(replaceFirestore).toHaveBeenCalledWith({ eraseLocalCopy: true });
+    expect(readVersion).not.toHaveBeenCalled();
+    await act(async () => finishErasing());
+    expect(await AsyncStorage.getItem(ACCEPTED_CONSENT_KEY)).toBeNull();
     expect(readVersion).toHaveBeenCalledWith('pessoa');
     expect(screen.getByRole('header', consentTitle)).toBeOnTheScreen();
   });
@@ -186,6 +207,9 @@ test('sem resposta do servidor, diz isso e pergunta de novo quando a pessoa pede
   expect(auditAccessibility(result)).toEqual([]);
 
   await userEvent.press(button('Tentar de novo'));
+  // A conexão que não respondeu não é usada de novo.
+  expect(replaceFirestore).toHaveBeenCalledWith({ eraseLocalCopy: false });
+  expect(readVersion).toHaveBeenCalledTimes(2);
   expect(screen.getByRole('header', consentTitle)).toBeOnTheScreen();
 });
 

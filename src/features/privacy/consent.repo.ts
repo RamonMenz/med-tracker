@@ -3,7 +3,7 @@ import { doc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase
 import { userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import { withTimeout } from '@/lib/with-timeout';
-import { firestore } from '@/services/firebase';
+import { currentFirestore } from '@/services/firebase';
 
 import { parseConsentInput, parseUserProfile } from './user-profile.schema';
 
@@ -20,7 +20,7 @@ function acceptedVersion(profile: unknown): string | null {
 
 /** Versão aceita segundo o servidor. Falha se ele não responder. */
 export async function readAcceptedVersion(uid: string): Promise<string | null> {
-  const snapshot = await withTimeout(getDocFromServer(doc(firestore, userDocPath(uid))));
+  const snapshot = await withTimeout(getDocFromServer(doc(currentFirestore(), userDocPath(uid))));
   return acceptedVersion(snapshot.data());
 }
 
@@ -29,9 +29,9 @@ export async function readAcceptedVersion(uid: string): Promise<string | null> {
  * escrita ficaria na fila e valeria depois, mesmo para quem desistiu.
  */
 export async function saveAcceptedVersion(uid: string, version: string): Promise<void> {
-  const profile = doc(firestore, userDocPath(uid));
+  const profile = doc(currentFirestore(), userDocPath(uid));
   const save = runTransaction(
-    firestore,
+    profile.firestore,
     async (transaction) => {
       const snapshot = await transaction.get(profile);
       // Já aceita, por outro aparelho ou por uma tentativa sem resposta: a data original fica.

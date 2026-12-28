@@ -76,14 +76,25 @@ const signIn = (page) => page.getByRole('button', { name: 'Entrar com o Google' 
 const consent = (page) => page.getByRole('checkbox', { name: /^Autorizo/ });
 const next = (page) => page.getByRole('button', { name: 'Continuar' });
 const start = (page) => page.getByRole('button', { name: 'Começar' });
+const settings = (page) => page.getByRole('button', { name: 'Ajustes' });
+const leave = (page) => page.getByRole('button', { name: 'Sair da conta' });
 const home = (page) => page.getByRole('heading', { name: 'App em construção' });
 
-/** Perfil gravado para a conta de teste, lido sem passar pelas rules. */
-async function readProfile() {
-  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users`, {
+/** Documentos de uma coleção, lidos sem passar pelas rules. */
+async function readCollection(collection) {
+  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/${collection}`, {
     headers: { Authorization: 'Bearer owner' },
   });
-  const { documents = [] } = await response.json();
+  return (await response.json()).documents ?? [];
+}
+
+const readUserIds = async () => (await readCollection('users')).map(({ name }) => name.split('/').at(-1));
+const readMedications = async (uid) =>
+  (await readCollection(`users/${uid}/medications`)).map(({ fields }) => fields.name.stringValue).join();
+
+/** Perfil gravado para a conta de teste. */
+async function readProfile() {
+  const documents = await readCollection('users');
   assert.ok(documents.length <= 1, 'só existe uma conta de teste');
   return documents[0]?.fields ?? null;
 }
@@ -111,6 +122,26 @@ async function waitUntil(description, isDone, timeout = 15_000) {
   assert.fail(`tempo esgotado: ${description}`);
 }
 
+/** Tudo o que o navegador guarda deste site, fora os arquivos do app: bancos e armazenamento, num texto só. */
+const savedData = (page) =>
+  page.evaluate(async () => {
+    const result = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const saved = [Object.entries(localStorage), Object.entries(sessionStorage)];
+    for (const { name } of await indexedDB.databases()) {
+      const database = await result(indexedDB.open(name));
+      for (const store of database.objectStoreNames) {
+        const content = database.transaction(store).objectStore(store);
+        saved.push([name, store, await result(content.getAllKeys()), await result(content.getAll())]);
+      }
+      database.close();
+    }
+    return JSON.stringify(saved);
+  });
+
 /** Endereços que o navegador guardou para abrir sem internet. */
 const savedFiles = (page) =>
   page.evaluate(async () => {
@@ -127,7 +158,9 @@ async function withPage(run) {
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'pt-BR' });
   const problems = [];
   context.on('request', (request) => {
-    const { protocol, hostname, origin: address } = new URL(request.url());
+    const { protocol, hostname, origin: address, pathname } = new URL(request.url());
+    // Quando a conexão cai, o SDK do Firestore pede esta imagem vazia para saber se há internet. Não leva dado.
+    if (address + pathname === 'https://www.google.com/images/cleardot.gif') return;
     if (protocol.startsWith('http') && hostname !== '127.0.0.1') problems.push(`pedido para ${address}`);
   });
   // Ao falhar, o SDK do Firebase escreveria no console o pedido inteiro, com os dados da pessoa.
@@ -215,6 +248,58 @@ test('sem resposta do banco ao entrar, o app diz isso em até 10 s e segue quand
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await signIn(page).waitFor();
     assert.equal(await readProfile(), null);
+  }));
+
+test('sair avisa do que não foi enviado e não deixa dado da conta no navegador, com duas abas', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const other = await context.newPage();
+    await other.goto(origin);
+    await home(other).waitFor();
+
+    const save = (name) => page.evaluate((medication) => globalThis.saveTestMedication(medication), name);
+    await save('Remédio enviado');
+    await settings(page).click();
+    const uid = (await readUserIds())[0];
+    for (const text of ['Remédio enviado', uid, 'pessoa@example.com']) {
+      await waitUntil(`${text} guardado no navegador`, async () => (await savedData(page)).includes(text));
+    }
+    await waitUntil('o remédio no banco', async () => (await readMedications(uid)) === 'Remédio enviado');
+
+    await context.setOffline(true);
+    await save('Remédio perdido');
+    await leave(page).click();
+    await page.getByText(/^Ainda não chegaram ao servidor: remédios\./).waitFor();
+    await page.getByRole('button', { name: 'Continuar no app' }).click();
+    assert.ok((await savedData(page)).includes('Remédio perdido'));
+
+    await leave(page).click();
+    await page.getByRole('button', { name: 'Sair e perder' }).click();
+    await signIn(page).waitFor();
+    await signIn(other).waitFor();
+    const traces = async () => {
+      const data = await savedData(page);
+      return ['Remédio', uid, 'pessoa@example.com', 'accepted-consent'].filter((text) => data.includes(text));
+    };
+    await waitUntil('nada da conta no navegador', async () => (await traces()).length === 0).catch(async () => {
+      assert.deepEqual(await traces(), [], await savedData(page));
+    });
+
+    // As duas abas continuam funcionando, sem recarregar, e o que foi descartado não reaparece.
+    await context.setOffline(false);
+    await signIn(other).click();
+    await home(other).waitFor();
+    await settings(page).waitFor();
+    await other.evaluate(() => globalThis.saveTestMedication('Remédio da volta'));
+    await waitUntil('o banco responde à outra aba', async () => (await readMedications(uid)).includes('Remédio da volta'));
+
+    // Com tudo enviado, sai direto.
+    await settings(other).click();
+    await leave(other).click();
+    await signIn(other).waitFor();
+    await signIn(page).waitFor();
+    await waitUntil('nada da conta no navegador, de novo', async () => (await traces()).length === 0);
+    assert.equal(await readMedications(uid), 'Remédio enviado,Remédio da volta');
   }));
 
 test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma conta', () =>
