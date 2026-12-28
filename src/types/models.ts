@@ -44,7 +44,18 @@ export type Schedule = {
 
 export type ScheduleInput = Omit<Schedule, 'id' | 'createdAt'>;
 
-/** Dose registrada. A prevista é calculada a partir da agenda e nunca é gravada. */
+/** Dose que a agenda diz que existe. É calculada, nunca gravada. */
+export type ExpectedDose = {
+  /** O mesmo identificador da dose registrada. */
+  id: string;
+  medicationId: string;
+  doseLabel: string;
+  day: LocalDay;
+  slotTime: LocalTime;
+  scheduledFor: Date;
+};
+
+/** Dose registrada pela pessoa. */
 export type Dose = {
   id: string;
   medicationId: string;

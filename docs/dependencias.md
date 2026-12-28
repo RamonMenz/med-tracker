@@ -19,6 +19,7 @@
   - `zod` 4: confere todo dado lido e gravado. É o único destes que vai para o app.
   - `firebase` 12, `@firebase/rules-unit-testing` 5 e `firebase-tools` 15, as linhas do Aferi: por enquanto, só para testar as rules no emulador. O Firebase 13 já existe e corrige um dos alertas abaixo. A escolha da versão que entra no app fica para a T-301.
   - O `firebase-tools` 16 vai exigir Java 25. O 15 funciona com o Java 21.
+- **Domínio da agenda (T-203):** `luxon` 3.7, a mesma linha do Aferi. Faz as contas com fuso e horário de verão, e vai para o app.
 
 ## Alertas do `npm audit`
 
