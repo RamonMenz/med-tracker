@@ -384,8 +384,8 @@ test('a cópia de um celular para outro não leva nada do app', () => {
     assert.match(backUp(), /Backup is not allowed/);
     // Na passagem direta entre aparelhos, ele não vale (Android 12 em diante), e só as regras de extração protegem.
     shell('settings', 'put', 'secure', PARAMETERS, 'is_device_transfer=true');
-    assert.doesNotMatch(backUp(), /Backup is not allowed/);
-    assert.match(shell('logcat', '-d', '-s', 'LocalTransport:V'), /Declining backup of size 0\b/, 'deveria haver zero bytes a copiar');
+    // Este transporte recusa o pacote quando há zero bytes a copiar.
+    assert.match(backUp(), new RegExp(`${PACKAGE.replaceAll('.', '\\.')} with result: Transport rejected package`));
   } finally {
     shell('settings', 'delete', 'secure', PARAMETERS);
     shell('bmgr', 'enable', 'false');
