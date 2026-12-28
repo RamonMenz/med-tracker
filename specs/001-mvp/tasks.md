@@ -43,9 +43,9 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [x] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
 - [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do APK. *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
-- [ ] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. O texto da política é revisado pelo autor (A-09).
-- [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
-- [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
+- [ ] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. Código pronto; falta o autor aprovar o texto da política e da autorização (A-09).
+- [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador, inclusive da cópia do aceite. A T-303 fez só a saída simples, para quem não autoriza. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
+- [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação, também para quem não aceita uma versão nova da política. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
 
 - [x] **T-306** 🤖 Web que abre sem internet (DEC-30), adaptando `app-sw.js` e `registerAppShell` do Aferi. Antes da T-505. *Pronto quando*, no Chromium e sem rede, a página fechada reabre na mesma conta; uma versão nova vale na primeira abertura com rede; uma publicação pela metade não impede de abrir; e só arquivos do app ficam guardados, sem conta nem dado de saúde.
 
@@ -96,7 +96,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [ ] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas.
 - [ ] **T-803** 🤖 Medir com um ano de histórico (RNF-07).
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
-- [ ] **T-805** 👤 Decidir App Check (A-08) e conferir a política de privacidade publicada.
+- [ ] **T-805** 👤 Decidir App Check (A-08), preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.
 - [ ] **T-806** 👤 Primeiro release (antes, 🤖 bloquear as [permissões que sobram](./plan.md#36-permissões-e-play-store)): `staging` → `main`, rules em produção, Web e APK.
 - [ ] **T-807** 📱 Catorze dias de uso. *Pronto quando* o [critério de aceite](./spec.md#8-critério-de-aceite-do-mvp) foi preenchido.
 

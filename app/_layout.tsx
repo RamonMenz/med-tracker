@@ -4,8 +4,11 @@ import { Stack } from 'expo-router';
 
 import { Loading } from '@/components/ui/Loading';
 import { SystemBars } from '@/components/ui/SystemBars';
-import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { SessionProvider } from '@/features/auth/SessionProvider';
+import { useEntry } from '@/features/entry/useEntry';
 import { useOfflineApp } from '@/features/offline/useOfflineApp';
+import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider';
+import { ConsentProvider } from '@/features/privacy/ConsentProvider';
 import { ThemePreferenceProvider } from '@/features/theme/ThemePreferenceProvider';
 import { usePalette } from '@/theme/useColorScheme';
 
@@ -15,25 +18,36 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <SessionProvider>
-        <SystemBars />
-        <Screens />
+        <ConsentProvider>
+          <OnboardingProvider>
+            <SystemBars />
+            <Screens />
+          </OnboardingProvider>
+        </ConsentProvider>
       </SessionProvider>
     </ThemePreferenceProvider>
   );
 }
 
 function Screens() {
-  const { user, isLoading } = useSession();
+  const entry = useEntry();
   const { bg } = usePalette();
-  if (isLoading) return <Loading />;
+  if (entry === null) return <Loading />;
 
   return (
     // Sem a cor de fundo, o branco do sistema apareceria na troca de telas.
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
-      <Stack.Protected guard={user !== null}>
-        <Stack.Screen name="(app)/index" />
+      {/* Tela nova entra em (app): fora dele, abriria por link sem conta e sem autorização. */}
+      <Stack.Protected guard={entry === '/'}>
+        <Stack.Screen name="(app)" />
       </Stack.Protected>
-      <Stack.Protected guard={user === null}>
+      <Stack.Protected guard={entry === '/onboarding'}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={entry === '/consent'}>
+        <Stack.Screen name="consent" />
+      </Stack.Protected>
+      <Stack.Protected guard={entry === '/sign-in'}>
         <Stack.Screen name="(auth)/sign-in" />
       </Stack.Protected>
     </Stack>

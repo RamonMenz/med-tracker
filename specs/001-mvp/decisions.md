@@ -40,6 +40,8 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-28 | Uma quantidade por remédio, igual em todos os horários. Resolve A-07 | Quantidade por horário ("1 de manhã, 2 à noite"). Contorno: cadastrar o remédio duas vezes |
 | DEC-29 | O aviso de dose já registrada neste aparelho é filtrado na parte nativa, mesmo com o app fechado. Resolve A-10 | Aceitar um segundo aviso ao viajar para oeste ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)) |
 | DEC-30 | A versão Web também **abre** sem internet: os arquivos do app ficam guardados no navegador, como no Aferi (`bp-tracker/public/app-sw.js`). Decidida em 28/12/2026; resolve A-13 | Só o Android abrir sem internet |
+| DEC-31 | A política de privacidade é uma tela do app (`/privacy`), aberta sem conta. O texto está em `src/lib/legal.ts`, junto da versão que a pessoa aceita | Página HTML à parte, como `bp-tracker/public/privacidade.html`: teria outro texto para manter e não abriria sem internet no Android |
+| DEC-32 | A apresentação é uma tela só, sem "Pular" | Quatro passos com "Pular", como no Aferi: o aviso da SEG-09 poderia passar sem ser visto |
 
 ## 2. Decisões em aberto
 
@@ -52,7 +54,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-05 | Conferir na Anvisa se o app fica fora da RDC 657/2022 | Autor | Antes de qualquer divulgação | Não publicar na loja |
 | A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
 | A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
-| A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
+| A-09 | Quem é o controlador, qual o contato, e se o texto da política e da autorização está aprovado | Autor | T-805 | A política aparece como rascunho (`PRIVACY_CONTROLLER` em `src/lib/legal.ts`), e o app não vai para outras pessoas |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
 

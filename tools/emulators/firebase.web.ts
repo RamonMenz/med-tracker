@@ -1,6 +1,6 @@
-import { auth } from '../../src/services/firebase/firebase.web';
+import { auth, firestore } from '../../src/services/firebase/firebase.web';
 import { connectToEmulators } from './connect';
 
-connectToEmulators(auth, '127.0.0.1');
+connectToEmulators(auth, firestore, '127.0.0.1');
 
-export { auth };
+export { auth, firestore };

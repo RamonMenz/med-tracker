@@ -47,7 +47,7 @@ São 19 (6 altos, 13 moderados), que chegaram na T-201. **Nenhum entra no app ho
 
 | Pacote | Caminho | Situação |
 |---|---|---|
-| `@grpc/grpc-js` (alto) | `firebase` → `@firebase/firestore` | Só é usado no Node, ou seja, nos testes, que falam com o emulador neste computador. Na T-301 ele não apareceu nos pacotes da Web e do Android, mas o app ainda não usa o banco: conferir de novo na T-303 |
+| `@grpc/grpc-js` (alto) | `firebase` → `@firebase/firestore` | Só é usado no Node, ou seja, nos testes, que falam com o emulador neste computador. Na T-301 ele não apareceu nos pacotes da Web e do Android, e na T-303, já com o banco em uso, também não |
 | `tar` (alto) | `firebase-tools` | Abre arquivos compactados. Os testes de rules não abrem nenhum |
 | `glob`, `uuid`, `@opentelemetry/core` (moderados) | `firebase-tools` | Só ferramenta de linha de comando |
 
