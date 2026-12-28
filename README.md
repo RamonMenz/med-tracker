@@ -30,6 +30,7 @@ npm run build:web   # gerar a versão Web em dist/; o `expo export` direto não 
 npm run lint        # regras de código
 npm run typecheck   # tipos
 npm test            # testes
+npm run test:rules  # regras do banco no emulador do Firestore; pede Java 21 ou mais novo
 ```
 
 O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).

@@ -126,33 +126,20 @@ No Android, o SDK JavaScript do Firestore guarda o cache **só em memória** (D-
 
 ## 4. Schemas Zod
 
-Um schema por documento, junto da feature. Todo dado lido passa por ele antes de virar tipo do domínio. Esboço da dose, a mais delicada:
+Um schema por documento, junto da feature. Todo dado lido passa por ele antes de virar tipo do domínio.
 
-```ts
-// src/features/doses/dose.schema.ts
-const slotTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+| Documento | Arquivo |
+|---|---|
+| Perfil e aceite | `src/features/privacy/user-profile.schema.ts` |
+| Remédio | `src/features/medications/medication.schema.ts` |
+| Agenda | `src/features/medications/schedule.schema.ts` |
+| Dose | `src/features/doses/dose.schema.ts` |
+| Campos em comum | `src/lib/schema-fields.ts` |
 
-const doseShape = z.object({
-  medicationId: z.string().min(1),
-  medicationName: z.string().min(1).max(80),
-  doseLabel: z.string().min(1).max(60),
-  day,
-  slotTime: slotTime.nullable(),
-  scheduledFor: dateLike.nullable(),
-  status: z.enum(['taken', 'skipped']),
-  takenAt: dateLike.nullable(),
-  timeZone: z.string().min(1).max(64),
-  note: z.string().max(280).nullable(),
-  createdAt: dateLike,
-  updatedAt: dateLike,
-});
+Cada um tem duas funções:
 
-export const doseSchema = doseShape
-  .refine((d) => (d.status === 'taken') === (d.takenAt !== null), { path: ['takenAt'] })
-  .refine((d) => (d.slotTime === null) === (d.scheduledFor === null), { path: ['scheduledFor'] })
-  .refine((d) => d.slotTime !== null || d.status === 'taken', { path: ['status'] });
-```
+- **Gravar (`parse…Input`):** aceita e recusa o mesmo que as rules, inclusive campo a mais. Uma tabela única de casos, `test-utils/document-cases.ts`, passa pelos dois.
+- **Ler (`parse…`):** confere o formato, mas ignora campo desconhecido, que uma versão mais nova do app pode ter gravado. Também não recusa dose com hora no futuro: com o relógio deste aparelho atrasado, isso esconderia uma dose registrada em outro.
 
 Regras que valem para todos:
 
@@ -177,230 +164,22 @@ Tudo em `src/lib/firestore-paths.ts`, como no Aferi. Nenhum outro arquivo monta 
 | `doses` com `medicationId ==` e `day` decrescente | Histórico de um remédio | **Composto** |
 | `schedules` e `doses` com `medicationId ==` | Apagar um remédio | Automático |
 
-```json
-{
-  "indexes": [
-    {
-      "collectionGroup": "doses",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "medicationId", "order": "ASCENDING" },
-        { "fieldPath": "day", "order": "DESCENDING" }
-      ]
-    }
-  ],
-  "fieldOverrides": []
-}
-```
+O índice composto está em [`firestore.indexes.json`](../../firestore.indexes.json).
 
 O emulador não acusa índice composto faltando. A consulta por remédio precisa ser conferida no projeto Firebase de teste (T-704).
 
 ## 7. Security Rules
 
-Partem de `bp-tracker/firestore.rules`: provedor único do Google, isolamento por `uid`, `hasOnly`, hora do servidor e marcador de exclusão. O texto abaixo é a proposta; o arquivo `firestore.rules` nasce em T-201.
+Partem de `bp-tracker/firestore.rules`: provedor único do Google, isolamento por `uid`, `hasOnly`, hora do servidor e marcador de exclusão. O texto fica só em [`firestore.rules`](../../firestore.rules), para não haver duas versões.
 
-```javascript
-rules_version = '2';
+Pontos que não são óbvios:
 
-service cloud.firestore {
-  match /databases/{database}/documents {
-
-    function signedIn() {
-      return request.auth != null
-          && request.auth.token.firebase.sign_in_provider == 'google.com';
-    }
-
-    function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
-
-    // Depois do marcador, nenhuma escrita atrasada recria dados da conta.
-    function canWriteUserData(uid) {
-      return isOwner(uid)
-          && !existsAfter(/databases/$(database)/documents/accountDeletions/$(uid));
-    }
-
-    // Remédio inexistente ou sendo apagado não recebe agenda nem dose.
-    function medicationIsActive(uid, medicationId) {
-      return getAfter(/databases/$(database)/documents/users/$(uid)/medications/$(medicationId))
-          .data.status == 'active';
-    }
-
-    function isText(v, max) {
-      return v is string && v.size() > 0 && v.size() <= max;
-    }
-
-    function isNote(v) {
-      return v == null || (v is string && v.size() <= 280);
-    }
-
-    function isDay(v) {
-      return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
-    }
-
-    function isTime(v) {
-      return v is string && v.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
-    }
-
-    match /users/{uid} {
-      function validConsent(c) {
-        return c is map
-            && c.keys().hasOnly(['version', 'acceptedAt'])
-            && c.keys().hasAll(['version', 'acceptedAt'])
-            && isText(c.version, 32)
-            && c.acceptedAt is timestamp;
-      }
-
-      function validProfile(d) {
-        return d.keys().hasOnly(['createdAt', 'updatedAt', 'privacyConsent'])
-            && d.keys().hasAll(['createdAt', 'updatedAt'])
-            && d.updatedAt == request.time
-            && (!('privacyConsent' in d) || validConsent(d.privacyConsent));
-      }
-
-      // Aceite novo leva a hora do servidor; o que não mudou passa.
-      function consentStampedNow(d, previous) {
-        return !('privacyConsent' in d)
-            || d.privacyConsent == previous
-            || d.privacyConsent.acceptedAt == request.time;
-      }
-
-      allow get:    if isOwner(uid);
-      allow list:   if false;
-      allow create: if canWriteUserData(uid) && validProfile(request.resource.data)
-                    && request.resource.data.createdAt == request.time
-                    && consentStampedNow(request.resource.data, null);
-      allow update: if canWriteUserData(uid) && validProfile(request.resource.data)
-                    && request.resource.data.createdAt == resource.data.createdAt
-                    && consentStampedNow(request.resource.data, resource.data.get('privacyConsent', null));
-      allow delete: if isOwner(uid);
-
-      match /medications/{medicationId} {
-        function validMedication(d) {
-          return d.keys().hasOnly(['name', 'note', 'status', 'createdAt', 'updatedAt'])
-              && d.keys().hasAll(['name', 'note', 'status', 'createdAt', 'updatedAt'])
-              && isText(d.name, 80)
-              && isNote(d.note)
-              && d.updatedAt == request.time;
-        }
-
-        allow read:   if isOwner(uid);
-        allow create: if canWriteUserData(uid) && validMedication(request.resource.data)
-                      && request.resource.data.status == 'active'
-                      && request.resource.data.createdAt == request.time;
-        allow update: if canWriteUserData(uid) && validMedication(request.resource.data)
-                      && request.resource.data.createdAt == resource.data.createdAt
-                      && (request.resource.data.status == 'deleting'
-                          || (request.resource.data.status == 'active' && resource.data.status == 'active'));
-        allow delete: if isOwner(uid);
-      }
-
-      match /schedules/{scheduleId} {
-        function validTimes(d) {
-          return d.times is list && d.times.size() >= 1 && d.times.size() <= 12
-              && d.times.toSet().size() == d.times.size()
-              && d.times.join(',').matches('^([01][0-9]|2[0-3]):[0-5][0-9](,([01][0-9]|2[0-3]):[0-5][0-9])*$');
-        }
-
-        function validWeekdays(v) {
-          return v == null
-              || (v is list && v.size() >= 1 && v.toSet().size() == v.size()
-                  && v.hasOnly([1, 2, 3, 4, 5, 6, 7]));
-        }
-
-        function validKind(d) {
-          return (d.kind == 'fixed' && validTimes(d) && validWeekdays(d.weekdays) && d.intervalHours == null)
-              || (d.kind == 'interval' && validTimes(d) && d.weekdays == null
-                  && d.intervalHours in [4, 6, 8, 12] && d.times.size() * d.intervalHours == 24)
-              || (d.kind in ['asNeeded', 'stopped'] && d.times is list && d.times.size() == 0
-                  && d.weekdays == null && d.intervalHours == null);
-        }
-
-        function validSchedule(d) {
-          return d.keys().hasOnly(['medicationId', 'kind', 'doseLabel', 'times', 'weekdays',
-                   'intervalHours', 'effectiveFrom', 'endDate', 'createdAt'])
-              && d.keys().hasAll(['medicationId', 'kind', 'doseLabel', 'times', 'weekdays',
-                   'intervalHours', 'effectiveFrom', 'endDate', 'createdAt'])
-              && isText(d.medicationId, 128)
-              && isText(d.doseLabel, 60)
-              && validKind(d)
-              && d.effectiveFrom is string
-              && d.effectiveFrom.size() == 16
-              && isDay(d.effectiveFrom.split('T')[0])
-              && isTime(d.effectiveFrom.split('T')[1])
-              && (d.endDate == null
-                  || (isDay(d.endDate) && d.endDate >= d.effectiveFrom.split('T')[0]))
-              && d.createdAt == request.time;
-        }
-
-        allow read:   if isOwner(uid);
-        allow create: if canWriteUserData(uid) && validSchedule(request.resource.data)
-                      && medicationIsActive(uid, request.resource.data.medicationId);
-        allow update: if false;                     // mudar a agenda é criar outra versão
-        allow delete: if isOwner(uid);
-      }
-
-      match /doses/{doseId} {
-        function validSlot(d) {
-          return (d.slotTime == null && d.scheduledFor == null && d.status == 'taken')
-              || (isTime(d.slotTime)
-                  && d.scheduledFor is timestamp
-                  && d.scheduledFor <= request.time + duration.value(36, 'h')
-                  && doseId == d.medicationId + '_' + d.day + '_' + d.slotTime);
-        }
-
-        function validOutcome(d) {
-          return (d.status == 'taken' && d.takenAt is timestamp
-                  && d.takenAt <= request.time + duration.value(5, 'm'))
-              || (d.status == 'skipped' && d.takenAt == null);
-        }
-
-        function validDose(d) {
-          return d.keys().hasOnly(['medicationId', 'medicationName', 'doseLabel', 'day', 'slotTime',
-                   'scheduledFor', 'status', 'takenAt', 'timeZone', 'note', 'createdAt', 'updatedAt'])
-              && d.keys().hasAll(['medicationId', 'medicationName', 'doseLabel', 'day', 'slotTime',
-                   'scheduledFor', 'status', 'takenAt', 'timeZone', 'note', 'createdAt', 'updatedAt'])
-              && isText(d.medicationId, 128)
-              && isText(d.medicationName, 80)
-              && isText(d.doseLabel, 60)
-              && isDay(d.day)
-              && isText(d.timeZone, 64)
-              && isNote(d.note)
-              && validSlot(d)
-              && validOutcome(d)
-              && d.updatedAt == request.time;
-        }
-
-        // Na dose prevista, o dia faz parte da identidade; em "se necessário", acompanha takenAt.
-        function changesOnlyOutcome() {
-          return request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(resource.data.slotTime == null
-                ? ['status', 'takenAt', 'note', 'updatedAt', 'day']
-                : ['status', 'takenAt', 'note', 'updatedAt']);
-        }
-
-        allow read:   if isOwner(uid);
-        allow create: if canWriteUserData(uid) && validDose(request.resource.data)
-                      && request.resource.data.createdAt == request.time
-                      && medicationIsActive(uid, request.resource.data.medicationId);
-        allow update: if canWriteUserData(uid) && validDose(request.resource.data)
-                      && changesOnlyOutcome()
-                      && medicationIsActive(uid, resource.data.medicationId);
-        allow delete: if isOwner(uid);
-      }
-    }
-
-    match /accountDeletions/{uid} {
-      allow get: if isOwner(uid);
-      allow create, update: if isOwner(uid) && request.resource.data.keys().size() == 0;
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-```
+- **Exclusão da conta:** depois do marcador `accountDeletions/{uid}`, nenhuma escrita atrasada recria dados.
+- **Remédio:** agenda e dose só entram para remédio existente e `active`. O remédio e a primeira agenda podem ir no mesmo lote.
+- **Agenda:** não aceita alteração. Mudar é criar outra versão.
+- **Horários da agenda:** as rules não percorrem listas. Elas juntam os horários com vírgula e conferem o formato **e o tamanho** do texto. Sem o tamanho, `["08:00,09:00"]` passaria como um horário só; o defeito estava na proposta original e apareceu na T-201.
+- **Dose:** o identificador precisa corresponder ao remédio, ao dia e ao horário. Depois de criada, só mudam situação, hora e observação; em "se necessário", também o dia.
+- **Limites de texto:** um emoji conta como duas letras, visto no emulador. O Zod contaria uma; por isso os schemas usam `requiredText`, de `src/lib/schema-fields.ts`, e não `max`.
 
 **O que as rules não conferem, de propósito:** a quantidade de remédios por conta, se o horário da dose existia na agenda e se o fuso é real. São validações do app. As rules protegem o isolamento e o formato.
 
@@ -436,7 +215,7 @@ Base: `bp-tracker/tests/firestore.rules.test.ts`.
 | RN-08 | Alterar remédio, dia, horário, nome ou quantidade de uma dose prevista |
 | RN-09 | `taken` sem hora, `skipped` com hora, "se necessário" pulada |
 | RN-10 | `takenAt` no futuro; `scheduledFor` mais de 36 h à frente |
-| RN-11 | Horário inválido (`25:00`), repetido, lista vazia em `fixed` ou com 13 itens |
+| RN-11 | Horário inválido (`25:00`), repetido, dois num texto só, lista vazia em `fixed` ou com 13 itens |
 | RN-12 | Intervalo de 5 h; intervalo de 8 h com dois horários |
 | RN-13 | Dia da semana 0, 8 ou repetido; data de fim antes do início |
 | RN-14 | Alterar uma versão da agenda |

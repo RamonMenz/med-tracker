@@ -15,9 +15,18 @@
   - `lucide-react-native` e `react-native-svg`: ícones. Cada ícone é importado do próprio arquivo, para não trazer a biblioteca inteira.
   - `@react-native-async-storage/async-storage`: guarda o tema escolhido, e a sessão do Firebase na T-301.
 
+- **Banco (T-201):**
+  - `zod` 4: confere todo dado lido e gravado. É o único destes que vai para o app.
+  - `firebase` 12, `@firebase/rules-unit-testing` 5 e `firebase-tools` 15, as linhas do Aferi: por enquanto, só para testar as rules no emulador. O Firebase 13 já existe e corrige um dos alertas abaixo. A escolha da versão que entra no app fica para a T-301.
+  - O `firebase-tools` 16 vai exigir Java 25. O 15 funciona com o Java 21.
+
 ## Alertas do `npm audit`
 
-São 16 alertas (10 altos, 6 moderados, nenhum crítico), que vêm de **cinco pacotes**. Os outros onze só dependem deles. Nenhum tem correção dentro do SDK 57, e `npm audit fix --force` trocaria a versão do Expo: **não usar**.
+São 35 alertas (16 altos, 19 moderados, nenhum crítico).
+
+### Do app e dos testes
+
+São 16 (10 altos, 6 moderados), que vêm de **cinco pacotes**. Os outros onze só dependem deles. Nenhum tem correção dentro do SDK 57, e `npm audit fix --force` trocaria a versão do Expo: **não usar**.
 
 | Pacote | Caminho | Chega ao app? | Situação |
 |---|---|---|---|
@@ -27,3 +36,15 @@ São 16 alertas (10 altos, 6 moderados, nenhum crítico), que vêm de **cinco pa
 | `domutils` 3.2.2 (alto) e `css-what` 6.2.2 (moderado) | `react-native-svg` → `css-select` | Não | Servem a `react-native-svg/css`, que lê estilos dentro de SVG externo. O app só desenha os próprios ícones e não importa essa parte: o código não aparece nos pacotes gerados da Web e do Android |
 
 `react-native-svg`, `lucide-react-native`, `css-select`, `expo`, `expo-router`, `jest-expo`, `@expo/fingerprint`, `query-string`, `jsdom`, `@types/jsdom` e `jest-environment-jsdom` aparecem na lista só por dependerem desses cinco.
+
+### Das ferramentas do Firebase
+
+São 19 (6 altos, 13 moderados), que chegaram na T-201. **Nenhum entra no app hoje:** os pacotes são só de desenvolvimento.
+
+| Pacote | Caminho | Situação |
+|---|---|---|
+| `@grpc/grpc-js` (alto) | `firebase` → `@firebase/firestore` | Só é usado no Node, ou seja, nos testes, que falam com o emulador neste computador. Conferir na T-301 que ele não aparece nos pacotes da Web e do Android |
+| `tar` (alto) | `firebase-tools` | Abre arquivos compactados. Os testes de rules não abrem nenhum |
+| `glob`, `uuid`, `@opentelemetry/core` (moderados) | `firebase-tools` | Só ferramenta de linha de comando |
+
+A correção sugerida pelo npm para o `firebase-tools` é voltar para a versão 13. Os demais nomes da lista só dependem desses cinco.
