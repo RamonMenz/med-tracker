@@ -187,7 +187,12 @@ Pontos que não são óbvios:
 
 ## 8. Casos das rules que viram teste
 
-Base: `bp-tracker/tests/firestore.rules.test.ts`.
+Base: `bp-tracker/tests/firestore.rules.test.ts`. Rodam com `npm run test:rules` e no CI, a cada PR:
+
+- `tests/firestore.rules.test.ts`: quem pode fazer o quê, e o que pode mudar.
+- `tests/document-contract.rules.test.ts`: o formato de cada campo, com a mesma tabela dos schemas (seção 4). Cobre RP-02, RN-06 e RN-09 a RN-13, e a criação em RP-03, RN-04 e RN-19.
+
+**Conferido em 28/12/2026, na T-202:** cada condição das rules foi trocada, uma por vez, e os testes rodaram de novo. Das 156 trocas, 139 fazem algum teste falhar. As outras 17 são travas em dobro, como `hasAll` e a checagem do tipo: sem elas, outra condição recusa o mesmo dado. Nem tirando as 17 juntas um caso proibido passou. Elas ficam porque deixam a intenção escrita.
 
 **Devem passar**
 
