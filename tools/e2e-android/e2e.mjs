@@ -1,0 +1,195 @@
+// Abre o APK de teste num emulador Android e confere as peças de tela. Uso: ver README.md.
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { after, afterEach, before, test } from 'node:test';
+
+import {
+  adb, displayWidth, isGone, KEYCODE_BACK, keyboardTop, notRespondingReports, pick, pixelsPerDp, press, quote, readBytes,
+  readColors, readScreen, report, scrollDown, scrollUp, shell, shows, sleep, tap, until,
+} from './device.mjs';
+
+const { android, name: APP_NAME, scheme: SCHEME } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+const PACKAGE = android.package;
+const APK = process.env.E2E_APK;
+const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
+/** `bg` de src/theme/colors.ts. */
+const BACKGROUND = { claro: '#F8FAFC', escuro: '#0B1220' };
+
+const capture = (name) => writeFileSync(path.join(EVIDENCE, `${name}.png`), readBytes('screencap', '-p'));
+const closeApp = () => shell('am', 'force-stop', PACKAGE);
+const openApp = () => shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
+const openLink = (link) =>
+  shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', quote(link), PACKAGE);
+const setSystemTheme = (theme) => shell('cmd', 'uimode', 'night', theme === 'escuro' ? 'yes' : 'no');
+const isFromApp = (screen) => screen.some((element) => element.package === PACKAGE && element.names.length > 0);
+
+async function openShowcase() {
+  openLink(`${SCHEME}:///mostruario`);
+  await until('o mostruário abre', shows('Mostruário'), { timeout: 90_000 });
+}
+
+before(async () => {
+  assert.ok(APK, 'defina E2E_APK com o caminho do APK');
+  mkdirSync(EVIDENCE, { recursive: true });
+  // O emulador tem teclado físico: sem isto, o da tela não aparece.
+  shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  setSystemTheme('claro');
+  adb('install', '-r', APK);
+});
+
+afterEach((context) => capture(`fim-${context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 50)}`));
+
+after(() => {
+  writeFileSync(path.join(EVIDENCE, 'logcat.txt'), adb('logcat', '-d', '-t', '5000'));
+  report(shell('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split('\n').slice(-40).join('\n# '));
+});
+
+test('o app abre na tela inicial', async () => {
+  report(openApp().trim().replaceAll('\n', '; '));
+  await until('a tela inicial aparece', shows('App em construção'), { timeout: 120_000 });
+});
+
+test('endereço malformado não trava o app', async () => {
+  // Decodificar isto de uma vez prende a função vulnerável por vários segundos (docs/dependencias.md).
+  const malformed = '%ff'.repeat(800);
+  const links = {
+    consulta: `${SCHEME}:///?x=${malformed}`,
+    fragmento: `${SCHEME}:///#${malformed}`,
+    caminho: `${SCHEME}:///${malformed}`,
+  };
+  for (const [part, link] of Object.entries(links)) {
+    for (const state of ['fechado', 'aberto']) {
+      if (state === 'fechado') closeApp();
+      const start = Date.now();
+      openLink(link);
+      const screen = await until(`${part}, com o app ${state}: a tela aparece`, isFromApp, { timeout: 30_000 });
+      report(`${part}, ${state}: ${Date.now() - start} ms, mostra "${screen.flatMap(({ names }) => names).join(' | ')}"`);
+      capture(`endereco-${part}-${state}`);
+      // Só um app que ainda responde consegue trocar de tela.
+      const next = Date.now();
+      await openShowcase();
+      assert.ok(Date.now() - next < 15_000, `${part}, ${state}: demorou ${Date.now() - next} ms para responder`);
+    }
+  }
+});
+
+test('o que se toca tem pelo menos 48 dp e cabe na tela', async () => {
+  closeApp();
+  await openShowcase();
+  const scale = pixelsPerDp();
+  const heights = new Map();
+  for (let step = 0; step < 6; step += 1) {
+    for (const { names, isTouchable, isField, left, top, right, bottom } of readScreen()) {
+      if (!names.length || !(isTouchable || isField)) continue;
+      assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+      // Cortado pela borda da tela, o mesmo alvo aparece mais baixo: vale a maior medida.
+      const height = (bottom - top) / scale;
+      const width = (right - left) / scale;
+      heights.set(names[0], { height: Math.max(height, heights.get(names[0])?.height ?? 0), width });
+    }
+    scrollDown();
+    await sleep(800);
+  }
+  for (const [name, { height, width }] of heights) report(`${name}: ${width.toFixed(1)} × ${height.toFixed(1)} dp`);
+
+  for (const name of ['Tomei', 'Adiar', 'Apagar remédio', 'Lembretes neste aparelho', 'Nome do remédio', 'Quantidade']) {
+    assert.ok(heights.has(name), `${name} não foi medido`);
+  }
+  // Meio dp de folga: o Android arredonda para pixels inteiros.
+  const small = [...heights].filter(([, { height, width }]) => Math.min(height, width) < 47.5);
+  assert.deepEqual(small, []);
+  assert.ok(Math.abs(heights.get('Tomei').height - 56) < 1, 'as medidas são as mesmas da Web');
+});
+
+test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível', async () => {
+  const problems = [];
+  const check = async (moment, theme) => {
+    await sleep(2500);
+    capture(`tema-${moment}`);
+    // Medidas do emulador do workflow: 1080 × 2400, com os três botões do Android.
+    const [page, clock, buttons] = readColors([[4, 600, 30, 1800], [40, 30, 170, 105], [180, 2290, 900, 2385]]);
+    report(`${moment}: página ${page.background}; relógio ${clock.contrast.toFixed(1)}:1 sobre ${clock.background}; botões ${buttons.contrast.toFixed(1)}:1 sobre ${buttons.background}`);
+    if (page.background !== BACKGROUND[theme]) problems.push(`${moment}: página ${page.background}`);
+    if (clock.contrast < 3) problems.push(`${moment}: relógio ilegível`);
+    if (buttons.contrast < 3) problems.push(`${moment}: botões do sistema ilegíveis`);
+  };
+  const choose = async (label) => {
+    press(pick(await until(`${label} à vista`, shows(label)), label)[0]);
+  };
+
+  closeApp();
+  await openShowcase();
+  await check('1-automatico-aparelho-claro', 'claro');
+  setSystemTheme('escuro');
+  await check('2-automatico-aparelho-escuro', 'escuro');
+  setSystemTheme('claro');
+  await check('3-automatico-aparelho-claro-de-novo', 'claro');
+  await choose('Tema escuro');
+  await check('4-escolhido-escuro', 'escuro');
+  closeApp();
+  await openShowcase();
+  await check('5-escolhido-escuro-reaberto', 'escuro');
+  setSystemTheme('escuro');
+  await choose('Tema claro');
+  await check('6-escolhido-claro-aparelho-escuro', 'claro');
+  await choose('Tema automático');
+  await check('7-automatico-de-novo', 'escuro');
+  setSystemTheme('claro');
+  await check('8-automatico-aparelho-claro', 'claro');
+
+  assert.deepEqual(problems, []);
+});
+
+test('o teclado não cobre o campo em uso', async () => {
+  closeApp();
+  await openShowcase();
+  const field = (screen) => pick(screen, 'Nome do remédio').find(({ isField }) => isField);
+  await until('o último campo aparece', (screen) => field(screen) !== undefined, { act: scrollDown });
+  scrollDown();
+  await sleep(1500);
+  press(field(readScreen()));
+  await until('o teclado abre', () => keyboardTop() !== null);
+  await sleep(1500);
+  const { bottom } = field(await until('o campo continua à vista', (screen) => field(screen)?.isFocused));
+  report(`campo até ${bottom} px, teclado a partir de ${keyboardTop()} px`);
+  assert.ok(bottom <= keyboardTop(), 'o teclado cobre o campo');
+  shell('input', 'text', 'RemedioA');
+  await until('o texto digitado aparece', (screen) => field(screen)?.names.includes('RemedioA'));
+});
+
+test('Voltar fecha o diálogo sem confirmar', async () => {
+  closeApp();
+  await openShowcase();
+  await tap('Apagar remédio', shows('Apagar o Remédio A?'));
+  capture('dialogo');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('o diálogo fecha', isGone('Apagar o Remédio A?'));
+  await until('nada foi confirmado, e o app continua aberto', shows('Confirmações: 0'), { act: scrollUp });
+});
+
+test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado', async () => {
+  try {
+    shell('wm', 'size', '720x1520');
+    shell('wm', 'density', '320');
+    shell('settings', 'put', 'system', 'font_scale', '2.0');
+    await sleep(3000);
+    closeApp();
+    await openShowcase();
+    capture('letra-maxima-topo');
+    await tap('Apagar remédio', shows('Apagar o Remédio A?'));
+    capture('letra-maxima-dialogo');
+    await tap('Apagar tudo', isGone('Apagar o Remédio A?'));
+    capture('letra-maxima-depois');
+    await until('a confirmação chegou', shows('Confirmações: 1'), { act: scrollUp });
+  } finally {
+    shell('wm', 'size', 'reset');
+    shell('wm', 'density', 'reset');
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+  }
+});
+
+test('o app não parou de responder em nenhum momento', () => {
+  assert.deepEqual(notRespondingReports().filter((text) => text.startsWith(APP_NAME)), []);
+  assert.doesNotMatch(shell('logcat', '-d', '-b', 'crash'), new RegExp(PACKAGE.replaceAll('.', '\\.')));
+});

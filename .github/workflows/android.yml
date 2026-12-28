@@ -1,0 +1,125 @@
+name: Android
+
+# Compila o APK e o abre num emulador (tools/e2e-android/README.md). Leva mais de 20 minutos: só roda
+# quando muda a parte nativa ou o próprio teste, ou à mão, pela aba Actions. Sem segredos e sem a EAS.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/android.yml
+      - tools/e2e-android/**
+      - native-modules/**
+      - app.json
+      - app.config.ts
+      - package-lock.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulador:
+    name: APK no emulador
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      # Valores de mentira: este APK não fala com nenhum projeto real.
+      EXPO_PUBLIC_FIREBASE_API_KEY: fixture-api-key
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-med-tracker.invalid
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-med-tracker
+      EXPO_PUBLIC_FIREBASE_APP_ID: '1:1234567890:android:0000000000000000'
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 1234567890-fixture.apps.googleusercontent.com
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # A compilação só depende do que entra no app: mudar o teste não a repete.
+      - name: Buscar o APK no cache
+        id: apk
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/apk
+          key: apk-${{ hashFiles('package-lock.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', '.github/workflows/android.yml') }}
+
+      - name: Cache do Gradle
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-
+
+      - name: Gerar o projeto Android, com o mostruário das peças de tela
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          cp tools/e2e-android/mostruario.tsx app/
+          npx expo prebuild --platform android --no-install
+          grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml || { echo "::error::A cópia de segurança do Android deveria estar desligada"; exit 1; }
+
+      - name: Compilar o APK (x86_64)
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/"
+
+      # Antes do teste, para uma falha nele não perder a compilação.
+      - name: Guardar o APK no cache
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
+
+      - name: Permitir aceleração por hardware (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Testar no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_APK: ${{ runner.temp }}/apk/app-release.apk
+          E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
+        with:
+          api-level: 34
+          # Sem os serviços do Google, que travavam num emulador recém-criado (visto no Aferi).
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node --test tools/e2e-android/e2e.mjs
+
+      - name: Guardar capturas e log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-android
+          path: ${{ runner.temp }}/e2e-android
+          retention-days: 7
+          if-no-files-found: ignore
