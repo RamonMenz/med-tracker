@@ -22,7 +22,9 @@ module.exports = defineConfig([
   expoConfig,
   {
     settings: {
-      'import/resolver': { typescript: { alwaysTryTypes: true } },
+      'import/resolver': {
+        typescript: { alwaysTryTypes: true, extensions: ['.ts', '.tsx', '.native.ts', '.native.tsx', '.js', '.json', '.d.ts'] },
+      },
     },
     rules: {
       'no-console': 'error',

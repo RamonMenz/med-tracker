@@ -41,6 +41,7 @@ src/
   domain/                 agenda, ocorrências, situação da dose, plano de avisos
   lib/                    caminhos, datas, CSV, logger, textos legais, nome do app
   theme/  types/
+native-modules/system-bars/   cor da faixa dos botões do Android
 native-modules/med-reminders/
 ```
 
@@ -142,6 +143,8 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | `SCHEDULE_EXACT_ALARM` | Autorizada pela pessoa nas configurações; o app funciona sem ela |
 | `RECEIVE_BOOT_COMPLETED` | Restaurar a agenda |
 
+O projeto gerado pelo Expo já traz `SYSTEM_ALERT_WINDOW`, `VIBRATE` e leitura e escrita de arquivos em versões antigas. As que o app não usar devem ser bloqueadas no `app.json` antes do primeiro release (T-806).
+
 `USE_EXACT_ALARM` não é usada: a política a reserva a alarmes, timers e calendários. Os pontos de loja (declaração de saúde, política de privacidade, teste fechado) vieram de trechos de busca e precisam ser conferidos na fonte ([A-04](./decisions.md#2-decisões-em-aberto)).
 
 ### 3.7 O que mudaria com Blaze e FCM
@@ -201,6 +204,7 @@ Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` 
 | `src/features/reminders/useNotificationRedirect.*`, `reminders-blocked.ts` | Mesmos nomes | Adaptar |
 | `src/lib/reminder-plan.ts` | `src/domain/plan-reminders.ts` | Refeito |
 | `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |
+| `native-modules/aferi-system-bars/` | `native-modules/system-bars/` | Só a faixa dos botões. A parte que devolve o tema ao calendário e ao relógio (`restoreTheme`) entra com o seletor de horário, na fase 4 |
 | `src/domain/bp-classification.ts` | — | Sem equivalente: o app não classifica |
 | `src/lib/csv.ts`, `file.*.ts` | Mesmos nomes | Novas colunas; mesmo cuidado com fórmulas e cache |
 | `src/lib/logger.ts` | Mesmo nome | Novos campos proibidos |
@@ -254,7 +258,7 @@ O limite é de 50 mil por dia no projeto: por volta de 40 pessoas ativas. Basta 
 | Telas | Comportamento, papéis, nomes, textos proibidos | Testing Library |
 | Tema | Contraste AA | Jest |
 | Web de ponta a ponta | Do login ao CSV, 360 px, 200%, servidor mudo, alvos de 48 px | Playwright e emuladores |
-| Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede, letra no máximo | Emulador Android, no GitHub, fora dos PRs |
+| Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede, letra no máximo | Emulador Android, no GitHub: quando muda a parte nativa ou o próprio teste, ou à mão ([como funciona](../../tools/e2e-android/README.md)) |
 | Aparelho | Doze real, fabricante, TalkBack, 14 dias de uso | Roteiro manual |
 
 **Casos obrigatórios do domínio**

@@ -7,7 +7,7 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 ## Situação
 
 - O projeto segue **Spec-Driven Development (SDD)**: primeiro as especificações, depois o código.
-- As especificações do MVP foram **aprovadas**. O código está no começo: há só a base do projeto, sem funcionalidades.
+- As especificações do MVP foram **aprovadas**. O código está no começo: o app abre no Android e na Web, ainda sem funcionalidades.
 - "med-tracker" é um nome provisório: o **nome comercial ainda não foi decidido**.
 
 ## Por onde ler
@@ -31,5 +31,7 @@ npm run lint        # regras de código
 npm run typecheck   # tipos
 npm test            # testes
 ```
+
+O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).
 
 Os alertas do `npm audit` estão explicados em [dependências](./docs/dependencias.md).

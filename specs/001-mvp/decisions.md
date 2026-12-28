@@ -89,6 +89,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | `expo-notifications` 57.0.7 | Código do pacote lido |
 | Horário de verão no gatilho diário | Lógica **reproduzida** em Java no computador; falta ver no Android (T-106) |
 | Alarmes no Android | Documentação oficial lida |
+| App e peças de tela no Android | **Executados** no emulador, Android 14 (T-105); falta um aparelho |
 | Limite de 500 alarmes | Só relatos; falta provar (T-106) |
 | Políticas da Play e Anvisa | Só trechos de busca; as páginas não abriram neste ambiente |
 | Botão de ação com o app fechado pela biblioteca | Consta no histórico de versões dela; não testado |

@@ -6,6 +6,11 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./native-modules"
+    }
+  },
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
