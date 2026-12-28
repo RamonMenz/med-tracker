@@ -1,28 +1,10 @@
 import { expectedDoses, instantOf, intervalTimes, scheduleInForce } from '@/domain/schedule';
 import type { Schedule } from '@/types/models';
 
+import { randomFrom, stopped, version } from '../../test-utils/schedules';
+
 const SAO_PAULO = 'America/Sao_Paulo';
 const NEW_YORK = 'America/New_York';
-
-let created = 0;
-/** Cada versão é decidida um minuto depois da anterior. */
-function version(change: Partial<Schedule> = {}): Schedule {
-  created += 1;
-  return {
-    id: `v${created}`,
-    medicationId: 'A',
-    kind: 'fixed',
-    doseLabel: '1 comprimido',
-    times: ['08:00'],
-    weekdays: null,
-    intervalHours: null,
-    effectiveFrom: '2026-12-01T00:00',
-    endDate: null,
-    createdAt: new Date(Date.UTC(2026, 11, 1, 0, created)),
-    ...change,
-  };
-}
-const stopped = (effectiveFrom: string) => version({ kind: 'stopped', times: [], effectiveFrom });
 
 const slots = (versions: Schedule[], day: string, timeZone = SAO_PAULO) =>
   expectedDoses(versions, day, timeZone).map(({ medicationId, slotTime }) => `${medicationId} ${slotTime}`);
@@ -200,14 +182,6 @@ describe('caso 6: vários remédios', () => {
 });
 
 describe('sequências ao acaso', () => {
-  /** Gerador com semente: a mesma sequência em toda execução. */
-  function randomFrom(seed: number) {
-    let state = seed;
-    return (limit: number) => {
-      state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return Math.floor((state / 2_147_483_648) * limit);
-    };
-  }
   const DAYS = Array.from({ length: 30 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`);
   const TIMES = ['00:00', '08:00', '12:30', '20:00', '23:59'];
 
