@@ -47,7 +47,9 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
 - [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
 
-**Fase pronta quando:** dá para entrar, aceitar, sair e excluir a conta nas duas plataformas.
+- [ ] **T-306** 🤖 Web que abre sem internet (DEC-30), adaptando `app-sw.js` e `registerAppShell` do Aferi. Antes da T-505. *Pronto quando*, no Chromium e sem rede, a página fechada reabre na mesma conta; uma versão nova vale na primeira abertura com rede; uma publicação pela metade não impede de abrir; e só arquivos do app ficam guardados, sem conta nem dado de saúde.
+
+**Fase pronta quando:** dá para entrar, aceitar, sair e excluir a conta nas duas plataformas, e a Web abre sem internet.
 
 ## Fase 4 — Remédios e agenda
 
@@ -116,9 +118,9 @@ Cada item começa por spec própria (`specs/002-…`).
 
 | Requisitos | Tarefas |
 |---|---|
-| RF-01 a RF-04 | T-301 a T-305 |
+| RF-01 a RF-04 | T-301 a T-306 |
 | RF-10 a RF-18 | T-401 a T-404 |
-| RF-20 a RF-26 | T-501 a T-505 |
+| RF-20 a RF-26 | T-306, T-501 a T-505 |
 | RF-30 a RF-38 | T-106, T-601 a T-605 |
 | RF-40 a RF-42 | T-701 a T-705 |
 | RF-50 | T-104, T-303 a T-305, T-604, T-703 |
