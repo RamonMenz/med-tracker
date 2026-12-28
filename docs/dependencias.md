@@ -21,7 +21,7 @@ São 16 alertas (10 altos, 6 moderados, nenhum crítico), que vêm de **cinco pa
 
 | Pacote | Caminho | Chega ao app? | Situação |
 |---|---|---|---|
-| `decode-uri-component` 0.2.2 (alto) | `expo-router` → `query-string` | Sim, está no pacote | Um endereço malformado pode travar a função. O Expo Router só usa `query-string` para **montar** endereços; a leitura usa outro código. Na Web, o endereço que prende a função isolada por 11 s abriu em 0,2 s. **Falta conferir no Android** (T-105). A versão corrigida (0.5.1) tem outro formato de módulo e quebraria o `query-string` 7 |
+| `decode-uri-component` 0.2.2 (alto) | `expo-router` → `query-string` | Sim, está no pacote | Um endereço malformado pode travar a função. O Expo Router só usa `query-string` para **montar** endereços; a leitura usa outro código. Na Web, o endereço que prende a função isolada por 11 s abriu em 0,2 s. No emulador Android, com o app fechado e aberto, a tela apareceu no mesmo tempo de um endereço normal (cerca de 2,5 s, contando a leitura da tela). A versão corrigida (0.5.1) tem outro formato de módulo e quebraria o `query-string` 7 |
 | `parse5` 7.3.0 (alto) | `jest-expo` → `jsdom` | Não, só testes | Lê apenas HTML dos nossos testes. Sem risco para quem usa o app |
 | `minimatch` 10.2.6 (moderado) | `expo` → `@expo/fingerprint` | Não, só ferramenta de build | Lê apenas padrões de arquivo do próprio projeto |
 | `domutils` 3.2.2 (alto) e `css-what` 6.2.2 (moderado) | `react-native-svg` → `css-select` | Não | Servem a `react-native-svg/css`, que lê estilos dentro de SVG externo. O app só desenha os próprios ícones e não importa essa parte: o código não aparece nos pacotes gerados da Web e do Android |
