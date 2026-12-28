@@ -5,7 +5,7 @@ import { signInWithGoogle } from '@/features/auth/signInWithGoogle';
 import { APP_NAME } from '@/lib/app-info';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
-import { announceUser } from '../../test-utils/session';
+import { announceUser, prepareDeviceOf } from '../../test-utils/session';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 jest.mock('@/features/auth/signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));
@@ -13,7 +13,10 @@ jest.mock('@/features/auth/signInWithGoogle', () => ({ signInWithGoogle: jest.fn
 const signInButton = () => screen.getByRole('button', { name: 'Entrar com o Google' });
 const home = { name: 'App em construção' };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await prepareDeviceOf('pessoa');
+});
 
 test('espera o aparelho dizer se há conta, sem piscar a tela de entrada', async () => {
   const result = await renderRouter('./app');

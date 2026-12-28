@@ -47,6 +47,7 @@ after(() => {
 });
 
 const SIGN_IN = 'Entrar com o Google';
+const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
 const HOME = 'App em construção';
 
 test('sem conta, o app abre na tela de entrada', async () => {
@@ -70,7 +71,7 @@ test('sem os serviços do Google, entrar vira uma mensagem', async () => {
   });
 });
 
-test('sem internet, entrar diz que falta conexão; com ela, entra', async () => {
+test('sem internet, entrar diz que falta conexão; com ela, pede a autorização', async () => {
   setAirplaneMode(true);
   try {
     await tap(SIGN_IN, shows('Sem conexão com a internet. Verifique a rede e tente de novo.'));
@@ -78,7 +79,22 @@ test('sem internet, entrar diz que falta conexão; com ela, entra', async () => 
   } finally {
     setAirplaneMode(false);
   }
-  await tap(SIGN_IN, shows(HOME));
+  await tap(SIGN_IN, shows(CONSENT));
+  capture('autorizacao');
+});
+
+test('sem internet, autorizar diz que o servidor não respondeu; com ela, mostra a apresentação e abre o app', async () => {
+  press(pick(readScreen(), CONSENT)[0]);
+  setAirplaneMode(true);
+  try {
+    await tap('Continuar', shows('O servidor não respondeu. Verifique a conexão e tente de novo.'));
+  } finally {
+    setAirplaneMode(false);
+  }
+  await tap('Continuar', shows('Como funciona'));
+  capture('apresentacao');
+  await until('o aviso sobre os lembretes do celular', shows(/tocam neste celular/), { act: scrollDown });
+  await tap('Começar', shows(HOME));
 });
 
 test('fechado e reaberto, o app continua na conta: com rede, com o servidor mudo e sem rede', async () => {
@@ -263,6 +279,10 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
     shell('wm', 'density', 'reset');
     shell('settings', 'put', 'system', 'font_scale', '1.0');
   }
+});
+
+test('nenhum dado da conta foi para o log do aparelho', () => {
+  assert.doesNotMatch(shell('logcat', '-d', '-s', 'ReactNativeJS'), /firebase|documents\//i);
 });
 
 test('o app não parou de responder em nenhum momento', () => {

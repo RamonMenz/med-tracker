@@ -96,6 +96,18 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # A versão do emulador vem do firebase-tools, travado no package-lock.json.
+      - name: Cache do emulador do Firestore
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
       - name: Instalar dependências
         run: npm ci
 

@@ -120,6 +120,7 @@ Ficam no armazenamento local, não no Firestore. O lembrete é local, e a permis
 | Escritas não confirmadas (Android) | Até o servidor confirmar | Confirmar, sair ou excluir a conta |
 | Cópia da agenda e das doses já vistas (Android) | Sempre | Sair ou excluir a conta |
 | Lembretes ligados, nome na notificação | Sempre | Sair ou excluir a conta |
+| Conta e versão da política aceita, depois de o servidor confirmar | Do aceite em diante. Sem ela, o app não abriria sem internet | Sair ou excluir a conta |
 | Tema e "apresentação já vista" | Sempre | Não são dados da conta |
 
 No Android, o SDK JavaScript do Firestore guarda o cache **só em memória** (D-048, E-180). Sem a cópia, tocar num lembrete sem internet abriria uma tela vazia. O backup do Android fica desligado (`allowBackup: false`, `bp-tracker/app.config.ts`).

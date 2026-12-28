@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
 export const KEYCODE_BACK = '4';
-const AUTH_EMULATOR_PORT = '9099';
+/** Login e banco, no computador. */
+const EMULATOR_PORTS = '9099,8080';
 
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 export const shell = (...args) => adb('shell', ...args);
@@ -138,12 +139,12 @@ export async function becomeRoot() {
   await sleep(3000);
   adb('wait-for-device');
 }
-/** O servidor de login para de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
+/** Os servidores param de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
 export const muteServer = (isOn) =>
-  shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', AUTH_EMULATOR_PORT, '-j', 'DROP');
+  shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', EMULATOR_PORTS, '-j', 'DROP');
 /** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
 export function mutedPackets() {
-  const rule = shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x').split('\n').find((line) => line.includes(`dpt:${AUTH_EMULATOR_PORT}`));
+  const rule = shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x').split('\n').find((line) => line.includes(EMULATOR_PORTS));
   return Number(rule?.trim().split(/\s+/)[0]);
 }
 

@@ -25,7 +25,7 @@ As versões partem do `package.json` do Aferi, já provadas juntas. Atualizaçõ
 
 ```
 app/                      rotas: só composição
-  (auth)/sign-in  consent  onboarding
+  (auth)/sign-in  consent  onboarding  privacy
   (app)/                  abas: Hoje | Remédios | Histórico | Ajustes
   slot/[day]/[time]       destino da notificação
 src/
@@ -61,7 +61,7 @@ Nenhuma lê o relógio ou o fuso por conta própria. Isso permite testar viagem,
 
 ### 2.2 Abertura do app
 
-Ordem herdada de `bp-tracker/app/_layout.tsx`: tema → sessão → retomada de exclusão → lembretes → consentimento → apresentação → abas. Nenhum link pula o consentimento (`bp-tracker/src/features/privacy/useConsentGate.ts`).
+Ordem herdada de `bp-tracker/app/_layout.tsx`: tema → sessão → retomada de exclusão → lembretes → consentimento → apresentação → abas. Nenhum link pula o consentimento (`bp-tracker/src/features/privacy/useConsentGate.ts`). Aqui, quem decide a tela é `src/features/entry/useEntry.ts`, e o `Stack.Protected` do Expo Router barra as outras.
 
 ### 2.3 Escrita e falta de rede
 

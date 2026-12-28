@@ -1,4 +1,4 @@
-// Abre a versão Web no Chromium, contra o emulador de login. Uso: ver README.md.
+// Abre a versão Web no Chromium, contra os emuladores de login e do banco. Uso: ver README.md.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -13,6 +13,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PROJECT = 'demo-med-tracker';
 const AUTH_EMULATOR = 'http://127.0.0.1:9099/**';
+const DATABASE = 'http://127.0.0.1:8080';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
 
 let output;
@@ -72,7 +73,34 @@ after(async () => {
 });
 
 const signIn = (page) => page.getByRole('button', { name: 'Entrar com o Google' });
+const consent = (page) => page.getByRole('checkbox', { name: /^Autorizo/ });
+const next = (page) => page.getByRole('button', { name: 'Continuar' });
+const start = (page) => page.getByRole('button', { name: 'Começar' });
 const home = (page) => page.getByRole('heading', { name: 'App em construção' });
+
+/** Perfil gravado para a conta de teste, lido sem passar pelas rules. */
+async function readProfile() {
+  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  const { documents = [] } = await response.json();
+  assert.ok(documents.length <= 1, 'só existe uma conta de teste');
+  return documents[0]?.fields ?? null;
+}
+
+/** Cada teste começa com a conta nova. */
+async function clearDatabase() {
+  await fetch(`${DATABASE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+}
+
+/** Da tela de entrada até o app, como na primeira vez. */
+async function enter(page) {
+  await signIn(page).click();
+  await consent(page).click();
+  await next(page).click();
+  await start(page).click();
+  await home(page).waitFor();
+}
 
 async function waitUntil(description, isDone, timeout = 15_000) {
   const deadline = Date.now() + timeout;
@@ -95,11 +123,16 @@ const savedFiles = (page) =>
 
 /** Navegador novo, sem nada guardado. No fim, nenhum erro e nenhum pedido para fora do computador. */
 async function withPage(run) {
+  await clearDatabase();
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'pt-BR' });
   const problems = [];
   context.on('request', (request) => {
     const { protocol, hostname, origin: address } = new URL(request.url());
     if (protocol.startsWith('http') && hostname !== '127.0.0.1') problems.push(`pedido para ${address}`);
+  });
+  // Ao falhar, o SDK do Firebase escreveria no console o pedido inteiro, com os dados da pessoa.
+  context.on('console', (message) => {
+    if (/firebase|documents\//i.test(message.text())) problems.push(`console: ${message.text()}`);
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(error.message));
@@ -121,8 +154,7 @@ test('sem internet, entrar diz que falta conexão; com ela, a conta continua dep
     assert.equal(await signIn(page).isEnabled(), true);
 
     await context.setOffline(false);
-    await signIn(page).click();
-    await home(page).waitFor();
+    await enter(page);
 
     await page.close();
     const reopened = await context.newPage();
@@ -131,10 +163,63 @@ test('sem internet, entrar diz que falta conexão; com ela, a conta continua dep
     assert.equal(await signIn(reopened).count(), 0);
   }));
 
-test('com o servidor de login fora do ar ou mudo, o app abre em até 10 s na mesma conta', () =>
+test('nada abre antes da autorização, que fica gravada com a hora do servidor', () =>
   withPage(async ({ context, page }) => {
+    await page.goto(`${origin}/privacy`);
+    await page.getByRole('heading', { name: 'Política de privacidade' }).waitFor();
+    await page.getByRole('button', { name: 'Voltar' }).click();
     await signIn(page).click();
+    await consent(page).waitFor();
+
+    for (const address of ['/', '/onboarding', '/sign-in', '/consent']) {
+      await page.goto(origin + address);
+      await consent(page).waitFor();
+      assert.equal(await home(page).count() + (await start(page).count()), 0, address);
+    }
+    assert.equal(await consent(page).isChecked(), false);
+    assert.equal(await next(page).isEnabled(), false);
+    assert.equal(await readProfile(), null, 'nada é gravado antes do aceite');
+
+    await consent(page).click();
+    await context.setOffline(true);
+    await next(page).click();
+    await page.getByRole('alert').getByText('O servidor não respondeu. Verifique a conexão e tente de novo.').waitFor();
+    await context.setOffline(false);
+    assert.equal(await readProfile(), null, 'o aceite sem rede não fica na fila');
+
+    const before = Date.now();
+    await next(page).click();
+    await page.getByText(/não tocam nesta versão Web/).waitFor();
+    const { createdAt, updatedAt, privacyConsent, ...others } = await readProfile();
+    assert.deepEqual(others, {});
+    assert.match(privacyConsent.mapValue.fields.version.stringValue, /^\d{4}-\d{2}-\d{2}$/);
+    const { timestampValue } = privacyConsent.mapValue.fields.acceptedAt;
+    assert.equal(timestampValue, createdAt.timestampValue);
+    assert.equal(timestampValue, updatedAt.timestampValue);
+    assert.ok(Math.abs(Date.parse(timestampValue) - before) < 30_000);
+
+    await start(page).click();
     await home(page).waitFor();
+  }));
+
+test('sem resposta do banco ao entrar, o app diz isso em até 10 s e segue quando ele volta', () =>
+  withPage(async ({ context, page }) => {
+    await context.route(`${DATABASE}/**`, () => undefined);
+    await signIn(page).click();
+    await page.getByRole('heading', { name: 'O servidor não respondeu' }).waitFor({ timeout: 12_000 });
+    await context.unrouteAll();
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await consent(page).waitFor();
+
+    await page.getByRole('button', { name: 'Não autorizo' }).click();
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await signIn(page).waitFor();
+    assert.equal(await readProfile(), null);
+  }));
+
+test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma conta', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
 
     const servers = {
       'fora do ar': (route) => route.abort('internetdisconnected'),
@@ -143,6 +228,7 @@ test('com o servidor de login fora do ar ou mudo, o app abre em até 10 s na mes
     };
     for (const [state, answer] of Object.entries(servers)) {
       let requests = 0;
+      await context.route(`${DATABASE}/**`, answer);
       await context.route(AUTH_EMULATOR, (route) => {
         requests += 1;
         return answer(route);
@@ -152,14 +238,13 @@ test('com o servidor de login fora do ar ou mudo, o app abre em até 10 s na mes
       await home(page).waitFor({ timeout: 10_000 });
       process.stdout.write(`# servidor ${state}: abriu em ${((Date.now() - start) / 1000).toFixed(1)} s\n`);
       assert.ok(requests > 0, 'o app deve ter tentado conferir a conta');
-      await context.unroute(AUTH_EMULATOR);
+      await context.unrouteAll();
     }
   }));
 
 test('fechada e reaberta sem internet, a página abre na mesma conta', () =>
   withPage(async ({ context, page }) => {
-    await signIn(page).click();
-    await home(page).waitFor();
+    await enter(page);
     // A cópia começa 10 s depois da primeira abertura.
     await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
     const files = await savedFiles(page);

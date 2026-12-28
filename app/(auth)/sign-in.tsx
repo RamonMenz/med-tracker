@@ -6,6 +6,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useGoogleSignIn } from '@/features/auth/useGoogleSignIn';
 import { APP_NAME } from '@/lib/app-info';
+import { NOT_MEDICAL_ADVICE } from '@/lib/legal';
 
 export default function SignInRoute() {
   const { signIn, isSigningIn, message } = useGoogleSignIn();
@@ -18,9 +19,7 @@ export default function SignInRoute() {
       </View>
       <Button label="Entrar com o Google" size="lg" onPress={() => void signIn()} loading={isSigningIn} />
       {message ? <Feedback tone="notice" message={message} /> : null}
-      <Text variant="caption">
-        O app lembra e registra. Ele não indica remédio nem dose e não substitui o médico ou o farmacêutico.
-      </Text>
+      <Text variant="caption">{NOT_MEDICAL_ADVICE}</Text>
     </Screen>
   );
 }

@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:rules": "firebase emulators:exec --only firestore --project demo-med-tracker \"jest --config jest.rules.config.js\"",
-    "test:e2e:web": "firebase emulators:exec --only auth --project demo-med-tracker \"node --test tools/e2e-web/e2e.mjs\""
+    "test:e2e:web": "firebase emulators:exec --only auth,firestore --project demo-med-tracker \"node --test tools/e2e-web/e2e.mjs\""
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
