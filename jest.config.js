@@ -1,5 +1,16 @@
+const preset = require('jest-expo/jest-preset');
+
 module.exports = {
   preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest.setup.js'],
+  // Os ícones são publicados só como módulos .mjs, que o Jest não lê sem passar pelo Babel.
+  transform: {
+    '^.+\\.mjs$': 'babel-jest',
+    '^.+\\.css$': 'jest-expo/src/preset/assetFileTransformer.js',
+  },
+  transformIgnorePatterns: preset.transformIgnorePatterns.map((pattern) =>
+    pattern.replace('(?!(', '(?!(lucide-react-native|'),
+  ),
   // O primeiro teste de tela paga a transformação dos módulos, com o cache sempre frio no CI.
   testTimeout: 20000,
 };

@@ -9,16 +9,21 @@
 - `react-native-reanimated`, `react-native-worklets` e `react-native-gesture-handler` são exigidos pelo Expo Router. Precisam estar declarados na versão do SDK: sem isso, o npm escolhe as mais novas, incompatíveis, e o `npm ci` falha.
 - `test-renderer` fica em 1.2.0, a última feita para o React 19.2. As seguintes pedem o 19.3.
 - TypeScript 6, Jest 29 e ESLint 9, como no Aferi. O ESLint 9 já não recebe suporte; a troca deve vir junto com a do SDK.
-- Só entrou o que a fundação usa. Firebase, Zod, NativeWind e os demais entram com a tarefa que precisar deles.
+- Só entra o que a tarefa em curso usa. Firebase, Zod e os demais entram com a tarefa que precisar deles.
+- **Tema e peças de tela (T-104):** as mesmas bibliotecas do Aferi.
+  - `nativewind` 4.2.6 e `tailwindcss` 3.4: classes iguais no Android e na Web. O NativeWind 4 não aceita o Tailwind 4, e o NativeWind 5 ainda não saiu como versão final.
+  - `lucide-react-native` e `react-native-svg`: ícones. Cada ícone é importado do próprio arquivo, para não trazer a biblioteca inteira.
+  - `@react-native-async-storage/async-storage`: guarda o tema escolhido, e a sessão do Firebase na T-301.
 
 ## Alertas do `npm audit`
 
-São 11 alertas (8 altos, 3 moderados, nenhum crítico), que vêm de **três pacotes**. Os outros oito só dependem deles. Nenhum tem correção dentro do SDK 57, e `npm audit fix --force` trocaria a versão do Expo: **não usar**.
+São 16 alertas (10 altos, 6 moderados, nenhum crítico), que vêm de **cinco pacotes**. Os outros onze só dependem deles. Nenhum tem correção dentro do SDK 57, e `npm audit fix --force` trocaria a versão do Expo: **não usar**.
 
 | Pacote | Caminho | Chega ao app? | Situação |
 |---|---|---|---|
 | `decode-uri-component` 0.2.2 (alto) | `expo-router` → `query-string` | Sim, está no pacote | Um endereço malformado pode travar a função. O Expo Router só usa `query-string` para **montar** endereços; a leitura usa outro código. Na Web, o endereço que prende a função isolada por 11 s abriu em 0,2 s. **Falta conferir no Android** (T-105). A versão corrigida (0.5.1) tem outro formato de módulo e quebraria o `query-string` 7 |
 | `parse5` 7.3.0 (alto) | `jest-expo` → `jsdom` | Não, só testes | Lê apenas HTML dos nossos testes. Sem risco para quem usa o app |
 | `minimatch` 10.2.6 (moderado) | `expo` → `@expo/fingerprint` | Não, só ferramenta de build | Lê apenas padrões de arquivo do próprio projeto |
+| `domutils` 3.2.2 (alto) e `css-what` 6.2.2 (moderado) | `react-native-svg` → `css-select` | Não | Servem a `react-native-svg/css`, que lê estilos dentro de SVG externo. O app só desenha os próprios ícones e não importa essa parte: o código não aparece nos pacotes gerados da Web e do Android |
 
-`expo`, `expo-router`, `jest-expo`, `@expo/fingerprint`, `query-string`, `jsdom`, `@types/jsdom` e `jest-environment-jsdom` aparecem na lista só por dependerem desses três.
+`react-native-svg`, `lucide-react-native`, `css-select`, `expo`, `expo-router`, `jest-expo`, `@expo/fingerprint`, `query-string`, `jsdom`, `@types/jsdom` e `jest-environment-jsdom` aparecem na lista só por dependerem desses cinco.
