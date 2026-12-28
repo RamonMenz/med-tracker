@@ -95,7 +95,7 @@ async function readCollection(collection) {
 
 const readUserIds = async () => (await readCollection('users')).map(({ name }) => name.split('/').at(-1));
 const readMedications = async (uid) =>
-  (await readCollection(`users/${uid}/medications`)).map(({ fields }) => fields.name.stringValue).join();
+  (await readCollection(`users/${uid}/medications`)).map(({ fields }) => fields.name.stringValue).sort().join();
 
 /** O que o banco tem da conta, coleção por coleção. */
 async function readAccount(uid) {
@@ -119,16 +119,14 @@ async function readSignInIds() {
   return ((await response.json()).userInfo ?? []).map(({ localId }) => localId);
 }
 
-/** O app ainda não cadastra horários nem doses: estes entram por fora das rules, para haver o que apagar. */
-async function seedAccount(uid) {
-  for (const name of ['doses', 'schedules']) {
-    const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/${name}`, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: { teste: { booleanValue: true } } }),
-    });
-    assert.ok(response.ok);
-  }
+/** O app ainda não registra doses: esta entra por fora das rules, para haver o que apagar. */
+async function seedDose(uid) {
+  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/doses`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { teste: { booleanValue: true } } }),
+  });
+  assert.ok(response.ok);
 }
 
 /** Perfil gravado para a conta de teste. */
@@ -308,7 +306,7 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await context.setOffline(true);
     await save('Remédio perdido');
     await leave(page).click();
-    await page.getByText(/^Ainda não chegaram ao servidor: remédios\./).waitFor();
+    await page.getByText(/^Ainda não chegaram ao servidor: remédios e horários\./).waitFor();
     await page.getByRole('button', { name: 'Continuar no app' }).click();
     assert.ok((await savedData(page)).includes('Remédio perdido'));
 
@@ -338,7 +336,7 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await signIn(other).waitFor();
     await signIn(page).waitFor();
     await waitUntil('nada da conta no navegador, de novo', async () => (await traces()).length === 0);
-    assert.equal(await readMedications(uid), 'Remédio enviado,Remédio da volta');
+    assert.equal(await readMedications(uid), 'Remédio da volta,Remédio enviado');
   }));
 
 test('excluir a conta: sem internet não apaga nada, interrompida continua, e no fim não sobra nada', () =>
@@ -346,7 +344,7 @@ test('excluir a conta: sem internet não apaga nada, interrompida continua, e no
     await enter(page);
     const [uid] = await readUserIds();
     await page.evaluate(() => globalThis.saveTestMedication('Remédio enviado'));
-    await seedAccount(uid);
+    await seedDose(uid);
     const everything = ['doses', 'schedules', 'medications', 'users'];
     await waitUntil('a conta com dados', async () => (await readAccount(uid)).join() === everything.join());
 

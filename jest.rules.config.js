@@ -5,6 +5,11 @@ module.exports = {
   testMatch: ['<rootDir>/tests/**/*.test.ts'],
   transform: { '^.+\\.[jt]sx?$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
   transformIgnorePatterns: ['/node_modules/(?!(firebase|@firebase)/)'],
-  moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+  moduleNameMapper: {
+    // O armazenamento do celular. Fica só na memória do teste, que decide quando ele falha.
+    '^\\./device-storage$': '<rootDir>/tests/support/device-storage.ts',
+    '^@/(.*)$': '<rootDir>/src/$1',
+  },
+  globals: { __DEV__: true },
   testTimeout: 20000,
 };

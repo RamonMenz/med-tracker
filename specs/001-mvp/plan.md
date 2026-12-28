@@ -65,12 +65,21 @@ Ordem herdada de `bp-tracker/app/_layout.tsx`: tema → sessão → retomada de 
 
 ### 2.3 Escrita e falta de rede
 
-1. O toque grava no Firestore e, no Android, também na cópia local. A tela muda na hora.
-2. O servidor confirma, e a cópia local é apagada.
-3. Se o app fechar antes, a cópia é reenviada na próxima abertura, com o **mesmo identificador**, nesta ordem: remédios, agendas, doses. As rules exigem o remédio antes da agenda e da dose.
-4. Se o servidor recusar, o app lê o que há lá antes de dizer que falhou (E-203).
+1. No Android, a gravação vai primeiro para o aparelho e depois para o SDK do Firestore. A tela muda na hora.
+2. O servidor confirma, e ela sai do aparelho.
+3. Se o app fechar antes, ou a pessoa perder o acesso e voltar à conta, tudo é reenviado **na ordem em que foi feito** e com o **mesmo identificador** (DEC-36). As rules exigem o remédio antes da agenda e da dose, e essa já é a ordem natural.
+4. Se o servidor recusar, o app lê o que há lá antes de dizer que falhou (E-203, DEC-37).
+5. O que o servidor confirmou também fica copiado no Android, para a agenda aparecer ao abrir sem internet. Quando o servidor responde, vale só o que ele disser.
 
-Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `reading-sync-status.ts`, `useResumeInterruptedWrites.ts` e `history-copy.repo.ts`. O reenvio é a parte mais delicada do Aferi, com corridas corrigidas em E-202 e E-203. Os testes dele são trazidos junto.
+Está em `src/features/offline/` (`unsent-writes.ts`, `confirmed-copy.ts`). Na Web, o próprio SDK guarda tudo no navegador.
+
+Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `useResumeInterruptedWrites.ts` e `history-copy.repo.ts`. Além da fila por gravação, muda a cópia: o Aferi a devolve ao SDK com `loadBundle`; aqui, o repositório a junta ao que o SDK tem, porque são poucos documentos. Os testes simulam o app fechando em qualquer ponto, como `bp-tracker/tests/offline-resume.rules.test.ts` e `random-use.rules.test.ts`.
+
+**Limites aceitos:**
+
+- Uma mudança enviada com atraso vale sobre outra feita nesse meio-tempo em outro aparelho, como no Aferi (Q-069).
+- Se o app fechar depois de o servidor gravar um cadastro e antes de a resposta chegar, e outro aparelho apagar esse remédio antes da próxima abertura, o reenvio o cria de novo.
+- Na Web, uma gravação recusada depois de recarregar a página some sem aviso: o SDK não informa.
 
 Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa do servidor para achar todos os registros. Sem ela, o app diz isso e não começa.
 
@@ -222,8 +231,9 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `src/features/auth/*` | Mesma pasta | Quase igual; exclusão com três coleções |
 | `src/features/auth/ensureUserProfile.ts` | Mesmo nome | Reduzido: sem nome, e-mail, foto e fuso |
 | `src/features/privacy/*`, `onboarding/*`, `theme/*` | Mesmas pastas | Quase igual |
-| `src/features/readings/reading-outbox.ts` | `src/lib` + `features/doses/` | Generalizar para três tipos de documento |
-| `src/features/readings/history-copy.repo.ts`, `history-windows.ts` | `src/features/doses/` | Adaptar para dia em texto |
+| `src/features/readings/reading-outbox.ts`, `useResumeInterruptedWrites.ts` | `src/features/offline/unsent-writes.ts` | Refeito (T-401): uma entrada por gravação (DEC-36). As doses entram na T-501 |
+| `src/features/readings/history-copy.repo.ts` | `src/features/offline/confirmed-copy.ts` | Refeito (T-401), sem `loadBundle` |
+| `src/features/readings/history-windows.ts` | `src/features/doses/` | Adaptar para dia em texto |
 | `src/features/readings/readings.repo.ts`, `reading.schema.ts` | `doses.repo.ts`, `dose.schema.ts` e pares em `medications/` | Refeitos no mesmo padrão |
 | `src/features/readings/useToday.ts` | `src/features/doses/` | Quase igual |
 | `src/features/reminders/localReminders.*.ts` | Mesmos nomes | Manter fila e identificadores; trocar o plano |
@@ -257,7 +267,7 @@ Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;obse
 
 - **Rules:** seção 7 do modelo de dados. O texto passou no emulador em 28/12/2026, com 13 testes que cobrem os casos RP-01 a RP-07 e RN-01 a RN-19. Os testes foram temporários; os definitivos nascem em T-202.
 - **Segredos:** `.env.local` e variáveis da EAS e da Vercel. `.env.example` sem valores.
-- **Aparelho:** `allowBackup: false`. Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
+- **Aparelho:** `allowBackup: false`, e `tools/with-private-data.js` tira tudo também da cópia direta de um celular para outro. O app do Aferi só tem o primeiro; as demonstrações dele já faziam isso (`bp-tracker/demos/android-capture/plugins/with-no-backup.js`). Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
 - **Web:** a cópia do Firestore fica no navegador (IndexedDB) e é apagada ao sair (DEC-33). No Aferi isso ficou pendente (Q-067). O SDK só deixa apagá-la com a instância encerrada; por isso, o banco é pedido a `currentFirestore()` a cada uso, e nunca guardado em variável.
 - **App Check** (barreira contra uso da API fora do app): decisão A-08. No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
 

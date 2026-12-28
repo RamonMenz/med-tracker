@@ -1,7 +1,8 @@
 // Abre o APK de teste num emulador Android e confere as peças de tela. Uso: ver README.md.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
@@ -299,11 +300,97 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
   }
 });
 
+const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents';
+async function countOnServer(collection) {
+  const response = await fetch(`${DATABASE}/${collection}`, { headers: { Authorization: 'Bearer owner' } });
+  return (await response.json()).documents?.length ?? 0;
+}
+async function countMedications() {
+  const [{ name }] = (await (await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } })).json()).documents;
+  const uid = name.split('/').at(-1);
+  return Promise.all(['medications', 'schedules'].map((collection) => countOnServer(`users/${uid}/${collection}`)));
+}
+
+/** Lê o AsyncStorage direto do disco do aparelho. Exige root e o app fechado. */
+function storedAccountKeys() {
+  closeApp();
+  const folder = `/data/data/${PACKAGE}/databases`;
+  for (const file of shell('ls', folder).split(/\s+/).filter((name) => /^RKStorage(-wal)?$/.test(name))) {
+    writeFileSync(path.join(EVIDENCE, file), readBytes('cat', `${folder}/${file}`));
+  }
+  const file = path.join(EVIDENCE, 'RKStorage');
+  const database = new DatabaseSync(file);
+  const keys = database.prepare('SELECT key FROM catalystLocalStorage').all().map(({ key }) => key);
+  database.close();
+  for (const name of [file, `${file}-wal`, `${file}-shm`]) rmSync(name, { force: true });
+  assert.ok(keys.length > 0, 'o armazenamento do app deveria ter algo');
+  return keys.filter((key) => key.startsWith('account/')).map((key) => key.replace(/^account\/[^/]+\//, '').replace(/\d+$/, 'N')).sort();
+}
+
+async function openTestMedications() {
+  closeApp();
+  openApp();
+  await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
+  openLink(`${SCHEME}:///remedios-teste`);
+  await until('a tela de teste abre', shows('Remédios de teste'));
+}
+
+const PENDING = 'Remédio: esperando envio';
+const SENT = 'Remédio: enviado';
+
+test('cadastro sem internet sobrevive ao fechamento e sobe uma vez; depois, aparece sem internet', async () => {
+  const total = (screen) => pick(screen, /^(Remédio|Agenda): /).length;
+  await openTestMedications();
+  await until('o servidor respondeu', shows('Fonte: servidor'));
+  setAirplaneMode(true);
+  try {
+    await tap('Cadastrar', shows(PENDING));
+    assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules', 'unsent/N']);
+    await openTestMedications();
+    assert.equal(total(await until('continua na tela', shows(PENDING))), 2);
+    capture('cadastro-sem-rede');
+    assert.deepEqual(await countMedications(), [0, 0]);
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.equal(total(await until('subiu', shows(SENT), { timeout: 120_000 })), 2);
+  assert.deepEqual(await countMedications(), [1, 1]);
+
+  assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules']);
+  setAirplaneMode(true);
+  try {
+    await openTestMedications();
+    const screen = await until('a cópia aparece sem internet', shows(SENT));
+    assert.ok(shows('Fonte: aparelho')(screen));
+    assert.equal(total(screen), 2);
+    capture('copia-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.deepEqual(await countMedications(), [1, 1]);
+});
+
+test('a cópia de um celular para outro não leva nada do app', () => {
+  const TRANSPORT = 'com.android.localtransport/.LocalTransport';
+  const transferred = () =>
+    shell('find', '/data/data/com.android.localtransport', '/cache/backup', '-type', 'f', '2>/dev/null', '||', 'true');
+  shell('bmgr', 'enable', 'true');
+  report(shell('bmgr', 'transport', TRANSPORT).trim());
+  // O transporte de teste do Android se apresenta como passagem direta entre aparelhos.
+  shell('settings', 'put', 'secure', 'backup_local_transport_parameters', 'is_device_transfer=true');
+  try {
+    report(shell('bmgr', 'backupnow', PACKAGE).trim().replaceAll('\n', '; '));
+    const files = transferred().split('\n').filter((file) => file.includes(PACKAGE));
+    report(`arquivos passados: ${files.join('; ') || 'nenhum'}`);
+    for (const file of files) assert.doesNotMatch(readBytes('cat', file).toString('latin1'), /RKStorage|databases\/|\bdb\//);
+  } finally {
+    shell('settings', 'delete', 'secure', 'backup_local_transport_parameters');
+    shell('bmgr', 'enable', 'false');
+  }
+});
+
 test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entrar de novo começa do zero', async () => {
-  const profiles = async () => {
-    const address = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents/users';
-    return (await (await fetch(address, { headers: { Authorization: 'Bearer owner' } })).json()).documents?.length ?? 0;
-  };
+  const profiles = () => countOnServer('users');
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
@@ -325,6 +412,7 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   assert.equal(await profiles(), 0);
   await failRealSignIn();
   await tap(SIGN_IN, shows(CONSENT));
+  assert.deepEqual(storedAccountKeys(), []);
 });
 
 test('nenhum dado da conta foi para o log do aparelho', () => {

@@ -1,0 +1,24 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { eraseLocalAccountData } from '@/features/auth/eraseLocalAccountData';
+import { replaceFirestore } from '@/services/firebase';
+
+const storedKeys = async () => [...(await AsyncStorage.getAllKeys())].sort();
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await AsyncStorage.multiSet([
+    ['account/pessoa/unsent/1', '[]'],
+    ['account/pessoa/confirmed/medications', '[]'],
+    ['tema-de-teste', 'dark'],
+  ]);
+});
+
+test('apaga a fila e a cópia da conta, só depois de encerrar o banco, e deixa o que não é dela', async () => {
+  jest.mocked(replaceFirestore).mockImplementationOnce(async () => {
+    expect(await storedKeys()).toHaveLength(3);
+  });
+  await eraseLocalAccountData();
+  expect(replaceFirestore).toHaveBeenCalledWith({ eraseLocalCopy: true });
+  expect(await storedKeys()).toEqual(['tema-de-teste']);
+});
