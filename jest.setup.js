@@ -7,4 +7,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('./src/components/ui/navigation-bar', () => ({ applyNavigationBarTheme: jest.fn(async () => undefined) }));
 
 // Os testes não falam com o Firebase. A abertura real é testada em __tests__/services.
-jest.mock('./src/services/firebase', () => ({ auth: {}, firestore: {} }));
+jest.mock('./src/services/firebase', () => ({
+  auth: {},
+  currentFirestore: jest.fn(() => ({})),
+  replaceFirestore: jest.fn(async () => undefined),
+}));

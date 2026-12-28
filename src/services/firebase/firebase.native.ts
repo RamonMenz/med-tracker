@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // getReactNativePersistence só existe na versão React Native de @firebase/auth, que `firebase/auth` não exporta.
 import { type Auth, getAuth, getReactNativePersistence, initializeAuth } from '@firebase/auth';
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { type Firestore, getFirestore } from 'firebase/firestore';
 
 import { firebaseOptions } from './options';
 
@@ -16,4 +16,5 @@ export const auth: Auth = isFirstRun
   ? initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) })
   : getAuth(app);
 
-export const firestore = getFirestore(app);
+/** No Android, o SDK guarda a cópia local só na memória. */
+export const openFirestore = (): Firestore => getFirestore(app);

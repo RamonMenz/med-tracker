@@ -56,8 +56,8 @@ test('sem conta, o app abre na tela de entrada', async () => {
   capture('entrada');
 });
 
-test('sem os serviços do Google, entrar vira uma mensagem', async () => {
-  // O primeiro toque usa o login de verdade (tools/emulators/google.native.ts).
+/** O primeiro toque depois de abrir usa o login de verdade (tools/emulators/google.native.ts), que aqui falha. */
+async function failRealSignIn() {
   const message = 'Não foi possível entrar. Tente de novo.';
   press(pick(readScreen(), SIGN_IN)[0]);
   await until('a mensagem de falha', shows(message), {
@@ -69,7 +69,9 @@ test('sem os serviços do Google, entrar vira uma mensagem', async () => {
       shell('input', 'keyevent', KEYCODE_BACK);
     },
   });
-});
+}
+
+test('sem os serviços do Google, entrar vira uma mensagem', failRealSignIn);
 
 test('sem internet, entrar diz que falta conexão; com ela, pede a autorização', async () => {
   setAirplaneMode(true);
@@ -122,6 +124,22 @@ test('fechado e reaberto, o app continua na conta: com rede, com o servidor mudo
       change(false);
     }
   }
+});
+
+test('sair fecha a conta, e ela não volta sozinha; dá para entrar de novo sem reabrir o app', async () => {
+  await tap('Ajustes', shows('Sair da conta'));
+  capture('ajustes');
+  await tap('Sair da conta', shows(SIGN_IN));
+  closeApp();
+  openApp();
+  await until('continua fora da conta', shows(SIGN_IN), { timeout: 30_000 });
+  await failRealSignIn();
+  await tap(SIGN_IN, shows(HOME));
+
+  // Na mesma abertura: a conta passa a usar outra instância do banco.
+  await tap('Ajustes', shows('Sair da conta'));
+  await tap('Sair da conta', shows(SIGN_IN));
+  await tap(SIGN_IN, shows(HOME));
 });
 
 test('endereço malformado não trava o app', async () => {

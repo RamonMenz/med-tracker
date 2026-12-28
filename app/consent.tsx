@@ -18,7 +18,7 @@ export default function ConsentRoute() {
   const router = useRouter();
   const { serverAnswer, askAgain } = useConsent();
   const { acceptConsent, isSaving, message: acceptMessage } = useAcceptConsent();
-  const { signOut, isSigningOut, message: signOutMessage } = useSignOut();
+  const { requestSignOut, dialog: signOutDialog, isSigningOut, message: signOutMessage } = useSignOut();
   // Começa desmarcada: autorização já marcada não é autorização.
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [isDeclining, setIsDeclining] = useState(false);
@@ -31,9 +31,10 @@ export default function ConsentRoute() {
       <Screen>
         <Text variant="title">O servidor não respondeu</Text>
         <Text>Não deu para conferir se você já autorizou o uso dos seus dados. Verifique a conexão.</Text>
-        <Button label="Tentar de novo" size="lg" onPress={askAgain} />
-        <Button label="Sair da conta" variant="ghost" loading={isSigningOut} onPress={() => void signOut()} />
+        <Button label="Tentar de novo" size="lg" onPress={() => void askAgain()} />
+        <Button label="Sair da conta" variant="ghost" loading={isSigningOut} onPress={() => void requestSignOut()} />
         {signOutMessage ? <Feedback tone="notice" message={signOutMessage} /> : null}
+        <ConfirmDialog {...signOutDialog} />
       </Screen>
     );
   }
@@ -76,9 +77,10 @@ export default function ConsentRoute() {
         onCancel={() => setIsDeclining(false)}
         onConfirm={() => {
           setIsDeclining(false);
-          void signOut();
+          void requestSignOut();
         }}
       />
+      <ConfirmDialog {...signOutDialog} />
     </Screen>
   );
 }

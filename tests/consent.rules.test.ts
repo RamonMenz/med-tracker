@@ -8,11 +8,7 @@ import { newUid, signedInAs, startEnvironment } from './support/environment';
 
 // O repositório de verdade, contra as rules de verdade.
 let mockFirestore: unknown;
-jest.mock('@/services/firebase', () => ({
-  get firestore() {
-    return mockFirestore;
-  },
-}));
+jest.mock('@/services/firebase', () => ({ currentFirestore: () => mockFirestore }));
 
 const { readAcceptedVersion, saveAcceptedVersion } =
   jest.requireActual<typeof import('@/features/privacy/consent.repo')>('@/features/privacy/consent.repo');
