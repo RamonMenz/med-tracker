@@ -371,20 +371,23 @@ test('cadastro sem internet sobrevive ao fechamento e sobe uma vez; depois, apar
 });
 
 test('a cópia de um celular para outro não leva nada do app', () => {
-  const TRANSPORT = 'com.android.localtransport/.LocalTransport';
-  const transferred = () =>
-    shell('find', '/data/data/com.android.localtransport', '/cache/backup', '-type', 'f', '2>/dev/null', '||', 'true');
+  const PARAMETERS = 'backup_local_transport_parameters';
+  const backUp = () => {
+    const result = shell('bmgr', 'backupnow', PACKAGE).trim();
+    report(result.replaceAll('\n', '; '));
+    return result;
+  };
   shell('bmgr', 'enable', 'true');
-  report(shell('bmgr', 'transport', TRANSPORT).trim());
-  // O transporte de teste do Android se apresenta como passagem direta entre aparelhos.
-  shell('settings', 'put', 'secure', 'backup_local_transport_parameters', 'is_device_transfer=true');
+  report(shell('bmgr', 'transport', 'com.android.localtransport/.LocalTransport').trim());
   try {
-    report(shell('bmgr', 'backupnow', PACKAGE).trim().replaceAll('\n', '; '));
-    const files = transferred().split('\n').filter((file) => file.includes(PACKAGE));
-    report(`arquivos passados: ${files.join('; ') || 'nenhum'}`);
-    for (const file of files) assert.doesNotMatch(readBytes('cat', file).toString('latin1'), /RKStorage|databases\/|\bdb\//);
+    // Na cópia comum, `allowBackup: false` basta: o Android nem tenta.
+    assert.match(backUp(), /Backup is not allowed/);
+    // Na passagem direta entre aparelhos, ele não vale (Android 12 em diante), e só as regras de extração protegem.
+    shell('settings', 'put', 'secure', PARAMETERS, 'is_device_transfer=true');
+    assert.doesNotMatch(backUp(), /Backup is not allowed/);
+    assert.match(shell('logcat', '-d', '-s', 'LocalTransport:V'), /Declining backup of size 0\b/, 'deveria haver zero bytes a copiar');
   } finally {
-    shell('settings', 'delete', 'secure', 'backup_local_transport_parameters');
+    shell('settings', 'delete', 'secure', PARAMETERS);
     shell('bmgr', 'enable', 'false');
   }
 });
@@ -407,7 +410,15 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   }
   assert.equal(await profiles(), 1);
   await tap('Excluir minha conta', shows('Excluir para sempre'));
-  await tap('Excluir para sempre', shows(/^Conta excluída\./));
+  const isErased = shows(/^Conta excluída\./);
+  const asksIdentity = shows('Confirmar com o Google');
+  // Quem entrou há mais de 4 minutos confirma antes (DEC-34). Aqui, depende da velocidade do emulador.
+  const screen = await tap('Excluir para sempre', (elements) => isErased(elements) || asksIdentity(elements));
+  if (asksIdentity(screen)) {
+    capture('excluir-identidade');
+    assert.equal(await profiles(), 1);
+    await tap('Confirmar com o Google', isErased);
+  }
   capture('excluir-fim');
   assert.equal(await profiles(), 0);
   await failRealSignIn();
