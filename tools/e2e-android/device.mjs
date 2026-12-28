@@ -141,6 +141,11 @@ export async function becomeRoot() {
 /** O servidor de login para de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
 export const muteServer = (isOn) =>
   shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', AUTH_EMULATOR_PORT, '-j', 'DROP');
+/** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
+export function mutedPackets() {
+  const rule = shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x').split('\n').find((line) => line.includes(`dpt:${AUTH_EMULATOR_PORT}`));
+  return Number(rule?.trim().split(/\s+/)[0]);
+}
 
 const luminance = (color) =>
   [16, 8, 0]
