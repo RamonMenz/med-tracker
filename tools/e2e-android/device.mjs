@@ -135,7 +135,7 @@ const luminance = (color) =>
     .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 
-/** Cor mais comum de cada retângulo e o contraste do ponto que mais se destaca dela. */
+/** Cor mais comum de cada retângulo, o brilho dela (0 é preto, 1 é branco) e o contraste do ponto que mais se destaca dela. */
 export function readColors(areas) {
   const pixels = readBytes('screencap');
   const width = pixels.readUInt32LE(0);
@@ -152,6 +152,6 @@ export function readColors(areas) {
     const contrast = Math.max(
       ...[...counts.keys()].map(luminance).map((other) => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05)),
     );
-    return { background: `#${background.toString(16).padStart(6, '0').toUpperCase()}`, contrast };
+    return { background: `#${background.toString(16).padStart(6, '0').toUpperCase()}`, brightness: base, contrast };
   });
 }

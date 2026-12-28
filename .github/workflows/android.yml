@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apk
-          key: apk-${{ hashFiles('package-lock.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', '.github/workflows/android.yml') }}
+          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', '.github/workflows/android.yml') }}
 
       - name: Cache do Gradle
         if: steps.apk.outputs.cache-hit != 'true'
@@ -123,3 +123,13 @@ jobs:
           path: ${{ runner.temp }}/e2e-android
           retention-days: 7
           if-no-files-found: ignore
+
+      # O anexo exige login e baixa de outro endereço. Aqui, sai junto com o log:
+      # copiar o texto entre as marcas e abrir com `base64 -d | tar xz`.
+      - name: Capturas no log
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/e2e-android" || exit 0
+          echo "::group::capturas.tar.gz em base64"
+          tar cz *.png | base64 -w 20000
+          echo "::endgroup::"

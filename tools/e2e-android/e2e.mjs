@@ -113,6 +113,18 @@ test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível',
     if (page.background !== BACKGROUND[theme]) problems.push(`${moment}: página ${page.background}`);
     if (clock.contrast < 3) problems.push(`${moment}: relógio ilegível`);
     if (buttons.contrast < 3) problems.push(`${moment}: botões do sistema ilegíveis`);
+    // Legível não basta: a faixa clara do Android apareceria embaixo da tela escura.
+    if (theme === 'escuro' ? buttons.brightness > 0.2 : buttons.brightness < 0.5) problems.push(`${moment}: faixa dos botões ${buttons.background}`);
+  };
+  const checkDialog = async (moment) => {
+    await tap('Apagar remédio', shows('Apagar o Remédio A?'));
+    await sleep(1500);
+    capture(`tema-${moment}`);
+    const [clock, buttons] = readColors([[40, 30, 170, 105], [180, 2290, 900, 2385]]);
+    report(`${moment}: relógio ${clock.contrast.toFixed(1)}:1 sobre ${clock.background}; botões ${buttons.contrast.toFixed(1)}:1 sobre ${buttons.background}`);
+    if (buttons.contrast < 3) problems.push(`${moment}: botões do sistema ilegíveis`);
+    await tap('Cancelar', isGone('Apagar o Remédio A?'));
+    await until('o começo do mostruário volta', shows('Tema automático'), { act: scrollUp });
   };
   const choose = async (label) => {
     press(pick(await until(`${label} à vista`, shows(label)), label)[0]);
@@ -127,12 +139,14 @@ test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível',
   await check('3-automatico-aparelho-claro-de-novo', 'claro');
   await choose('Tema escuro');
   await check('4-escolhido-escuro', 'escuro');
+  await checkDialog('4-dialogo-escuro');
   closeApp();
   await openShowcase();
   await check('5-escolhido-escuro-reaberto', 'escuro');
   setSystemTheme('escuro');
   await choose('Tema claro');
   await check('6-escolhido-claro-aparelho-escuro', 'claro');
+  await checkDialog('6-dialogo-claro');
   await choose('Tema automático');
   await check('7-automatico-de-novo', 'escuro');
   setSystemTheme('claro');
@@ -151,9 +165,13 @@ test('o teclado não cobre o campo em uso', async () => {
   press(field(readScreen()));
   await until('o teclado abre', () => keyboardTop() !== null);
   await sleep(1500);
-  const { bottom } = field(await until('o campo continua à vista', (screen) => field(screen)?.isFocused));
-  report(`campo até ${bottom} px, teclado a partir de ${keyboardTop()} px`);
+  const { top, bottom } = field(await until('o campo continua à vista', (screen) => field(screen)?.isFocused));
+  capture('teclado');
+  const height = (bottom - top) / pixelsPerDp();
+  report(`campo de ${top} a ${bottom} px (${height.toFixed(1)} dp), teclado a partir de ${keyboardTop()} px`);
   assert.ok(bottom <= keyboardTop(), 'o teclado cobre o campo');
+  // O Android só informa a parte à vista: um campo cortado aparece mais baixo.
+  assert.ok(height >= 51.5, `só ${height.toFixed(1)} dos 52 dp do campo estão à vista`);
   shell('input', 'text', 'RemedioA');
   await until('o texto digitado aparece', (screen) => field(screen)?.names.includes('RemedioA'));
 });
