@@ -54,6 +54,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
+| A-13 | A versão Web deve **abrir** sem internet? Hoje a conta e os dados ficam no navegador, mas a página não carrega sem rede. O Aferi resolve guardando os arquivos do app no navegador (`bp-tracker/src/services/registerAppShell.web.ts`). Sem isso, RF-01 e RF-26 valem na Web só com a página já aberta | Autor | Antes da T-505 | Só o Android abre sem internet |
 
 ## 3. Suposições
 

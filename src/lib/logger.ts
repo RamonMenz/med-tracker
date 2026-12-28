@@ -8,7 +8,12 @@ export function logError(scope: string, error: unknown): void {
   console.error(`[${scope}] ${errorKind(error)}`);
 }
 
+/** Código do erro, como `auth/popup-blocked`, se houver. */
+export function errorCode(error: unknown): string | null {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : null;
+}
+
 function errorKind(error: unknown): string {
   if (!(error instanceof Error)) return 'erro desconhecido';
-  return 'code' in error && typeof error.code === 'string' ? error.code : error.name;
+  return errorCode(error) ?? error.name;
 }

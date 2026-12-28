@@ -11,7 +11,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 0 — Preparação
 
 - [x] **T-001** 👤 Revisar e aprovar as specs neste PR.
-- [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório, com os dois jobs: "App (lint, tipos e testes)" e "Regras do banco (emulador do Firestore)".
+- [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório, com os três jobs: "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)".
 - [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.**
 - [ ] **T-004** 👤 Criar o projeto na Vercel, com as variáveis de cada ambiente.
 - [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02).
@@ -41,7 +41,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 3 — Conta e consentimento
 
-- [ ] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
+- [x] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
 - [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do APK. *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
 - [ ] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. O texto da política é revisado pelo autor (A-09).
 - [ ] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.

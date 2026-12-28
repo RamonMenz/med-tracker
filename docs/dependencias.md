@@ -16,10 +16,13 @@
   - `@react-native-async-storage/async-storage`: guarda o tema escolhido, e a sessão do Firebase na T-301.
 
 - **Banco (T-201):**
-  - `zod` 4: confere todo dado lido e gravado. É o único destes que vai para o app.
-  - `firebase` 12, `@firebase/rules-unit-testing` 5 e `firebase-tools` 15, as linhas do Aferi: por enquanto, só para testar as rules no emulador. O Firebase 13 já existe e corrige um dos alertas abaixo. A escolha da versão que entra no app fica para a T-301.
+  - `zod` 4: confere todo dado lido e gravado, e vai para o app.
+  - `@firebase/rules-unit-testing` 5 e `firebase-tools` 15, as linhas do Aferi: só para os testes.
   - O `firebase-tools` 16 vai exigir Java 25. O 15 funciona com o Java 21.
 - **Domínio da agenda (T-203):** `luxon` 3.7, a mesma linha do Aferi. Faz as contas com fuso e horário de verão, e vai para o app.
+- **Login (T-301):**
+  - `firebase` 12, a linha do Aferi. O 13 já existe, mas o banco dele declara Node 24.12 ou mais novo, e o projeto usa o 22. As mudanças que quebram código, no 13, são só da parte de inteligência artificial. Trocar junto com o Node.
+  - `@react-native-google-signin/google-signin` 16.2, a linha do Aferi. O 17 só muda a parte do iPhone.
 
 ## Alertas do `npm audit`
 
@@ -40,11 +43,11 @@ São 16 (10 altos, 6 moderados), que vêm de **cinco pacotes**. Os outros onze s
 
 ### Das ferramentas do Firebase
 
-São 19 (6 altos, 13 moderados), que chegaram na T-201. **Nenhum entra no app hoje:** os pacotes são só de desenvolvimento.
+São 19 (6 altos, 13 moderados), que chegaram na T-201. **Nenhum entra no app hoje.**
 
 | Pacote | Caminho | Situação |
 |---|---|---|
-| `@grpc/grpc-js` (alto) | `firebase` → `@firebase/firestore` | Só é usado no Node, ou seja, nos testes, que falam com o emulador neste computador. Conferir na T-301 que ele não aparece nos pacotes da Web e do Android |
+| `@grpc/grpc-js` (alto) | `firebase` → `@firebase/firestore` | Só é usado no Node, ou seja, nos testes, que falam com o emulador neste computador. Na T-301 ele não apareceu nos pacotes da Web e do Android, mas o app ainda não usa o banco: conferir de novo na T-303 |
 | `tar` (alto) | `firebase-tools` | Abre arquivos compactados. Os testes de rules não abrem nenhum |
 | `glob`, `uuid`, `@opentelemetry/core` (moderados) | `firebase-tools` | Só ferramenta de linha de comando |
 

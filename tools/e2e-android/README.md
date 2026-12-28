@@ -2,11 +2,15 @@
 
 Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 
-- o app abre, e um endereço malformado não o trava;
+- a entrada: sem os serviços do Google, sem internet e com a conta de teste;
+- a conta continua depois de fechar o app: com rede, sem rede e com o servidor mudo;
+- um endereço malformado não trava o app;
 - as peças de tela: alvos de 48 dp, tema, relógio e botões do sistema, teclado e botão Voltar no diálogo;
 - com a letra no máximo e 360 dp de largura, um diálogo ainda pode ser confirmado.
 
-Roda no GitHub, em [`android.yml`](../../.github/workflows/android.yml): quando muda a parte nativa ou o próprio teste, ou à mão, pela aba Actions. As capturas ficam anexadas à execução por 7 dias.
+O login passa pelo emulador do Firebase: veja [app ligado aos emuladores](../emulators/README.md).
+
+Roda no GitHub, em [`android.yml`](../../.github/workflows/android.yml): quando muda a parte nativa, o login ou o próprio teste, ou à mão, pela aba Actions. As capturas ficam anexadas à execução por 7 dias.
 
 `mostruario.tsx` reúne todas as peças. O workflow o copia para `app/` **só no APK de teste**; o app não tem essa tela.
 

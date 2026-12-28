@@ -8,6 +8,9 @@ on:
     paths:
       - .github/workflows/android.yml
       - tools/e2e-android/**
+      - tools/emulators/**
+      - src/services/firebase/**
+      - src/features/auth/**
       - native-modules/**
       - app.json
       - app.config.ts
@@ -27,7 +30,8 @@ jobs:
     timeout-minutes: 75
     env:
       EXPO_NO_TELEMETRY: '1'
-      # Valores de mentira: este APK não fala com nenhum projeto real.
+      # Este APK fala só com o emulador de login (tools/emulators/README.md). Os valores são de mentira.
+      EXPO_OVERRIDE_METRO_CONFIG: ${{ github.workspace }}/tools/emulators/metro.config.js
       EXPO_PUBLIC_FIREBASE_API_KEY: fixture-api-key
       EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-med-tracker.invalid
       EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-med-tracker
@@ -57,7 +61,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apk
-          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', '.github/workflows/android.yml') }}
+          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', 'tools/emulators/**', '.github/workflows/android.yml') }}
 
       - name: Cache do Gradle
         if: steps.apk.outputs.cache-hit != 'true'
@@ -75,6 +79,8 @@ jobs:
           cp tools/e2e-android/mostruario.tsx app/
           npx expo prebuild --platform android --no-install
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml || { echo "::error::A cópia de segurança do Android deveria estar desligada"; exit 1; }
+          # O emulador do Firebase não tem HTTPS. Só este APK de teste aceita conexão sem ele.
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
 
       - name: Compilar o APK (x86_64)
         if: steps.apk.outputs.cache-hit != 'true'
@@ -113,7 +119,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node --test tools/e2e-android/e2e.mjs
+          script: npx firebase emulators:exec --only auth --project demo-med-tracker "node --test tools/e2e-android/e2e.mjs"
 
       - name: Guardar capturas e log
         if: always()

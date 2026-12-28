@@ -2,24 +2,37 @@ import '../global.css';
 
 import { Stack } from 'expo-router';
 
+import { Loading } from '@/components/ui/Loading';
 import { SystemBars } from '@/components/ui/SystemBars';
+import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { ThemePreferenceProvider } from '@/features/theme/ThemePreferenceProvider';
 import { usePalette } from '@/theme/useColorScheme';
 
 export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
-      <Screens />
+      <SessionProvider>
+        <SystemBars />
+        <Screens />
+      </SessionProvider>
     </ThemePreferenceProvider>
   );
 }
 
 function Screens() {
+  const { user, isLoading } = useSession();
+  const { bg } = usePalette();
+  if (isLoading) return <Loading />;
+
   return (
-    <>
-      <SystemBars />
-      {/* Sem a cor de fundo, o branco do sistema apareceria na troca de telas. */}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: usePalette().bg } }} />
-    </>
+    // Sem a cor de fundo, o branco do sistema apareceria na troca de telas.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
+      <Stack.Protected guard={user !== null}>
+        <Stack.Screen name="(app)/index" />
+      </Stack.Protected>
+      <Stack.Protected guard={user === null}>
+        <Stack.Screen name="(auth)/sign-in" />
+      </Stack.Protected>
+    </Stack>
   );
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
 export const KEYCODE_BACK = '4';
+const AUTH_EMULATOR_PORT = '9099';
 
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 export const shell = (...args) => adb('shell', ...args);
@@ -128,6 +129,18 @@ export function keyboardTop() {
   const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
   return top === undefined ? null : Number(top);
 }
+
+export const setAirplaneMode = (isOn) => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+
+/** O adb reinicia ao mudar. */
+export async function becomeRoot() {
+  adb('root');
+  await sleep(3000);
+  adb('wait-for-device');
+}
+/** O servidor de login para de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
+export const muteServer = (isOn) =>
+  shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', AUTH_EMULATOR_PORT, '-j', 'DROP');
 
 const luminance = (color) =>
   [16, 8, 0]
