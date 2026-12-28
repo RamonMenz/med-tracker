@@ -86,6 +86,9 @@ jobs:
           npx expo prebuild --platform android --no-install
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml || { echo "::error::A cópia de segurança do Android deveria estar desligada"; exit 1; }
           grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' android/app/src/main/AndroidManifest.xml || { echo "::error::Faltam as regras de extração de dados"; exit 1; }
+          # PROVA: sem as regras, o teste da cópia entre aparelhos tem de falhar.
+          sed -i 's# android:dataExtractionRules="[^"]*"##' android/app/src/main/AndroidManifest.xml
+          ! grep -q dataExtractionRules android/app/src/main/AndroidManifest.xml
           # O emulador do Firebase não tem HTTPS. Só este APK de teste aceita conexão sem ele.
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
 
