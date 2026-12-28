@@ -9,6 +9,7 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
+    "build:web": "node --env-file-if-exists=.env.local node_modules/expo/bin/cli export -p web",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "jest"

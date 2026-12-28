@@ -173,7 +173,7 @@ Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` 
 - Visual "Medical Clean" do Aferi: primária `#2563EB`, fundo claro, cantos suaves. **Vermelho só para apagar.** "Sem registro" usa cor neutra.
 - `Alert.alert` não funciona na Web; usar o equivalente de `bp-tracker/src/components/ui/ConfirmDialog.tsx`.
 - Preservar `inlineRem: 16` (`bp-tracker/metro.config.js`): sem ele, o texto nativo ficava menor (E-124).
-- **Nome do app:** constante `APP_NAME`, lida por `app.config.ts`, telas e página de política. O pacote é outra constante.
+- **Nome do app:** campo `name` do `app.json`. As telas o leem pela constante `APP_NAME`; a página de política também deve usá-la. O pacote é outro campo do mesmo arquivo.
 
 ## 5. Do Aferi para o med-tracker
 
