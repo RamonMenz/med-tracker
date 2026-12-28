@@ -7,7 +7,7 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 ## Situação
 
 - O projeto segue **Spec-Driven Development (SDD)**: primeiro as especificações, depois o código.
-- As especificações do MVP estão **propostas, em revisão**. Ainda não há código do app.
+- As especificações do MVP foram **aprovadas**. O código está no começo: há só a base do projeto, sem funcionalidades.
 - "med-tracker" é um nome provisório: o **nome comercial ainda não foi decidido**.
 
 ## Por onde ler
@@ -17,3 +17,17 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 3. [Plano técnico](./specs/001-mvp/plan.md) e [modelo de dados](./specs/001-mvp/data-model.md): como será feito.
 4. [Tarefas](./specs/001-mvp/tasks.md): a ordem do trabalho.
 5. [Decisões, riscos e glossário](./specs/001-mvp/decisions.md).
+
+## Como rodar
+
+Precisa do Node 22.13 ou mais novo.
+
+```bash
+npm ci              # instalar
+npm run web         # abrir no navegador
+npm run lint        # regras de código
+npm run typecheck   # tipos
+npm test            # testes
+```
+
+Os alertas do `npm audit` estão explicados em [dependências](./docs/dependencias.md).

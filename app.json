@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "med-tracker",
+    "slug": "med-tracker",
+    "version": "0.1.0",
+    "platforms": ["android", "web"],
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    }
+  }
+}
