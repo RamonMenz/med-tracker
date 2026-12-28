@@ -32,7 +32,7 @@ accountDeletions/{uid}              marcador vazio e permanente de exclusão de 
 Mudar horário, quantidade ou dias **cria uma versão nova**. Encerrar o uso cria uma versão `stopped`. Retomar cria outra.
 
 - **Por quê:** se a agenda fosse editada no lugar, trocar 08:00 por 09:00 faria todos os dias passados parecerem "sem registro" às 09:00.
-- **Como se escolhe a versão que vale num horário:** entre as versões do remédio cujo `effectiveFrom` é anterior ou igual ao horário, vale a de `createdAt` mais recente.
+- **Como se escolhe a versão que vale num horário:** entre as versões do remédio cujo `effectiveFrom` é anterior ou igual ao horário, vale a de `createdAt` mais recente. Se duas empatarem, o `id` desempata, para o resultado ser o mesmo em qualquer aparelho.
 - **Ganho offline:** cada mudança de agenda é uma escrita só. A cópia local (`bp-tracker/src/features/readings/reading-outbox.ts`) guarda uma escrita por documento, e isso continua valendo.
 - **Limite aceito:** com dois aparelhos, vale a mudança que chegar por último ao servidor, mesmo que tenha sido feita antes. O Aferi tem o mesmo limite (Q-069).
 
