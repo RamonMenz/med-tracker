@@ -38,6 +38,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-26 | Até 12 horários por remédio e 24 por dia | Limites maiores reduzem os dias agendados |
 | DEC-27 | Apagar remédio ou conta exige internet | Exclusão parcial sem rede |
 | DEC-28 | Uma quantidade por remédio, igual em todos os horários. Resolve A-07 | Quantidade por horário ("1 de manhã, 2 à noite"). Contorno: cadastrar o remédio duas vezes |
+| DEC-29 | O aviso de dose já registrada neste aparelho é filtrado na parte nativa, mesmo com o app fechado. Resolve A-10 | Aceitar um segundo aviso ao viajar para oeste ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)) |
 
 ## 2. Decisões em aberto
 
@@ -51,7 +52,6 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
 | A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
 | A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
-| A-10 | Filtrar na parte nativa o aviso de dose já registrada? Recomendação: **sim**. Funcionou no emulador com o app fechado ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)); falta o aparelho | Autor | T-601 | Fica o limite de B-21 |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
 
@@ -67,7 +67,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 |---|---|---|---|
 | R-01 | **Aviso não toca ou atrasa** (economia de energia, fabricante, permissão, app parado à força) | Dose não lembrada | SEG-09, RF-36, T-605 e 14 dias de uso |
 | R-02 | **Aviso de remédio encerrado**, por mudança feita em outro aparelho | Dose indevida | Aviso na Web (RF-38); a tela do horário mostra a agenda atual; plano refeito ao abrir |
-| R-03 | **Aviso repetido** de dose já registrada depois de viagem | Dose em dobro | B-21, A-10 |
+| R-03 | **Aviso repetido** de dose já registrada depois de viagem | Dose em dobro | B-21, DEC-29 |
 | R-04 | **Registro errado** (remédio trocado, em dobro ou perdido) | Histórico falso | Identificador calculado, formulário do zero, META-3 |
 | R-05 | "Sem registro" lido como "não tomei" | Dose em dobro | SEG-02, SEG-04, SEG-08 |
 | R-06 | Nome do remédio visto na tela bloqueada | Exposição de saúde | RF-35, com a escolha antes de ligar |

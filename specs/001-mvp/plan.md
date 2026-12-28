@@ -135,7 +135,7 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados. Trabalha fora da thread principal |
 | Receptor de reinício e atualização | Refaz a agenda depois de ligar o celular ou atualizar o app | Novo. Substitui o da biblioteca, que manteria o instante antigo se o fuso mudasse com o celular desligado |
 
-**Viagem para oeste:** o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. A prova mostrou que dá para filtrar esse aviso na parte nativa, na hora de mostrar, com o app fechado: o app grava no aparelho as doses registradas (dia e horário, sem nome) e o serviço as consulta. O filtro só conhece o que este aparelho já recebeu. Adotá-lo é a recomendação de [A-10](./decisions.md#2-decisões-em-aberto).
+**Viagem para oeste:** o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. A prova mostrou que dá para filtrar esse aviso na parte nativa, na hora de mostrar, com o app fechado: o app grava no aparelho as doses registradas (dia e horário, sem nome) e o serviço as consulta. O filtro só conhece o que este aparelho já recebeu. Decisão DEC-29.
 
 **Viagem para leste:** o relógio pula. Um horário que ficou para trás no salto não toca; a dose aparece "Sem registro" em Hoje, como em B-06.
 
@@ -179,6 +179,8 @@ App descartável, com outro nome e outro pacote, na branch `chore/prova-lembrete
 | (d) Filtro da dose já registrada | Filtrou o aviso com data, o diário e o repetido pela viagem para oeste; o aviso de controle tocou | Falta |
 | (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Falta |
 | Horário que não existe | Ver 3.1 | Só no emulador |
+
+**A parte do aparelho foi adiada pelo autor em 28/12/2026.** Ela não segura as fases 2 a 5, que não dependem dos lembretes, e precisa ser feita antes da T-601. O APK fica 30 dias no GitHub Actions; depois disso, a mesma branch gera outro.
 
 Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem autorização dada; o teste a concedeu por comando.
 

@@ -256,7 +256,7 @@ Só entrariam com nova spec, revisão de profissional de saúde e análise regul
 | B-18 | **Último dia do tratamento** | As doses desse dia aparecem e avisam; no dia seguinte, não | RF-13 |
 | B-19 | **Relógio do celular errado** | A hora do registro vem do celular, com tolerância de 5 minutos no futuro. `createdAt` é do servidor e permite achar a diferença | RF-24 |
 | B-20 | **Remédios com nomes parecidos** | Nome e quantidade sempre juntos e nunca cortados na tela de registro | RF-20 |
-| B-21 | **Viagem para oeste depois de registrar** (o relógio volta e 08:00 se repete) | A dose já registrada continua registrada. Com o app aberto depois da mudança, não há novo aviso; sem abri-lo, pode haver um, e a tela mostra "Tomada" | RF-34, RF-37 |
+| B-21 | **Viagem para oeste depois de registrar** (o relógio volta e 08:00 se repete) | A dose já registrada continua registrada. Não há novo aviso, mesmo sem abrir o app, se o registro já está neste aparelho. Se foi feito em outro, pode haver um, e a tela mostra "Tomada" | RF-34, RF-37 |
 
 ## 6. Requisitos não funcionais
 
