@@ -24,7 +24,9 @@ Precisa do Node 22.13 ou mais novo.
 
 ```bash
 npm ci              # instalar
+cp .env.example .env.local   # e preencher; por enquanto, qualquer texto serve
 npm run web         # abrir no navegador
+npm run build:web   # gerar a versão Web em dist/; o `expo export` direto não lê o .env.local
 npm run lint        # regras de código
 npm run typecheck   # tipos
 npm test            # testes

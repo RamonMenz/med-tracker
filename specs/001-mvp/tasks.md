@@ -22,7 +22,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [x] **T-101** 🤖 Criar o projeto Expo com TypeScript estrito, ESLint, Jest e versões conferidas. *Pronto quando* um teste de exemplo passa, e `npm audit` tem cada achado explicado ([dependências](../../docs/dependencias.md)).
 - [x] **T-102** 🤖 CI com lint, tipos e testes em PR e na `staging`, sem segredos. *Pronto quando* um erro proposital falha o CI.
-- [ ] **T-103** 🤖 Configuração: `APP_NAME` única, `.env.example`, erro claro para variável ausente, backup desligado. *Pronto quando* um teste falha se o nome for escrito à mão (RNF-09).
+- [x] **T-103** 🤖 Configuração: `APP_NAME` única, `.env.example`, erro claro para variável ausente, backup desligado. *Pronto quando* um teste falha se o nome for escrito à mão (RNF-09).
 - [ ] **T-104** 🤖 Tema, tokens e peças de `ui/`. *Pronto quando* o teste de contraste passa nos dois temas, e o de papéis e nomes cobre as peças.
 - [ ] **T-105** 🤖 Primeira versão Android e Web com uma tela. *Pronto quando* o APK abre no emulador, e a Web, no Chromium. Conferir no Android o endereço malformado descrito em [dependências](../../docs/dependencias.md).
 - [ ] **T-106** 🤖📱 **Prova dos lembretes**, descartável, antes de construir o resto. Conferir: (a) aviso com data recalculado na mudança de fuso com o app fechado; (b) dois adiados ao mesmo tempo; (c) 400 avisos agendados e o que ocorre perto de 500; (d) filtro nativo do aviso já registrado (A-10); (e) biblioteca sem `google-services.json`. *Pronto quando* cada item tem resultado no emulador **e** em um aparelho, e o plano §3 foi confirmado ou corrigido.
@@ -51,7 +51,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 4 — Remédios e agenda
 
-- [ ] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez.
+- [ ] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez, e as regras de extração do Android excluem os dados locais também da cópia de um celular para outro, que `allowBackup: false` pode não impedir em alguns fabricantes.
 - [ ] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo.
 - [ ] **T-403** 🤖 Mudar, encerrar e retomar. *Pronto quando* RF-15 a RF-17 passam, e abrir dois remédios seguidos não mistura dados.
 - [ ] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio.

@@ -2,14 +2,20 @@
   "expo": {
     "name": "med-tracker",
     "slug": "med-tracker",
+    "scheme": "medtracker",
     "version": "0.1.0",
     "platforms": ["android", "web"],
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "plugins": ["expo-router"],
+    "android": {
+      "package": "com.ramonmenz.medtracker",
+      "allowBackup": false
+    },
     "web": {
       "output": "single",
-      "bundler": "metro"
+      "bundler": "metro",
+      "lang": "pt-BR"
     }
   }
 }

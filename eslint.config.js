@@ -33,6 +33,11 @@ module.exports = defineConfig([
     },
   },
   {
+    // Roda no Node, fora do pacote do app: a leitura dinâmica de variáveis funciona aqui.
+    files: ['app.config.ts'],
+    rules: { 'expo/no-dynamic-env-var': 'off' },
+  },
+  {
     files: ['app/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [FIREBASE] }] },
   },

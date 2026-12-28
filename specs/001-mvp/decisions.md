@@ -43,7 +43,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 
 | ID | Pergunta | Quem | Até quando | Se nada for decidido |
 |---|---|---|---|---|
-| A-01 | **Nome comercial** do app | Autor | Antes da Play Store | Segue "med-tracker", em `APP_NAME` |
+| A-01 | **Nome comercial** do app | Autor | Antes da Play Store | Segue "med-tracker", no `app.json` |
 | A-02 | Confirmar o pacote `com.ramonmenz.medtracker` | Autor | T-005; **não muda depois de publicado** | Usa esse |
 | A-03 | Tipo da conta da Play (pessoal ou empresa) e data de criação | Autor | T-902 | Supor a regra mais rígida: 12 testadores por 14 dias |
 | A-04 | Conferir na fonte as políticas da Play: alarmes exatos, declaração de saúde, política de privacidade | Autor e assistente | T-902 | Não publicar |
