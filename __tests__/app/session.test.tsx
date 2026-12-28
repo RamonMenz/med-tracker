@@ -66,15 +66,17 @@ describe('resultado da entrada', () => {
     expect(signInButton()).toBeEnabled();
   });
 
-  it('durante a entrada, o botão não aceita outro toque', async () => {
+  it('durante a entrada, o aviso anterior some e o botão não aceita outro toque', async () => {
     let finish: (result: 'cancelled') => void = () => undefined;
-    jest.mocked(signInWithGoogle).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     await renderRouter('./app');
     await announceUser(null);
+    await signInWith('failed');
+    jest.mocked(signInWithGoogle).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     await userEvent.press(signInButton());
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(signInButton()).toBeDisabled();
     await userEvent.press(signInButton());
-    expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+    expect(signInWithGoogle).toHaveBeenCalledTimes(2);
     finish('cancelled');
     expect(await screen.findByRole('button', { name: 'Entrar com o Google', disabled: false })).toBeOnTheScreen();
   });
