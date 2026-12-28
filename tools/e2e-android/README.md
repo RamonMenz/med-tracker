@@ -6,6 +6,7 @@ Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 - a autorização: sem internet e com ela, até a apresentação e o app;
 - a conta continua depois de fechar o app: com rede, com o servidor mudo e sem rede;
 - sair fecha a conta, e dá para entrar de novo sem reabrir o app;
+- excluir a conta não apaga nada sem internet; com ela, apaga tudo, e entrar de novo começa do zero;
 - nada da conta vai para o log do aparelho;
 - um endereço malformado não trava o app;
 - as peças de tela: alvos de 48 dp, tema, relógio e botões do sistema, teclado e botão Voltar no diálogo;

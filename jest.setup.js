@@ -12,3 +12,13 @@ jest.mock('./src/services/firebase', () => ({
   currentFirestore: jest.fn(() => ({})),
   replaceFirestore: jest.fn(async () => undefined),
 }));
+
+// Módulo nativo: não existe no Jest. Quem testa a entrada pelo Google define as respostas.
+jest.mock('@react-native-google-signin/google-signin', () => ({ GoogleSignin: {} }));
+
+// Todas as telas ficam dentro do provider da exclusão. O repositório é testado em tests/, contra o emulador.
+jest.mock('./src/features/account-deletion/account-deletion.repo', () => ({
+  watchDeletionMarker: jest.fn(() => () => undefined),
+  markForDeletion: jest.fn(async () => undefined),
+  eraseStep: jest.fn(async () => undefined),
+}));

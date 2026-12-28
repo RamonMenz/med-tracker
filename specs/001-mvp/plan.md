@@ -76,7 +76,7 @@ Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa d
 
 **Apagar um remédio:** marca `deleting` → apaga doses em lotes de até 500 → apaga agendas → apaga o remédio. A marca impede escrita atrasada, e a presença dela na abertura retoma a exclusão.
 
-**Excluir a conta:** marcador → doses, agendas, remédios, perfil → avisos locais → cópias locais → conta de acesso. É a ordem de `bp-tracker/src/features/auth/deleteAccount.ts`, com mais coleções.
+**Excluir a conta:** marcador → doses, agendas, remédios, perfil → avisos locais → cópias locais → conta de acesso. É a ordem de `bp-tracker/src/features/auth/deleteAccount.ts`, com mais coleções. Cada coleção só conta como apagada depois de lida de novo no servidor e vir vazia. A identidade é conferida antes do marcador (DEC-34).
 
 ## 3. Lembretes no Android
 

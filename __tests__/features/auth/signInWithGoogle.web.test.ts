@@ -1,11 +1,24 @@
-import { signInWithPopup } from 'firebase/auth';
+import { reauthenticateWithPopup, signInWithPopup, type User } from 'firebase/auth';
 
 import { signInWithGoogle } from '@/features/auth/signInWithGoogle.web';
 
-jest.mock('firebase/auth', () => ({ GoogleAuthProvider: jest.fn(), signInWithPopup: jest.fn() }));
+jest.mock('firebase/auth', () => ({ GoogleAuthProvider: jest.fn(), signInWithPopup: jest.fn(), reauthenticateWithPopup: jest.fn() }));
 
 test('entra pela janela do Google', async () => {
   expect(await signInWithGoogle()).toBe('signedIn');
+});
+
+test('com uma conta, só confirma a identidade; escolher outra não vale', async () => {
+  jest.mocked(signInWithPopup).mockClear();
+  const user = { uid: 'pessoa' } as User;
+  expect(await signInWithGoogle(user)).toBe('signedIn');
+  expect(jest.mocked(reauthenticateWithPopup).mock.calls[0]?.[0]).toBe(user);
+  expect(signInWithPopup).not.toHaveBeenCalled();
+
+  jest.mocked(reauthenticateWithPopup).mockRejectedValueOnce(
+    Object.assign(new Error('texto interno'), { code: 'auth/user-mismatch' }),
+  );
+  expect(await signInWithGoogle(user)).toBe('wrongAccount');
 });
 
 test.each([

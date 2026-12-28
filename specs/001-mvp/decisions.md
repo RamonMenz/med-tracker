@@ -43,6 +43,8 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-31 | A política de privacidade é uma tela do app (`/privacy`), aberta sem conta. O texto está em `src/lib/legal.ts`, junto da versão que a pessoa aceita | Página HTML à parte, como `bp-tracker/public/privacidade.html`: teria outro texto para manter e não abriria sem internet no Android |
 | DEC-32 | A apresentação é uma tela só, sem "Pular" | Quatro passos com "Pular", como no Aferi: o aviso da SEG-09 poderia passar sem ser visto |
 | DEC-33 | Sair apaga do aparelho e do navegador tudo o que é da conta, inclusive o que ainda não foi enviado, depois de avisar o que será perdido. Se a conta só perder o acesso, sem sair, os dados esperam por ela até outra entrar | Na Web, guardar no navegador e enviar quando a mesma conta voltar, como no Aferi (D-053): os dados de saúde ficariam no computador depois de sair (E-163, Q-067) |
+| DEC-34 | Excluir a conta só começa se a pessoa entrou há até 4 minutos; senão, confirma antes com o Google. O Firebase recusa excluir a conta de acesso depois de 5 minutos | Descobrir isso só na última etapa, como `bp-tracker/src/features/auth/deleteAccount.ts`: os dados já teriam sido apagados, e a exclusão pararia pela metade. A última etapa ainda trata a recusa |
+| DEC-35 | Exclusão começada ocupa o app inteiro, numa tela própria (`/delete-account`), até terminar ou a pessoa sair. O aparelho guarda as etapas que o servidor confirmou; em outro aparelho, o marcador avisa, e o app diz que não sabe o que já foi apagado | Diálogo por cima do app, como `bp-tracker/src/features/auth/AccountDeletionProvider.tsx`: o app por trás não consegue mais gravar nada |
 
 ## 2. Decisões em aberto
 

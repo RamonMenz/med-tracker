@@ -1,15 +1,13 @@
 import { useState } from 'react';
 
 import type { ConfirmDialogProps } from '@/components/ui/ConfirmDialog';
+import { listOf } from '@/lib/list-of';
 import { logError } from '@/lib/logger';
 
 import { eraseLocalAccountData } from './eraseLocalAccountData';
 import { useSession } from './SessionProvider';
 import { signOut } from './signOut';
 import { findUnsent, type UnsentKind } from './unsent.repo';
-
-/** "remédios, horários e doses". O motor do app no Android não tem `Intl.ListFormat`. */
-const listOf = (items: string[]) => items.join(', ').replace(/, ([^,]*)$/, ' e $1');
 
 function unsentMessage(kinds: UnsentKind[]): string {
   const what =
@@ -26,7 +24,9 @@ export function useSignOut() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  /** Sai sem perguntar. */
   async function leave(): Promise<void> {
+    setMessage(null);
     setUnsent(null);
     setIsSigningOut(true);
     try {
@@ -60,5 +60,5 @@ export function useSignOut() {
     onCancel: () => setUnsent(null),
   };
 
-  return { requestSignOut, dialog, isSigningOut, message };
+  return { requestSignOut, leave, dialog, isSigningOut, message };
 }

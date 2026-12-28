@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 
 import { Loading } from '@/components/ui/Loading';
 import { SystemBars } from '@/components/ui/SystemBars';
+import { AccountDeletionProvider } from '@/features/account-deletion/AccountDeletionProvider';
 import { SessionProvider } from '@/features/auth/SessionProvider';
 import { useEntry } from '@/features/entry/useEntry';
 import { useOfflineApp } from '@/features/offline/useOfflineApp';
@@ -19,10 +20,12 @@ export default function RootLayout() {
     <ThemePreferenceProvider>
       <SessionProvider>
         <ConsentProvider>
-          <OnboardingProvider>
-            <SystemBars />
-            <Screens />
-          </OnboardingProvider>
+          <AccountDeletionProvider>
+            <OnboardingProvider>
+              <SystemBars />
+              <Screens />
+            </OnboardingProvider>
+          </AccountDeletionProvider>
         </ConsentProvider>
       </SessionProvider>
     </ThemePreferenceProvider>
@@ -46,6 +49,9 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={entry === '/consent'}>
         <Stack.Screen name="consent" />
+      </Stack.Protected>
+      <Stack.Protected guard={entry === '/delete-account'}>
+        <Stack.Screen name="delete-account" />
       </Stack.Protected>
       <Stack.Protected guard={entry === '/sign-in'}>
         <Stack.Screen name="(auth)/sign-in" />

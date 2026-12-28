@@ -1,5 +1,6 @@
 // Abre a versão Web no Chromium, contra os emuladores de login e do banco. Uso: ver README.md.
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -78,6 +79,10 @@ const next = (page) => page.getByRole('button', { name: 'Continuar' });
 const start = (page) => page.getByRole('button', { name: 'Começar' });
 const settings = (page) => page.getByRole('button', { name: 'Ajustes' });
 const leave = (page) => page.getByRole('button', { name: 'Sair da conta' });
+const erase = (page) => page.getByRole('button', { name: 'Excluir minha conta' });
+const eraseForever = (page) => page.getByRole('button', { name: 'Excluir para sempre' });
+const keepErasing = (page) => page.getByRole('button', { name: 'Continuar a exclusão' });
+const erasedNotice = (page) => page.getByRole('alert').getByText(/^Conta excluída\./);
 const home = (page) => page.getByRole('heading', { name: 'App em construção' });
 
 /** Documentos de uma coleção, lidos sem passar pelas rules. */
@@ -91,6 +96,40 @@ async function readCollection(collection) {
 const readUserIds = async () => (await readCollection('users')).map(({ name }) => name.split('/').at(-1));
 const readMedications = async (uid) =>
   (await readCollection(`users/${uid}/medications`)).map(({ fields }) => fields.name.stringValue).join();
+
+/** O que o banco tem da conta, coleção por coleção. */
+async function readAccount(uid) {
+  const found = [];
+  for (const name of ['doses', 'schedules', 'medications']) {
+    if ((await readCollection(`users/${uid}/${name}`)).length > 0) found.push(name);
+  }
+  if ((await readUserIds()).includes(uid)) found.push('users');
+  return found;
+}
+
+const readMarkedIds = async () => (await readCollection('accountDeletions')).map(({ name }) => name.split('/').at(-1));
+
+/** Contas de acesso no emulador de login. */
+async function readSignInIds() {
+  const response = await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:query`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  return ((await response.json()).userInfo ?? []).map(({ localId }) => localId);
+}
+
+/** O app ainda não cadastra horários nem doses: estes entram por fora das rules, para haver o que apagar. */
+async function seedAccount(uid) {
+  for (const name of ['doses', 'schedules']) {
+    const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/${name}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { teste: { booleanValue: true } } }),
+    });
+    assert.ok(response.ok);
+  }
+}
 
 /** Perfil gravado para a conta de teste. */
 async function readProfile() {
@@ -300,6 +339,104 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await signIn(page).waitFor();
     await waitUntil('nada da conta no navegador, de novo', async () => (await traces()).length === 0);
     assert.equal(await readMedications(uid), 'Remédio enviado,Remédio da volta');
+  }));
+
+test('excluir a conta: sem internet não apaga nada, interrompida continua, e no fim não sobra nada', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    await page.evaluate(() => globalThis.saveTestMedication('Remédio enviado'));
+    await seedAccount(uid);
+    const everything = ['doses', 'schedules', 'medications', 'users'];
+    await waitUntil('a conta com dados', async () => (await readAccount(uid)).join() === everything.join());
+
+    // Outro aparelho, com um registro que ainda não chegou ao servidor.
+    const otherDevice = await browser.newContext({ locale: 'pt-BR' });
+    const other = await otherDevice.newPage();
+    await other.goto(origin);
+    await signIn(other).click();
+    await start(other).click();
+    await home(other).waitFor();
+    await otherDevice.setOffline(true);
+    await other.evaluate(() => globalThis.saveTestMedication('Remédio atrasado'));
+
+    const tab = await context.newPage();
+    await tab.goto(origin);
+    await home(tab).waitFor();
+
+    await settings(page).click();
+    await context.setOffline(true);
+    await erase(page).click();
+    await eraseForever(page).click();
+    await page.getByRole('alert').getByText('Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.').waitFor();
+    await context.setOffline(false);
+    assert.deepEqual([await readAccount(uid), await readMarkedIds()], [everything, []]);
+
+    // A conexão cai depois das doses.
+    await context.route(/documents.*:runQuery/, (route) =>
+      route.request().postData().includes('schedules') ? route.abort('internetdisconnected') : route.continue(),
+    );
+    await erase(page).click();
+    await eraseForever(page).click();
+    await keepErasing(page).waitFor();
+    await keepErasing(tab).waitFor();
+    await page.getByText('Já apagado do servidor: doses.').waitFor();
+    assert.deepEqual([await readAccount(uid), await readMarkedIds()], [everything.slice(1), [uid]]);
+    assert.deepEqual(await readSignInIds(), [uid]);
+    await context.unrouteAll();
+
+    await page.reload();
+    await page.getByText('Já apagado do servidor: doses.').waitFor();
+    await keepErasing(page).click();
+    await erasedNotice(page).waitFor();
+    await signIn(tab).waitFor();
+    assert.deepEqual([await readAccount(uid), await readMarkedIds(), await readSignInIds()], [[], [uid], []]);
+    const traces = async (target) => {
+      const data = await savedData(target);
+      return ['Remédio', uid, 'pessoa@example.com', 'accepted-consent', 'account-deletion'].filter((text) => data.includes(text));
+    };
+    await waitUntil('nada da conta no navegador', async () => (await traces(page)).length === 0);
+
+    // O outro aparelho volta: o registro dele é recusado, e a cópia que guardava é apagada.
+    await otherDevice.setOffline(false);
+    await keepErasing(other).waitFor({ timeout: 60_000 });
+    await keepErasing(other).click();
+    await signIn(other).waitFor();
+    await waitUntil('nada da conta no outro aparelho', async () => (await traces(other)).length === 0);
+    assert.deepEqual([await readAccount(uid), await readSignInIds()], [[], []]);
+    await otherDevice.close();
+
+    // Quem volta começa do zero, com outra conta de acesso.
+    await signIn(page).click();
+    await consent(page).waitFor();
+    assert.equal(await readProfile(), null);
+    assert.notDeepEqual(await readSignInIds(), [uid]);
+  }));
+
+test('quem entrou há mais tempo confirma com o Google antes, e quem não autoriza também pode excluir', () =>
+  withPage(async ({ context, page }) => {
+    await signIn(page).click();
+    await consent(page).waitFor();
+    // O emulador não deixa entrar no passado: a resposta dele chega com a entrada de 10 minutos atrás.
+    await context.route(/securetoken.*\/token/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [header, payload, signature] = body.id_token.split('.');
+      const claims = JSON.parse(Buffer.from(payload, 'base64url'));
+      const old = Buffer.from(JSON.stringify({ ...claims, auth_time: claims.iat - 600 })).toString('base64url');
+      const token = [header, old, signature].join('.');
+      await route.fulfill({ response, json: { ...body, id_token: token, access_token: token } });
+    });
+    await erase(page).click();
+    await eraseForever(page).click();
+    await page.getByText(/^Por segurança, o Google precisa confirmar que é você .* Nada foi apagado ainda\.$/).waitFor();
+    assert.deepEqual(await readMarkedIds(), []);
+    assert.equal((await readSignInIds()).length, 1);
+
+    await context.unrouteAll();
+    await page.getByRole('button', { name: 'Confirmar com o Google' }).click();
+    await erasedNotice(page).waitFor();
+    assert.deepEqual(await readSignInIds(), []);
   }));
 
 test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma conta', () =>

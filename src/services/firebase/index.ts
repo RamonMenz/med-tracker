@@ -5,6 +5,7 @@ import {
   setLogLevel as setFirestoreLogLevel,
   terminate,
 } from 'firebase/firestore';
+import { setLogLevel as setLiteLogLevel } from 'firebase/firestore/lite';
 
 import { auth, openFirestore } from './firebase';
 import { limitAuthOpening } from './limit-auth-opening';
@@ -12,10 +13,11 @@ import { limitAuthOpening } from './limit-auth-opening';
 export { auth } from './firebase';
 
 // Ao falhar, o SDK escreve no log do aparelho o pedido inteiro, com o que a pessoa gravou. As falhas chegam
-// ao app de qualquer forma, e ele registra só o código (src/lib/logger.ts). São duas chamadas porque, no Android,
-// o Firestore usa outra cópia do módulo de log.
+// ao app de qualquer forma, e ele registra só o código (src/lib/logger.ts). Uma chamada por pacote: no
+// Android, cada um usa a própria cópia do módulo de log.
 setLogLevel('silent');
 setFirestoreLogLevel('silent');
+setLiteLogLevel('silent');
 
 limitAuthOpening(auth);
 

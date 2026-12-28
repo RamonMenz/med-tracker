@@ -10,6 +10,7 @@ on:
       - tools/e2e-android/**
       - tools/emulators/**
       - src/services/firebase/**
+      - src/features/account-deletion/**
       - src/features/auth/**
       - src/features/privacy/**
       - native-modules/**
