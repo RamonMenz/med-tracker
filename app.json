@@ -1,16 +1,25 @@
 {
   "expo": {
-    "name": "med-tracker",
+    "name": "Prova de lembretes",
     "slug": "med-tracker",
-    "scheme": "medtracker",
+    "scheme": "medtrackerprova",
     "version": "0.1.0",
-    "platforms": ["android", "web"],
+    "platforms": [
+      "android",
+      "web"
+    ],
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "expo-notifications"
+    ],
     "android": {
-      "package": "com.ramonmenz.medtracker",
-      "allowBackup": false
+      "package": "com.ramonmenz.medtracker.prova",
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "web": {
       "output": "single",
