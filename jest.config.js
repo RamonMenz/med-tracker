@@ -11,6 +11,8 @@ module.exports = {
   transformIgnorePatterns: preset.transformIgnorePatterns.map((pattern) =>
     pattern.replace('(?!(', '(?!(lucide-react-native|'),
   ),
+  // `tests/` precisa do emulador do Firestore e tem configuração própria (jest.rules.config.js).
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tests/'],
   // O primeiro teste de tela paga a transformação dos módulos, com o cache sempre frio no CI.
   testTimeout: 20000,
 };
