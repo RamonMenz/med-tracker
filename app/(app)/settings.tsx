@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 
+import { DeleteAccountButton } from '@/components/account/DeleteAccountButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -24,6 +25,11 @@ export default function SettingsRoute() {
         <Text>Ao sair, os dados da conta são apagados deste aparelho e continuam guardados no servidor.</Text>
         <Button label="Sair da conta" variant="secondary" loading={isSigningOut} onPress={() => void requestSignOut()} />
         {message ? <Feedback tone="notice" message={message} /> : null}
+      </Card>
+      <Card>
+        <Text variant="section">Excluir a conta</Text>
+        <Text>Apaga para sempre tudo o que o app guarda sobre você. É preciso internet.</Text>
+        <DeleteAccountButton disabled={isSigningOut} />
       </Card>
       <Button
         label="Voltar"

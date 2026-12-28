@@ -299,6 +299,34 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
   }
 });
 
+test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entrar de novo começa do zero', async () => {
+  const profiles = async () => {
+    const address = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents/users';
+    return (await (await fetch(address, { headers: { Authorization: 'Bearer owner' } })).json()).documents?.length ?? 0;
+  };
+  closeApp();
+  openApp();
+  await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
+  await tap('Ajustes', shows('Excluir minha conta'));
+  assert.equal(await profiles(), 1);
+  setAirplaneMode(true);
+  try {
+    await tap('Excluir minha conta', shows('Excluir para sempre'));
+    capture('excluir-confirmacao');
+    await tap('Excluir para sempre', shows('Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.'));
+    capture('excluir-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.equal(await profiles(), 1);
+  await tap('Excluir minha conta', shows('Excluir para sempre'));
+  await tap('Excluir para sempre', shows(/^Conta excluída\./));
+  capture('excluir-fim');
+  assert.equal(await profiles(), 0);
+  await failRealSignIn();
+  await tap(SIGN_IN, shows(CONSENT));
+});
+
 test('nenhum dado da conta foi para o log do aparelho', () => {
   assert.doesNotMatch(shell('logcat', '-d', '-s', 'ReactNativeJS'), /firebase|documents\//i);
 });

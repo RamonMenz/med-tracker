@@ -1,5 +1,5 @@
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { signInWithCredential } from 'firebase/auth';
+import { reauthenticateWithCredential, signInWithCredential, type User } from 'firebase/auth';
 
 import { signInWithGoogle } from '@/features/auth/signInWithGoogle.native';
 import { logError } from '@/lib/logger';
@@ -11,11 +11,12 @@ jest.mock('expo-constants', () => ({
 }));
 jest.mock('@/lib/logger', () => ({ ...jest.requireActual('@/lib/logger'), logError: jest.fn() }));
 jest.mock('@react-native-google-signin/google-signin', () => ({
-  GoogleSignin: { configure: jest.fn(), hasPlayServices: jest.fn(), signIn: jest.fn() },
+  GoogleSignin: { configure: jest.fn(), hasPlayServices: jest.fn(), signIn: jest.fn(), signOut: jest.fn() },
 }));
 jest.mock('firebase/auth', () => ({
   GoogleAuthProvider: { credential: (idToken: string) => ({ idToken }) },
   signInWithCredential: jest.fn(),
+  reauthenticateWithCredential: jest.fn(),
 }));
 
 type Response = Awaited<ReturnType<typeof GoogleSignin.signIn>>;
@@ -31,6 +32,17 @@ test('troca o token do Google pela sessão do Firebase', async () => {
   expect(await signInWithGoogle()).toBe('signedIn');
   expect(GoogleSignin.configure).toHaveBeenCalledWith({ webClientId: 'cliente-web' });
   expect(signInWithCredential).toHaveBeenCalledWith(auth, { idToken: 'token' });
+});
+
+test('com uma conta, pergunta qual é a do Google e só confirma a identidade', async () => {
+  const order: string[] = [];
+  jest.mocked(GoogleSignin.signOut).mockImplementation(async () => { order.push('sair do Google'); return null; });
+  jest.mocked(GoogleSignin.signIn).mockImplementation(async () => { order.push('escolher'); return accountWith('token'); });
+  const user = { uid: 'pessoa' } as User;
+  expect(await signInWithGoogle(user)).toBe('signedIn');
+  expect(order).toEqual(['sair do Google', 'escolher']);
+  expect(reauthenticateWithCredential).toHaveBeenCalledWith(user, { idToken: 'token' });
+  expect(signInWithCredential).not.toHaveBeenCalled();
 });
 
 test('cancelar não é falha e não chega ao Firebase', async () => {

@@ -10,6 +10,8 @@ Gera a versão Web, abre no Chromium e confere, contra os emuladores de login e 
 - nenhum endereço abre antes da autorização, que fica gravada com a hora do servidor; sem rede, ela não fica na fila;
 - sem resposta do banco ao entrar, o app diz isso e segue quando ele volta;
 - sair avisa do que não foi enviado e não deixa dado da conta no navegador, nem com duas abas abertas;
+- excluir a conta não apaga nada sem internet, continua depois de interrompida e não deixa nada no banco, no login nem no navegador; o registro atrasado de outro aparelho é recusado;
+- quem entrou há mais tempo confirma a identidade antes, e quem não autoriza também pode excluir;
 - com os servidores fora do ar ou mudos, o app abre em até 10 s, na mesma conta;
 - fechada e reaberta sem internet, a página abre na mesma conta, e só arquivos do app ficam guardados;
 - o app guardado cede à versão nova, resiste a uma publicação pela metade, a sinal fraco e a um navegador sem espaço;

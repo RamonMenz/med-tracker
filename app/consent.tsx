@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { DeleteAccountButton } from '@/components/account/DeleteAccountButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -68,6 +69,7 @@ export default function ConsentRoute() {
         onPress={() => setIsDeclining(true)}
       />
       {message ? <Feedback tone="notice" message={message} /> : null}
+      <DeleteAccountButton disabled={isSaving || isSigningOut} />
       <ConfirmDialog
         visible={isDeclining}
         title="Sair sem autorizar?"

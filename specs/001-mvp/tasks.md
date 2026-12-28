@@ -45,7 +45,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do APK. *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
 - [x] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. Textos aprovados pelo autor em 28/12/2026; o responsável e o contato ficam na A-09.
 - [x] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador, inclusive da cópia do aceite. A T-303 fez só a saída simples, para quem não autoriza. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
-- [ ] **T-305** 🤖 Excluir a conta, com retomada e nova identificação, também para quem não aceita uma versão nova da política. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
+- [x] **T-305** 🤖 Excluir a conta, com retomada e nova identificação, também para quem não aceita uma versão nova da política. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
 
 - [x] **T-306** 🤖 Web que abre sem internet (DEC-30), adaptando `app-sw.js` e `registerAppShell` do Aferi. Antes da T-505. *Pronto quando*, no Chromium e sem rede, a página fechada reabre na mesma conta; uma versão nova vale na primeira abertura com rede; uma publicação pela metade não impede de abrir; e só arquivos do app ficam guardados, sem conta nem dado de saúde.
 
@@ -53,7 +53,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 4 — Remédios e agenda
 
-- [ ] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez, a fila também sobe quando a mesma conta volta a entrar sem fechar o app (o `ConsentProvider` troca a instância do banco), `unsent.repo.ts` conta o que está nela, sair a apaga (`eraseLocalAccountData.ts`), e as regras de extração do Android excluem os dados locais também da cópia de um celular para outro, que `allowBackup: false` pode não impedir em alguns fabricantes.
+- [ ] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez, a fila também sobe quando a mesma conta volta a entrar sem fechar o app (o `ConsentProvider` troca a instância do banco), `unsent.repo.ts` conta o que está nela, sair e excluir a conta a apagam (`eraseLocalAccountData.ts`), e as regras de extração do Android excluem os dados locais também da cópia de um celular para outro, que `allowBackup: false` pode não impedir em alguns fabricantes.
 - [ ] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo.
 - [ ] **T-403** 🤖 Mudar, encerrar e retomar. *Pronto quando* RF-15 a RF-17 passam, e abrir dois remédios seguidos não mistura dados.
 - [ ] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio.
