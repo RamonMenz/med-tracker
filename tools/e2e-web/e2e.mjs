@@ -130,6 +130,10 @@ async function withPage(run) {
     const { protocol, hostname, origin: address } = new URL(request.url());
     if (protocol.startsWith('http') && hostname !== '127.0.0.1') problems.push(`pedido para ${address}`);
   });
+  // Ao falhar, o SDK do Firebase escreveria no console o pedido inteiro, com os dados da pessoa.
+  context.on('console', (message) => {
+    if (/firebase|documents\//i.test(message.text())) problems.push(`console: ${message.text()}`);
+  });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(error.message));
   try {

@@ -5,6 +5,7 @@ Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 - a entrada: sem os serviços do Google, sem internet e com a conta de teste;
 - a autorização: sem internet e com ela, até a apresentação e o app;
 - a conta continua depois de fechar o app: com rede, com o servidor mudo e sem rede;
+- nada da conta vai para o log do aparelho;
 - um endereço malformado não trava o app;
 - as peças de tela: alvos de 48 dp, tema, relógio e botões do sistema, teclado e botão Voltar no diálogo;
 - com a letra no máximo e 360 dp de largura, um diálogo ainda pode ser confirmado.

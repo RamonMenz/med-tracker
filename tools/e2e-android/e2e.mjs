@@ -281,6 +281,10 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
   }
 });
 
+test('nenhum dado da conta foi para o log do aparelho', () => {
+  assert.doesNotMatch(shell('logcat', '-d', '-s', 'ReactNativeJS'), /firebase|documents\//i);
+});
+
 test('o app não parou de responder em nenhum momento', () => {
   assert.deepEqual(notRespondingReports().filter((text) => text.startsWith(APP_NAME)), []);
   assert.doesNotMatch(shell('logcat', '-d', '-b', 'crash'), new RegExp(PACKAGE.replaceAll('.', '\\.')));
