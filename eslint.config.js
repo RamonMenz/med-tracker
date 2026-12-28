@@ -11,6 +11,12 @@ const NOT_PURE = {
   message: 'src/domain é puro: sem React, sem Expo e sem acesso a dados (constituição §4.6).',
 };
 
+const SYSTEM_SCHEME = {
+  name: 'react-native',
+  importNames: ['useColorScheme'],
+  message: 'Só enxerga o tema do aparelho, não o escolhido no app: use @/theme/useColorScheme.',
+};
+
 module.exports = defineConfig([
   globalIgnores(['dist/**', 'coverage/**', 'android/**', 'ios/**', '.expo/**']),
   expoConfig,
@@ -20,6 +26,7 @@ module.exports = defineConfig([
     },
     rules: {
       'no-console': 'error',
+      'no-restricted-imports': ['error', { paths: [SYSTEM_SCHEME] }],
     },
   },
   {
@@ -39,7 +46,12 @@ module.exports = defineConfig([
   },
   {
     files: ['app/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [FIREBASE] }] },
+    rules: { 'no-restricted-imports': ['error', { paths: [SYSTEM_SCHEME], patterns: [FIREBASE] }] },
+  },
+  {
+    // O modo automático precisa saber o tema do aparelho.
+    files: ['src/features/theme/useApplyThemePreference.web.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     files: ['src/domain/**'],

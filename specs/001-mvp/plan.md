@@ -170,7 +170,8 @@ Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` 
 | **Histórico** | Por dia, com filtro por remédio | Partes de 30 dias |
 | **Ajustes** | RF-50 | — |
 
-- Visual "Medical Clean" do Aferi: primária `#2563EB`, fundo claro, cantos suaves. **Vermelho só para apagar.** "Sem registro" usa cor neutra.
+- Visual "Medical Clean" do Aferi: primária `#2563EB`, fundo claro, cantos suaves. **Vermelho só para apagar:** erro de campo e avisos usam âmbar, com ícone e texto. "Sem registro" usa cor neutra.
+- Cor escolhida em código vem de `usePalette()`, em `src/theme/useColorScheme.ts`; nas classes, do par `light-`/`dark:`. As duas leem a mesma fonte.
 - `Alert.alert` não funciona na Web; usar o equivalente de `bp-tracker/src/components/ui/ConfirmDialog.tsx`.
 - Preservar `inlineRem: 16` (`bp-tracker/metro.config.js`): sem ele, o texto nativo ficava menor (E-124).
 - **Nome do app:** campo `name` do `app.json`. As telas o leem pela constante `APP_NAME`; a página de política também deve usá-la. O pacote é outro campo do mesmo arquivo.
