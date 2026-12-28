@@ -39,6 +39,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-27 | Apagar remédio ou conta exige internet | Exclusão parcial sem rede |
 | DEC-28 | Uma quantidade por remédio, igual em todos os horários. Resolve A-07 | Quantidade por horário ("1 de manhã, 2 à noite"). Contorno: cadastrar o remédio duas vezes |
 | DEC-29 | O aviso de dose já registrada neste aparelho é filtrado na parte nativa, mesmo com o app fechado. Resolve A-10 | Aceitar um segundo aviso ao viajar para oeste ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)) |
+| DEC-30 | A versão Web também **abre** sem internet: os arquivos do app ficam guardados no navegador, como no Aferi (`bp-tracker/public/app-sw.js`). Decidida em 28/12/2026; resolve A-13 | Só o Android abrir sem internet |
 
 ## 2. Decisões em aberto
 
@@ -54,7 +55,6 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-09 | Quem é o controlador e qual o contato na política de privacidade | Autor | T-303 | O app não vai para outras pessoas |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
-| A-13 | A versão Web deve **abrir** sem internet? Hoje a conta e os dados ficam no navegador, mas a página não carrega sem rede. O Aferi resolve guardando os arquivos do app no navegador (`bp-tracker/src/services/registerAppShell.web.ts`). Sem isso, RF-01 e RF-26 valem na Web só com a página já aberta | Autor | Antes da T-505 | Só o Android abre sem internet |
 
 ## 3. Suposições
 
