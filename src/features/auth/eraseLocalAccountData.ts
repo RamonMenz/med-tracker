@@ -1,9 +1,12 @@
+import { eraseAccountData } from '@/features/offline/account-data.storage';
 import { eraseAcceptedConsent } from '@/features/privacy/accepted-consent.storage';
 import { replaceFirestore } from '@/services/firebase';
 
 /** Tudo o que este aparelho guarda de uma conta. Dado local novo da conta é apagado aqui. */
 export async function eraseLocalAccountData(): Promise<void> {
   await replaceFirestore({ eraseLocalCopy: true });
+  // Depois de encerrar o banco: nada mais chega para ser guardado.
+  await eraseAccountData();
   // Por último: se algo acima falhar, a próxima conta a entrar ainda sabe que há dados de outra.
   await eraseAcceptedConsent();
 }

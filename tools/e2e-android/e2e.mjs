@@ -1,7 +1,8 @@
 // Abre o APK de teste num emulador Android e confere as peças de tela. Uso: ver README.md.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
@@ -299,11 +300,100 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
   }
 });
 
-test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entrar de novo começa do zero', async () => {
-  const profiles = async () => {
-    const address = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents/users';
-    return (await (await fetch(address, { headers: { Authorization: 'Bearer owner' } })).json()).documents?.length ?? 0;
+const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents';
+async function countOnServer(collection) {
+  const response = await fetch(`${DATABASE}/${collection}`, { headers: { Authorization: 'Bearer owner' } });
+  return (await response.json()).documents?.length ?? 0;
+}
+async function countMedications() {
+  const [{ name }] = (await (await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } })).json()).documents;
+  const uid = name.split('/').at(-1);
+  return Promise.all(['medications', 'schedules'].map((collection) => countOnServer(`users/${uid}/${collection}`)));
+}
+
+/** Lê o AsyncStorage direto do disco do aparelho. Exige root e o app fechado. */
+function storedAccountKeys() {
+  closeApp();
+  const folder = `/data/data/${PACKAGE}/databases`;
+  for (const file of shell('ls', folder).split(/\s+/).filter((name) => /^RKStorage(-wal)?$/.test(name))) {
+    writeFileSync(path.join(EVIDENCE, file), readBytes('cat', `${folder}/${file}`));
+  }
+  const file = path.join(EVIDENCE, 'RKStorage');
+  const database = new DatabaseSync(file);
+  const keys = database.prepare('SELECT key FROM catalystLocalStorage').all().map(({ key }) => key);
+  database.close();
+  for (const name of [file, `${file}-wal`, `${file}-shm`]) rmSync(name, { force: true });
+  assert.ok(keys.length > 0, 'o armazenamento do app deveria ter algo');
+  return keys.filter((key) => key.startsWith('account/')).map((key) => key.replace(/^account\/[^/]+\//, '').replace(/\d+$/, 'N')).sort();
+}
+
+async function openTestMedications() {
+  closeApp();
+  openApp();
+  await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
+  openLink(`${SCHEME}:///remedios-teste`);
+  await until('a tela de teste abre', shows('Remédios de teste'));
+}
+
+const PENDING = 'Remédio: esperando envio';
+const SENT = 'Remédio: enviado';
+
+test('cadastro sem internet sobrevive ao fechamento e sobe uma vez; depois, aparece sem internet', async () => {
+  const total = (screen) => pick(screen, /^(Remédio|Agenda): /).length;
+  await openTestMedications();
+  await until('o servidor respondeu', shows('Fonte: servidor'));
+  setAirplaneMode(true);
+  try {
+    await tap('Cadastrar', shows(PENDING));
+    assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules', 'unsent/N']);
+    await openTestMedications();
+    assert.equal(total(await until('continua na tela', shows(PENDING))), 2);
+    capture('cadastro-sem-rede');
+    assert.deepEqual(await countMedications(), [0, 0]);
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.equal(total(await until('subiu', shows(SENT), { timeout: 120_000 })), 2);
+  assert.deepEqual(await countMedications(), [1, 1]);
+
+  assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules']);
+  setAirplaneMode(true);
+  try {
+    await openTestMedications();
+    const screen = await until('a cópia aparece sem internet', shows(SENT));
+    assert.ok(shows('Fonte: aparelho')(screen));
+    assert.equal(total(screen), 2);
+    capture('copia-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.deepEqual(await countMedications(), [1, 1]);
+});
+
+test('a cópia de um celular para outro não leva nada do app', () => {
+  const PARAMETERS = 'backup_local_transport_parameters';
+  const backUp = () => {
+    const result = shell('bmgr', 'backupnow', PACKAGE).trim();
+    report(result.replaceAll('\n', '; '));
+    return result;
   };
+  shell('bmgr', 'enable', 'true');
+  report(shell('bmgr', 'transport', 'com.android.localtransport/.LocalTransport').trim());
+  try {
+    // Na cópia comum, `allowBackup: false` basta: o Android nem tenta.
+    assert.match(backUp(), /Backup is not allowed/);
+    // Na passagem direta entre aparelhos, ele não vale (Android 12 em diante), e só as regras de extração protegem.
+    shell('settings', 'put', 'secure', PARAMETERS, 'is_device_transfer=true');
+    // Este transporte recusa o pacote quando há zero bytes a copiar.
+    assert.match(backUp(), new RegExp(`${PACKAGE.replaceAll('.', '\\.')} with result: Transport rejected package`));
+  } finally {
+    shell('settings', 'delete', 'secure', PARAMETERS);
+    shell('bmgr', 'enable', 'false');
+  }
+});
+
+test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entrar de novo começa do zero', async () => {
+  const profiles = () => countOnServer('users');
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
@@ -320,11 +410,20 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   }
   assert.equal(await profiles(), 1);
   await tap('Excluir minha conta', shows('Excluir para sempre'));
-  await tap('Excluir para sempre', shows(/^Conta excluída\./));
+  const isErased = shows(/^Conta excluída\./);
+  const asksIdentity = shows('Confirmar com o Google');
+  // Quem entrou há mais de 4 minutos confirma antes (DEC-34). Aqui, depende da velocidade do emulador.
+  const screen = await tap('Excluir para sempre', (elements) => isErased(elements) || asksIdentity(elements));
+  if (asksIdentity(screen)) {
+    capture('excluir-identidade');
+    assert.equal(await profiles(), 1);
+    await tap('Confirmar com o Google', isErased);
+  }
   capture('excluir-fim');
   assert.equal(await profiles(), 0);
   await failRealSignIn();
   await tap(SIGN_IN, shows(CONSENT));
+  assert.deepEqual(storedAccountKeys(), []);
 });
 
 test('nenhum dado da conta foi para o log do aparelho', () => {

@@ -22,3 +22,17 @@ jest.mock('./src/features/account-deletion/account-deletion.repo', () => ({
   markForDeletion: jest.fn(async () => undefined),
   eraseStep: jest.fn(async () => undefined),
 }));
+
+// A área (app) inteira fica dentro do provider dos remédios. O repositório e a fila são testados em tests/.
+jest.mock('./src/features/medications/medications.repo', () => ({
+  listenToMedications: jest.fn(() => () => undefined),
+  addMedication: jest.fn(async () => 'novo'),
+  changeMedication: jest.fn(async () => undefined),
+  addSchedule: jest.fn(async () => undefined),
+}));
+jest.mock('./src/features/offline/unsent-writes', () => ({
+  resumeUnsentWrites: jest.fn(async () => undefined),
+  watchRefusals: jest.fn(() => () => undefined),
+  settleAnsweredWrites: jest.fn(async () => undefined),
+  readUnsentCollections: jest.fn(async () => null),
+}));

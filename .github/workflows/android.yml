@@ -12,8 +12,11 @@ on:
       - src/services/firebase/**
       - src/features/account-deletion/**
       - src/features/auth/**
+      - src/features/medications/**
+      - src/features/offline/**
       - src/features/privacy/**
       - native-modules/**
+      - tools/with-private-data.js
       - app.json
       - app.config.ts
       - package-lock.json
@@ -63,7 +66,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apk
-          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/e2e-android/*.tsx', 'tools/emulators/**', '.github/workflows/android.yml') }}
+          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/*.js', 'tools/e2e-android/*.tsx', 'tools/emulators/**', '.github/workflows/android.yml') }}
 
       - name: Cache do Gradle
         if: steps.apk.outputs.cache-hit != 'true'
@@ -75,12 +78,14 @@ jobs:
           key: gradle-${{ hashFiles('package-lock.json') }}
           restore-keys: gradle-
 
-      - name: Gerar o projeto Android, com o mostruário das peças de tela
+      - name: Gerar o projeto Android, com as telas de teste
         if: steps.apk.outputs.cache-hit != 'true'
         run: |
           cp tools/e2e-android/mostruario.tsx app/
+          cp tools/e2e-android/remedios-teste.tsx 'app/(app)/'
           npx expo prebuild --platform android --no-install
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml || { echo "::error::A cópia de segurança do Android deveria estar desligada"; exit 1; }
+          grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' android/app/src/main/AndroidManifest.xml || { echo "::error::Faltam as regras de extração de dados"; exit 1; }
           # O emulador do Firebase não tem HTTPS. Só este APK de teste aceita conexão sem ele.
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
 
