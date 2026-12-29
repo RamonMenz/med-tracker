@@ -582,13 +582,18 @@ test('Hoje mostra as doses por horário; sem internet, não afirma que falta reg
   assert.ok(shows('RemedioC')(screen) && shows('1comprimido')(screen));
   await until('a que falta', (elements) => shows('23:59')(elements) && shows('Prevista')(elements), { act: scrollDown });
   capture('hoje');
+  await until('a quem perguntar', shows(/^Em dúvida sobre uma dose sem registro\?/), { act: scrollDown });
   await tap('Ver as doses de ontem', shows('Doses do dia'));
   capture('hoje-ontem');
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('volta a Hoje', shows(HOME), { act: scrollUp });
+  await until('a dose que passou', shows('Sem registro'), { act: scrollUp });
 
   setAirplaneMode(true);
   try {
+    // Outro aparelho pode registrar a dose enquanto este está sem internet (SEG-08).
+    const dropped = await until('a internet cai com o app aberto', shows('Sem registro neste aparelho'), { timeout: 120_000 });
+    assert.ok(isGone('Sem registro')(dropped));
     closeApp();
     openApp();
     const offline = await until('sem internet', shows('Sem registro neste aparelho'), { timeout: 60_000 });

@@ -69,6 +69,9 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-57 | "Desfazer" aparece por 5 minutos no último registro feito naquele horário (depois de "Tomei todos", em cada dose), e só enquanto o registro é o que foi feito ali. "Corrigir" fica sempre à vista, no lugar onde estava "Tomei" | Deixar "Desfazer" sempre: apagaria um registro antigo com um toque, ou o de outro aparelho, que valeu no lugar do meu |
 | DEC-58 | "Corrigir" abre uma tela própria (`/dose/[id]`), com o dia e a hora no relógio de quando a dose foi registrada. O dia só vem marcado se já está no registro ou se a dose é de hoje. Até o Histórico (T-701), alcança hoje e os dois dias anteriores | Corrigir num diálogo: são cinco campos, e não caberiam com a letra no máximo |
 | DEC-59 | A observação aparece junto da dose, na tela Hoje e na do dia | Mostrar só ao abrir: quem a escreveu não saberia que ela existe |
+| DEC-60 | O texto da SEG-04 aparece uma vez na tela, abaixo das doses, e fala em "uma dose sem registro". Vale também quando a falta do registro ainda não foi confirmada | Repetir "esta dose" em cada uma: seria o texto mais lido da tela e, como aparece sozinho quando a hora passa, mudaria os botões de lugar |
+| DEC-61 | Se o servidor deixa de responder com o app aberto, as doses voltam a dizer "Sem registro neste aparelho", como ao abrir sem internet | Valer a primeira resposta até fechar o app: a dose registrada em outro aparelho nesse meio-tempo apareceria como "Sem registro" |
+| DEC-62 | O teste de textos proibidos lê todos os textos escritos no código, no `app.json`, em `public/` e nos módulos nativos, com uma lista por regra. As exceções se resolvem na lista, com um exemplo | Conferir só o que cada teste de tela mostra: um aviso raro ficaria de fora |
 
 ## 2. Decisões em aberto
 
