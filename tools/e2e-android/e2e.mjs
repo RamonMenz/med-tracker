@@ -408,7 +408,7 @@ test('cadastro sem internet, pela tela e pelo relógio do Android, sobrevive ao 
 
     await tap('Salvar', inList('RemedioA'));
     await until('esperando envio', shows(PENDING));
-    assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules', 'unsent/N']);
+    assert.deepEqual(storedAccountKeys(), ['confirmed/doses', 'confirmed/medications', 'confirmed/schedules', 'unsent/N']);
     await openMedications();
     const list = await until('continua na lista', (elements) => inList('RemedioA')(elements) && shows(PENDING)(elements));
     assert.equal(pick(list, 'RemedioA').length, 1);
@@ -422,7 +422,7 @@ test('cadastro sem internet, pela tela e pelo relógio do Android, sobrevive ao 
   assert.equal(pick(sent, 'RemedioA').length, 1);
   assert.deepEqual(await countMedications(), [1, 1]);
 
-  assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules']);
+  assert.deepEqual(storedAccountKeys(), ['confirmed/doses', 'confirmed/medications', 'confirmed/schedules']);
   setAirplaneMode(true);
   try {
     await openMedications();
