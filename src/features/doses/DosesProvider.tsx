@@ -1,15 +1,20 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-import { addDays } from '@/domain/schedule';
+import { addDays, nextDays } from '@/domain/schedule';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useLocalNow } from '@/features/clock/useLocalNow';
 import { resumeUnsentWrites } from '@/features/offline/unsent-writes';
 import { logError } from '@/lib/logger';
+import type { LocalDay } from '@/types/models';
 
 import { type DosesList, listenToDoses } from './doses.repo';
 
 /** Hoje e o que veio logo antes. O período é curto por causa da cota de leituras (data-model §6). */
 const DAYS_BEFORE_TODAY = 2;
+
+/** Se os registros do dia estão entre os que o app mantém carregados. O texto pode vir de um endereço digitado. */
+export const isRecentDay = (day: LocalDay, today: LocalDay): boolean =>
+  nextDays(addDays(today, -DAYS_BEFORE_TODAY), DAYS_BEFORE_TODAY + 1).includes(day);
 
 interface Doses {
   /** `null` até o aparelho ou o servidor responder. */

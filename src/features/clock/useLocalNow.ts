@@ -7,6 +7,9 @@ import type { LocalDateTime } from '@/types/models';
 /** Hora do relógio do aparelho, sem fuso, até o minuto. */
 export const readLocalNow = (): LocalDateTime => DateTime.local().toFormat("yyyy-MM-dd'T'HH:mm");
 
+/** Fuso do aparelho, como `America/Sao_Paulo`. */
+export const readTimeZone = (): string => DateTime.local().zoneName;
+
 const CHECK_INTERVAL_MS = 10_000;
 
 /** A hora atual, para a tela trocar de dia e de situação sem ser reaberta. */

@@ -49,7 +49,7 @@ after(() => {
 
 const SIGN_IN = 'Entrar com o Google';
 const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
-const HOME = 'App em construção';
+const HOME = 'Hoje';
 
 test('sem conta, o app abre na tela de entrada', async () => {
   report(openApp().trim().replaceAll('\n', '; '));
@@ -358,7 +358,8 @@ async function openMedications() {
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
-  await tap('Remédios', shows('Cadastrar remédio'));
+  // Sem nenhum remédio, Hoje também tem "Cadastrar remédio".
+  await tap('Remédios', (screen) => shows('Cadastrar remédio')(screen) && isGone(HOME)(screen));
 }
 
 /** `text` sem acento nem espaço: é o que o `input` do Android sabe digitar. */
@@ -555,6 +556,63 @@ test('apagar um remédio: sem internet não apaga nada; com ela, some da lista e
   await openMedications();
   await waitForCounts(0, 0);
   await until('a lista vazia', shows('Nenhum remédio cadastrado.'));
+});
+
+test('Hoje mostra as doses por horário; sem internet, não afirma que falta registro; e cabe com a letra no máximo', async () => {
+  // Gravado direto no servidor, como se viesse de outro aparelho: um remédio de dez dias atrás, com uma dose que já passou e uma que falta.
+  closeApp();
+  const text = (value) => ({ stringValue: value });
+  const none = { nullValue: null };
+  const longAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const account = `users/${await readUid()}`;
+  const save = async (document, fields) => {
+    const response = await fetch(`${DATABASE}/${account}/${document}`, {
+      method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+    });
+    assert.ok(response.ok);
+  };
+  await save('medications/C', { name: text('RemedioC'), note: none, status: text('active'), createdAt: { timestampValue: longAgo }, updatedAt: { timestampValue: longAgo } });
+  await save('schedules/agenda-C', {
+    medicationId: text('C'), kind: text('fixed'), doseLabel: text('1comprimido'), times: { arrayValue: { values: [text('00:00'), text('23:59')] } },
+    weekdays: none, intervalHours: none, effectiveFrom: text(`${longAgo.slice(0, 10)}T00:00`), endDate: none, createdAt: { timestampValue: longAgo },
+  });
+
+  openApp();
+  const screen = await until('as doses de hoje', (elements) => shows('00:00')(elements) && shows('Sem registro')(elements), { timeout: 60_000 });
+  assert.ok(shows('RemedioC')(screen) && shows('1comprimido')(screen));
+  await until('a que falta', (elements) => shows('23:59')(elements) && shows('Prevista')(elements), { act: scrollDown });
+  capture('hoje');
+  await tap('Ver as doses de ontem', shows('Doses do dia'));
+  capture('hoje-ontem');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('volta a Hoje', shows(HOME), { act: scrollUp });
+
+  setAirplaneMode(true);
+  try {
+    closeApp();
+    openApp();
+    const offline = await until('sem internet', shows('Sem registro neste aparelho'), { timeout: 60_000 });
+    assert.ok(isGone('Sem registro')(offline));
+    await until('o aviso', shows(FROM_DEVICE), { act: scrollDown });
+    capture('hoje-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+
+  await withLargestText(async () => {
+    closeApp();
+    openApp();
+    let step = 0;
+    const check = (elements) => {
+      step += 1;
+      capture(`letra-maxima-hoje-${step}`);
+      for (const { names, left, right } of elements) {
+        if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+      }
+    };
+    check(await until('a situação', (elements) => shows('RemedioC')(elements) && shows(/^Sem registro/)(elements), { timeout: 60_000, act: (elements) => shows(HOME)(elements) && scrollDown() }));
+    check(await until('o fim da tela', shows('Ver as doses de ontem'), { act: scrollDown }));
+  });
 });
 
 test('a cópia de um celular para outro não leva nada do app', () => {

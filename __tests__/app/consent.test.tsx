@@ -24,7 +24,7 @@ const saveVersion = jest.mocked(saveAcceptedVersion);
 
 const consentTitle = { name: 'Sua autorização para guardar os dados' };
 const onboardingTitle = { name: 'Como funciona' };
-const home = { name: 'App em construção' };
+const home = { name: 'Hoje' };
 const button = (name: string) => screen.getByRole('button', { name });
 const checkbox = () => screen.getByRole('checkbox', { name: CONSENT_TEXT });
 const failure = (code: string) => Object.assign(new Error('texto interno'), { code });

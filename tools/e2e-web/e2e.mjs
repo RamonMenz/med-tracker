@@ -83,7 +83,7 @@ const erase = (page) => page.getByRole('button', { name: 'Excluir minha conta' }
 const eraseForever = (page) => page.getByRole('button', { name: 'Excluir para sempre' });
 const keepErasing = (page) => page.getByRole('button', { name: 'Continuar a exclusão' });
 const erasedNotice = (page) => page.getByRole('alert').getByText(/^Conta excluída\./);
-const home = (page) => page.getByRole('heading', { name: 'App em construção' });
+const home = (page) => page.getByRole('heading', { name: 'Hoje' });
 
 /** Documentos de uma coleção, lidos sem passar pelas rules. */
 async function readCollection(collection) {
@@ -173,13 +173,13 @@ async function seedDoses(uid, medicationId, count) {
 }
 
 /** Remédio em uso há dez dias, todos os dias. */
-async function seedMedication(uid, id, name, doseLabel, times) {
+async function seedMedication(uid, id, name, doseLabel, times, kind = 'fixed') {
   const longAgo = { timestampValue: new Date(Date.now() - 10 * 86_400_000).toISOString() };
   const text = (value) => ({ stringValue: value });
   const none = { nullValue: null };
   await seed(uid, 'medications', id, { name: text(name), note: none, status: text('active'), createdAt: longAgo, updatedAt: longAgo });
   await seed(uid, 'schedules', `agenda-${id}`, {
-    medicationId: text(id), kind: text('fixed'), doseLabel: text(doseLabel), times: { arrayValue: { values: times.map(text) } }, weekdays: none,
+    medicationId: text(id), kind: text(kind), doseLabel: text(doseLabel), times: { arrayValue: { values: times.map(text) } }, weekdays: none,
     intervalHours: none, effectiveFrom: text(`${dayFromNow(-10).iso}T00:00`), endDate: none, createdAt: longAgo,
   });
 }
@@ -418,7 +418,7 @@ test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se n
     const [uid] = await readUserIds();
     const scheduleOf = async (doseLabel) => (await readSchedules(uid)).find((schedule) => schedule.doseLabel === doseLabel);
     await medications(page).click();
-    await page.getByText('Nenhum remédio cadastrado.').waitFor();
+    await page.getByRole('main').getByText('Nenhum remédio cadastrado.').waitFor();
 
     // Vazio: nada vem preenchido, e nada é gravado.
     await addNew(page).click();
@@ -608,6 +608,94 @@ test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios
     await card(page, 'Remédio A').waitFor();
   }, { timezoneId: middayZone() }));
 
+test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com zoom e na virada do dia', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    await enter(page);
+    await page.getByText('Nenhum remédio cadastrado.').waitFor();
+    await page.getByRole('button', { name: 'Cadastrar remédio' }).waitFor();
+    const [uid] = await readUserIds();
+    // O dia e o instante no fuso da página, que não é o deste computador.
+    const [today, yesterday, tomorrow] = await page.evaluate(() =>
+      [0, -1, 1].map((offset) => {
+        const date = new Date();
+        date.setDate(date.getDate() + offset);
+        return date.toLocaleDateString('sv');
+      }),
+    );
+    const instant = (day, time) => page.evaluate((moment) => new Date(moment).toISOString(), `${day}T${time}:00`);
+    const longName = 'Remédio de nome bem comprido 0,5 mg/mL';
+    async function seedTaken(day, slotTime, takenAt) {
+      const text = (value) => ({ stringValue: value });
+      const [scheduled, taken] = [await instant(day, slotTime), await instant(...takenAt)].map((value) => ({ timestampValue: value }));
+      await seed(uid, 'doses', `A_${day}_${slotTime}`, {
+        medicationId: text('A'), medicationName: text('Remédio A'), doseLabel: text('1 comprimido'), day: text(day), slotTime: text(slotTime),
+        scheduledFor: scheduled, status: text('taken'), takenAt: taken, timeZone: text(timezoneId), note: { nullValue: null }, createdAt: taken, updatedAt: taken,
+      });
+    }
+    await seedTaken(today, '08:00', [today, '08:10']);
+    // A de ontem à noite, tomada depois da meia-noite, é de ontem (B-04).
+    await seedTaken(yesterday, '23:50', [today, '00:10']);
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['08:00', '23:50']);
+    await seedMedication(uid, 'B', longName, '20 gotas em meio copo de água', ['08:00']);
+    await seedMedication(uid, 'C', 'Remédio C', '1 sachê', [], 'asNeeded');
+
+    const slot = (time) => page.getByRole('heading', { name: time, exact: true }).locator('..');
+    const inBrazil = (day) => day.split('-').reverse().join('/');
+    const capture = async (name) => {
+      if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png`, fullPage: true });
+    };
+    await slot('08:00').getByText('Tomada às 08:10', { exact: true }).waitFor();
+    await slot('08:00').getByText('Sem registro', { exact: true }).waitFor();
+    await slot('23:50').getByText('Prevista', { exact: true }).waitFor();
+    assert.deepEqual(await page.getByRole('heading').allTextContents(), ['Hoje', '08:00', '23:50', 'Se necessário']);
+    await page.getByText('Ontem, 2 doses ficaram sem registro.').waitFor();
+    await capture('hoje');
+    assert.deepEqual(await measureProblems(page), []);
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('hoje-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await capture('hoje-escuro');
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    // O dia de ontem, também aberto direto no endereço.
+    await page.getByRole('button', { name: 'Ver as doses de ontem' }).click();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Doses do dia' }).waitFor();
+    await page.getByText(inBrazil(yesterday)).waitFor();
+    await slot('23:50').getByText(`Tomada em ${inBrazil(today)} às 00:10`, { exact: true }).waitFor();
+    await waitUntil('duas sem registro', async () => (await page.getByText('Sem registro', { exact: true }).count()) === 2);
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('ontem');
+    await back(page).click();
+    await home(page).waitFor();
+
+    // Meia-noite com o app aberto: só o relógio anda. A tela o consulta a cada 10 s.
+    await page.clock.setFixedTime(new Date(await instant(tomorrow, '00:00')));
+    await page.getByText(inBrazil(tomorrow)).waitFor({ timeout: 15_000 });
+    await slot('23:50').getByText('Prevista', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Prevista', { exact: true }).count(), 3);
+    await page.getByText('Ontem, 2 doses ficaram sem registro.').waitFor();
+    await page.clock.setFixedTime(new Date(await instant(today, '12:00')));
+    await page.getByText(inBrazil(today)).waitFor({ timeout: 15_000 });
+
+    // Reaberto sem internet, o app mostra o que tem e não afirma que falta registro.
+    await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
+    await page.close();
+    await context.setOffline(true);
+    const reopened = await context.newPage();
+    await reopened.goto(origin);
+    await reopened.getByText('Sem registro neste aparelho', { exact: true }).waitFor();
+    await reopened.getByText('Tomada às 08:10', { exact: true }).waitFor();
+    await reopened.getByText(/^Mostrando o que está guardado neste aparelho\./).waitFor();
+    assert.equal(await reopened.getByText('Sem registro', { exact: true }).count(), 0);
+    assert.equal(await reopened.getByText(/^Ontem/).count(), 0);
+    if (process.env.E2E_CAPTURES) await reopened.screenshot({ path: `${process.env.E2E_CAPTURES}/hoje-sem-rede.png`, fullPage: true });
+  }, { timezoneId });
+});
+
 test('apagar um remédio: sem internet não apaga nada, interrompido continua ao abrir, e a mudança atrasada é recusada', () =>
   withPage(async ({ context, page }) => {
     await enter(page);
@@ -727,7 +815,9 @@ const measureProblems = (page, area = '[role="main"]') =>
   page.evaluate((selector) => {
     const problems = [];
     const width = document.documentElement.clientWidth;
-    const main = document.querySelector(selector);
+    // A tela anterior continua na página, escondida.
+    const [main, ...others] = [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility());
+    if (!main || others.length > 0) return [`${others.length + (main ? 1 : 0)} telas à vista`];
     for (const element of main.querySelectorAll('*')) {
       const { left, right, width: own, height } = element.getBoundingClientRect();
       if (element.tagName === 'svg' && Math.round(own) !== Number(element.getAttribute('width'))) problems.push(`ícone com ${own} de largura`);

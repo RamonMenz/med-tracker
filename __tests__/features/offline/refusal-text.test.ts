@@ -1,5 +1,3 @@
-import { DateTime } from 'luxon';
-
 import { recordOf } from '@/domain/dose-record';
 import { expectedDoses } from '@/domain/schedule';
 import { refusalText } from '@/features/offline/refusal-text';
@@ -9,7 +7,7 @@ import type { ExpectedDose } from '@/types/models';
 import { version } from '../../../test-utils/schedules';
 
 const [expected] = expectedDoses([version()], '2026-12-28', 'utc') as [ExpectedDose];
-const takenAt = DateTime.local(2026, 12, 29, 0, 5).toJSDate();
+const takenAt = new Date('2026-12-29T00:05:00Z');
 const dose = recordOf(expected, 'Remédio A', 'utc', { status: 'skipped', note: null });
 const stamps = { createdAt: takenAt, updatedAt: takenAt };
 

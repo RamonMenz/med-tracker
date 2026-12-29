@@ -1,8 +1,7 @@
 import { type CSSProperties, useId } from 'react';
 import { View } from 'react-native';
 
-import { weekdayOf } from '@/domain/schedule';
-import { formatDay, WEEKDAYS } from '@/lib/calendar';
+import { describeDay } from '@/lib/calendar';
 import { useColorScheme, usePalette } from '@/theme/useColorScheme';
 
 import { Feedback } from './Feedback';
@@ -57,7 +56,7 @@ export function DateTimeField({ label, mode, value, onChange, minimumDay, error 
         onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
       />
       {/* O campo segue o idioma do navegador (mês antes do dia, em inglês) e corta a data com o zoom no máximo. */}
-      {mode === 'date' && value !== null ? <Text>{`${WEEKDAYS[weekdayOf(value) - 1]?.name}, ${formatDay(value)}`}</Text> : null}
+      {mode === 'date' && value !== null ? <Text>{describeDay(value)}</Text> : null}
       {error === undefined ? null : <Feedback nativeID={errorId} tone="notice" message={error} />}
     </View>
   );

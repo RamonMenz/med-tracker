@@ -26,7 +26,7 @@ As versões partem do `package.json` do Aferi, já provadas juntas. Atualizaçõ
 ```
 app/                      rotas: só composição
   (auth)/sign-in  consent  onboarding  privacy
-  (app)/                  abas: Hoje | Remédios | Histórico | Ajustes
+  (app)/                  Hoje | Remédios | Histórico | Ajustes; viram abas na T-701 (DEC-52)
   slot/[day]/[time]       destino da notificação
 src/
   components/ui/          peças sem domínio
@@ -207,7 +207,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 
 | Tela | Conteúdo | Cuidado |
 |---|---|---|
-| **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro |
+| **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro. Avisos e doses de ontem ficam abaixo, para nada mudar de lugar na hora do toque (DEC-49 a DEC-52) |
 | **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
 | **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
 | **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar, retomar e apagar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |

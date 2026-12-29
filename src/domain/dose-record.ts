@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-import type { DoseInput, ExpectedDose } from '@/types/models';
+import type { Dose, DoseInput, ExpectedDose, LocalDateTime } from '@/types/models';
 
 /** O que a pessoa informa sobre uma dose. */
 export type DoseOutcome = { status: 'taken'; takenAt: Date; note: string | null } | { status: 'skipped'; note: string | null };
@@ -10,6 +10,14 @@ const outcomeFields = (outcome: DoseOutcome): Pick<DoseInput, 'status' | 'takenA
   takenAt: outcome.status === 'taken' ? outcome.takenAt : null,
   note: outcome.note,
 });
+
+/** Hora em que a dose foi tomada, no relógio de quem registrou: viajar não muda o que a tela mostra. */
+export function takenAtLocal({ takenAt, timeZone }: Pick<Dose, 'takenAt' | 'timeZone'>): LocalDateTime | null {
+  if (takenAt === null) return null;
+  const moment = DateTime.fromJSDate(takenAt, { zone: timeZone });
+  // As rules não conferem se o fuso existe.
+  return (moment.isValid ? moment : DateTime.fromJSDate(takenAt)).toFormat("yyyy-MM-dd'T'HH:mm");
+}
 
 const localDay = (moment: Date, timeZone: string) => DateTime.fromJSDate(moment, { zone: timeZone }).toFormat('yyyy-MM-dd');
 
