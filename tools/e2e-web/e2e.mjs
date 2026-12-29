@@ -811,6 +811,116 @@ test('registrar: um toque perto do horário, pergunta longe dele, todos de uma v
   }, { timezoneId });
 });
 
+test('corrigir: desfazer, trocar a situação, a hora e a observação, e apagar, também sem internet', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+    const longName = 'Remédio de nome bem comprido 0,5 mg/mL';
+    await seedMedication(uid, 'A', longName, '20 gotas em meio copo de água', ['06:00']);
+    const button = (name, on = page) => on.getByRole('button', { name, exact: true });
+    const readDose = async () => {
+      const found = await readCollection(`users/${uid}/doses`);
+      assert.ok(found.length <= 1, 'no máximo um registro');
+      return found[0]?.fields ?? null;
+    };
+    const shown = (text, on = page) => on.getByText(text, { exact: true }).waitFor();
+    const capture = async (name) => {
+      if (process.env.E2E_CAPTURES) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png`, fullPage: true }));
+    };
+    /** Um toque a menos de 1 s de outro não registra nada (DEC-53). */
+    const pause = () => page.waitForTimeout(1100);
+
+    // Desfazer: volta a ficar sem registro, aqui e no servidor.
+    await button(`Pular, ${longName}, 06:00`).click();
+    await shown('Pulada');
+    await waitUntil('a dose no servidor', async () => (await readDose()) !== null);
+    await capture('desfazer');
+    await pause();
+    await button(`Desfazer, ${longName}, 06:00`).click();
+    await shown('Sem registro');
+    await waitUntil('desfeita no servidor', async () => (await readDose()) === null);
+
+    // Pulada por engano: vira tomada, com hora e observação.
+    await pause();
+    await button(`Pular, ${longName}, 06:00`).click();
+    await shown('Pulada');
+    await waitUntil('de novo no servidor', async () => (await readDose()) !== null);
+    const { createdAt } = await readDose();
+    await pause();
+    await button(`Corrigir, ${longName}, 06:00`).click();
+    await page.getByRole('heading', { name: 'Corrigir registro' }).waitFor();
+    await page.getByRole('radio', { name: 'Tomada' }).click();
+    assert.equal(await page.getByLabel('Dia em que tomou').inputValue(), today);
+    await button('Salvar').click();
+    await shown('Informe a hora.');
+    await page.getByLabel('Hora em que tomou').fill('23:59');
+    await button('Salvar').click();
+    await shown('Essa hora ainda não chegou.');
+    assert.deepEqual(await measureProblems(page), []);
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('corrigir-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByLabel('Hora em que tomou').fill('06:20');
+    await page.getByLabel('Observação (opcional)').fill('depois do café');
+    await capture('corrigir');
+    await button('Salvar').click();
+    await shown('Tomada às 06:20');
+    await shown('Observação: depois do café');
+    const sixTwenty = await page.evaluate((moment) => new Date(moment).toISOString(), `${today}T06:20:00`);
+    await waitUntil('a correção no servidor', async () => (await readDose()).status.stringValue === 'taken');
+    const corrected = await readDose();
+    assert.equal(new Date(corrected.takenAt.timestampValue).toISOString(), sixTwenty);
+    assert.equal(corrected.note.stringValue, 'depois do café');
+    assert.deepEqual(corrected.createdAt, createdAt, 'a hora em que foi registrada não muda');
+    assert.equal(await button(`Desfazer, ${longName}, 06:00`).count(), 0, 'corrigida, só se muda por "Corrigir"');
+    await capture('corrigida');
+
+    // Aberta pelo endereço, mostra o que está gravado, e Cancelar vai para Hoje.
+    await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
+    await page.goto(`${origin}/dose/${encodeURIComponent(`A_${today}_06:00`)}`);
+    await page.getByLabel('Hora em que tomou').waitFor();
+    assert.equal(await page.getByLabel('Hora em que tomou').inputValue(), '06:20');
+    await button('Cancelar').click();
+    await page.getByRole('heading', { name: 'Hoje', exact: true }).waitFor();
+
+    // Sem internet: a correção vale na hora, sobrevive à página fechada e sobe depois.
+    await context.setOffline(true);
+    await button(`Corrigir, ${longName}, 06:00`).click();
+    await page.getByRole('radio', { name: 'Pulada' }).click();
+    await button('Salvar').click();
+    await shown('Pulada');
+    await shown('Pendente de sincronização');
+    await page.close();
+    const reopened = await context.newPage();
+    await reopened.goto(origin);
+    await shown('Pulada', reopened);
+    await shown('Pendente de sincronização', reopened);
+    assert.equal((await readDose()).status.stringValue, 'taken');
+    await context.setOffline(false);
+    await waitUntil('a correção subiu', async () => (await readDose()).status.stringValue === 'skipped', 60_000);
+    assert.deepEqual((await readDose()).takenAt, { nullValue: null });
+
+    // Apagar, sem internet, com a confirmação.
+    await waitUntil('nada pendente', async () => (await reopened.getByText('Pendente de sincronização').count()) === 0, 60_000);
+    await context.setOffline(true);
+    await button(`Corrigir, ${longName}, 06:00`, reopened).click();
+    await button('Apagar registro', reopened).click();
+    const question = reopened.getByRole('dialog', { name: 'Apagar este registro?' });
+    await question.getByText(/volta a ficar sem registro\.$/).waitFor();
+    await question.getByRole('button', { name: 'Cancelar' }).click();
+    await question.waitFor({ state: 'detached' });
+    await button('Apagar registro', reopened).click();
+    await question.getByRole('button', { name: 'Apagar registro' }).click();
+    await button(`Tomei, ${longName}, 06:00`, reopened).waitFor();
+    assert.notEqual(await readDose(), null);
+    await context.setOffline(false);
+    await waitUntil('apagada no servidor', async () => (await readDose()) === null, 60_000);
+  }, { timezoneId });
+});
+
 test('apagar um remédio: sem internet não apaga nada, interrompido continua ao abrir, e a mudança atrasada é recusada', () =>
   withPage(async ({ context, page }) => {
     await enter(page);

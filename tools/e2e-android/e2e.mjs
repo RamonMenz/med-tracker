@@ -662,6 +662,57 @@ test('dose registrada sem internet, com a hora escolhida no relógio, sobrevive 
   assert.equal(await countDoses(), 2, 'cada dose uma vez');
 });
 
+test('registro corrigido sem internet sobrevive ao fechamento e sobe; apagado, a dose volta a ficar sem registro', async () => {
+  const doses = `users/${await readUid()}/doses`;
+  const isCorrected = (elements) => shows('Pulada')(elements) && shows('Observação: enjoo')(elements);
+  closeApp();
+  openApp();
+  await until('as doses de hoje', shows('RemedioC'), { timeout: 60_000 });
+  setAirplaneMode(true);
+  try {
+    await tap('Corrigir, RemedioC, 00:00', shows('Corrigir registro'));
+    await until('o dia e a hora registrados', shows(/^Hora em que tomou, \d\d:\d\d$/), { act: scrollDown });
+    capture('corrigir');
+    await mark('Pulada');
+    await until('pulada não tem hora', isGone(/^Hora em que tomou/));
+    await until('a observação à vista', shows('Observação (opcional)'), { act: scrollDown });
+    await type('Observação (opcional)', 'enjoo');
+    await tap('Salvar', (elements) => isCorrected(elements) && shows(PENDING)(elements));
+    capture('corrigida-sem-rede');
+    closeApp();
+    openApp();
+    await until('continua corrigida e pendente', (elements) => isCorrected(elements) && shows(PENDING)(elements), { timeout: 60_000 });
+  } finally {
+    setAirplaneMode(false);
+  }
+  await until('subiu', (elements) => isCorrected(elements) && isGone(PENDING)(elements), { timeout: 120_000 });
+  assert.equal(await countOnServer(doses), 2, 'corrigir não cria outro registro');
+
+  await withLargestText(async () => {
+    closeApp();
+    openApp();
+    await until('as doses de hoje', shows('RemedioC'), { timeout: 60_000 });
+    await tap('Corrigir, RemedioC, 00:00', shows('Corrigir registro'));
+    await tap('Apagar registro', shows('Apagar este registro?'));
+    await sleep(1500);
+    capture('letra-maxima-apagar-registro');
+    for (const { names, left, right } of readScreen()) {
+      if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+    }
+    await until('sem registro de novo', shows('Tomei, RemedioC, 00:00'), {
+      act: (elements) => {
+        // O botão da pergunta tem o mesmo nome do que a abriu, e vem depois dele.
+        const confirm = pick(elements, 'Apagar registro').at(-1);
+        if (shows('Apagar este registro?')(elements) && confirm) press(confirm);
+        else if (shows(HOME)(elements)) scrollDown();
+      },
+    });
+  });
+  const deadline = Date.now() + 60_000;
+  while ((await countOnServer(doses)) !== 1 && Date.now() < deadline) await sleep(1000);
+  assert.equal(await countOnServer(doses), 1);
+});
+
 test('a cópia de um celular para outro não leva nada do app', () => {
   const PARAMETERS = 'backup_local_transport_parameters';
   const backUp = () => {

@@ -23,7 +23,7 @@ const absent = (name: string) => expect(screen.queryByRole('button', { name })).
 
 /** O que foi gravado aparece na lista, como faz o repositório. */
 async function publish(list: DosesList) {
-  const items = [...new Map([...list.items, ...saved().map((dose) => pending(dose))].map((dose) => [dose.id, dose])).values()];
+  const items = [...new Map([...list.items, ...jest.mocked(recordDose).mock.calls.map(([, dose]) => pending(dose))].map((dose) => [dose.id, dose])).values()];
   await answerDoses({ ...list, items });
 }
 const pending = (dose: DoseInput): DosesList['items'][number] => ({ ...dose, createdAt: NOW, updatedAt: NOW, isPending: true });
@@ -143,6 +143,60 @@ it('Pular registra com um toque, sem perguntar o motivo, a qualquer hora', async
   expect(screen.getByText('Pulada')).toBeOnTheScreen();
 });
 
+describe('Desfazer', () => {
+  it('logo depois de registrar, a dose volta à situação anterior; só vale para o último registro do horário', async () => {
+    const result = await open('/', both(['08:00']), doses());
+    await press('Pular, Remédio A, 08:00');
+    await publish(doses());
+    await press('Pular, Remédio B, 08:00');
+    await publish(doses());
+    absent('Desfazer, Remédio A, 08:00');
+    expect(button('Corrigir, Remédio A, 08:00')).toBeOnTheScreen();
+    expect(auditAccessibility(result)).toEqual([]);
+    await press('Desfazer, Remédio B, 08:00');
+    expect(jest.mocked(eraseDose).mock.calls).toEqual([['pessoa', 'B_2026-12-28_08:00']]);
+    await answerDoses(doses(pending(saved()[0] as DoseInput)));
+    expect(screen.getByText('Sem registro')).toBeOnTheScreen();
+    expect(button('Tomei, Remédio B, 08:00')).toBeOnTheScreen();
+  });
+
+  it('depois de "Tomei todos", vale para cada uma, por 5 minutos', async () => {
+    await open('/', both(['10:00']), doses());
+    await press('Tomei todos, 10:00');
+    await publish(doses());
+    expect(button('Desfazer, Remédio A, 10:00')).toBeOnTheScreen();
+    expect(button('Desfazer, Remédio B, 10:00')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(5 * 60_000));
+    absent('Desfazer, Remédio A, 10:00');
+    absent('Desfazer, Remédio B, 10:00');
+    expect(button('Corrigir, Remédio A, 10:00')).toBeOnTheScreen();
+  });
+
+  it('se valeu o registro de outro aparelho, ou se a dose já foi corrigida, não há o que desfazer', async () => {
+    await open('/', both(['08:00']), doses());
+    await press('Pular, Remédio A, 08:00');
+    await publish(doses());
+    expect(button('Desfazer, Remédio A, 08:00')).toBeOnTheScreen();
+    const mine = pending(saved()[0] as DoseInput);
+    await answerDoses(doses({ ...mine, note: 'com febre' }));
+    absent('Desfazer, Remédio A, 08:00');
+    await answerDoses(doses({ ...mine, status: 'taken', takenAt: new Date(2026, 11, 28, 8, 0) }));
+    absent('Desfazer, Remédio A, 08:00');
+    expect(button('Corrigir, Remédio A, 08:00')).toBeOnTheScreen();
+  });
+
+  it('registro que já estava lá não se desfaz com um toque, e uma falha é dita', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.mocked(eraseDose).mockRejectedValue(new Error('texto interno'));
+    await open('/', both(['10:00']), doses(pending({ ...record('2026-12-28', 0, taken(2026, 11, 28, 10, 0)), id: 'A_2026-12-28_10:00', slotTime: '10:00' })));
+    absent('Desfazer, Remédio A, 10:00');
+    await press('Tomei, Remédio B, 10:00');
+    await publish(doses());
+    await press('Desfazer, Remédio B, 10:00');
+    expect(screen.getByText('Não foi possível desfazer. Tente de novo.')).toBeOnTheScreen();
+  });
+});
+
 describe('Tomei todos', () => {
   const three = (time: string) =>
     listOf(['A', 'B', 'C'].map((id) => medication(id, `Remédio ${id}`)), ['A', 'B', 'C'].map((id) => version({ medicationId: id, times: [time, '23:50'] })));
@@ -218,6 +272,10 @@ it('o toque repetido não registra o remédio que subiu para o lugar do primeiro
   await publish(doses());
   await fireEvent.press(button('Tomei, Remédio B, 10:00'));
   expect(saved().map(({ medicationId }) => medicationId)).toEqual(['A']);
+  await fireEvent.press(button('Desfazer, Remédio A, 10:00'));
+  await fireEvent.press(button('Corrigir, Remédio A, 10:00'));
+  expect(eraseDose).not.toHaveBeenCalled();
+  expect(screen.getByRole('header', { name: 'Hoje' })).toBeOnTheScreen();
   // O `expo-router` liga os temporizadores falsos ao abrir o app.
   await act(async () => jest.advanceTimersByTime(1000));
   await press('Tomei, Remédio B, 10:00');

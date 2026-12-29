@@ -207,7 +207,8 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 
 | Tela | Conteúdo | Cuidado |
 |---|---|---|
-| **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro. Avisos e doses de ontem ficam abaixo, para nada mudar de lugar na hora do toque (DEC-49 a DEC-56) |
+| **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro. Avisos e doses de ontem ficam abaixo, para nada mudar de lugar na hora do toque (DEC-49 a DEC-57) |
+| **Corrigir registro** | Situação, dia, hora e observação; apagar o registro | Abre só um registro por vez, com o que está gravado. Apagar pede confirmação (DEC-58) |
 | **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
 | **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
 | **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar, retomar e apagar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |

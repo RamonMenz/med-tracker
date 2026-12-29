@@ -12,14 +12,14 @@ import { acceptTap } from './accept-tap';
 import { knowledgeOf } from './day-doses';
 import { eraseDose, newDoseId, recordDose } from './doses.repo';
 import { useDoses } from './DosesProvider';
+import { useJustRecorded } from './useJustRecorded';
 
 /** Registrar um remédio "se necessário" com a hora atual, e o último registro só como informação (SEG-06). */
 export function useAsNeededDose({ id: medicationId, name }: Medication, doseLabel: string) {
   const uid = useSession().user?.uid ?? null;
   const today = useLocalNow().slice(0, 10);
   const doses = useDoses();
-  /** O que foi registrado nesta tela por último: é o que se pode desfazer. */
-  const [justRecorded, setJustRecorded] = useState<string | null>(null);
+  const { canUndo, remember } = useJustRecorded();
   const [message, setMessage] = useState<string | null>(null);
 
   const last = (doses.list?.items ?? [])
@@ -51,9 +51,12 @@ export function useAsNeededDose({ id: medicationId, name }: Medication, doseLabe
   const record = () =>
     run('Não foi possível salvar o registro. Tente de novo.', async (account) => {
       const now = new Date();
-      const dose = { id: newDoseId(account), medicationId, medicationName: name, doseLabel, timeZone: readTimeZone() };
-      await recordDose(account, asNeededRecordOf(dose, { status: 'taken', takenAt: now, note: null }), now);
-      setJustRecorded(dose.id);
+      const dose = asNeededRecordOf(
+        { id: newDoseId(account), medicationId, medicationName: name, doseLabel, timeZone: readTimeZone() },
+        { status: 'taken', takenAt: now, note: null },
+      );
+      await recordDose(account, dose, now);
+      remember([dose]);
     });
 
   const undo = () =>
@@ -63,9 +66,11 @@ export function useAsNeededDose({ id: medicationId, name }: Medication, doseLabe
 
   return {
     lastRecord: describeLast(),
+    /** Para corrigir. */
+    lastId: last?.id ?? null,
     isPending: last?.isPending ?? false,
     message,
     record: () => void record(),
-    undo: last !== null && last.id === justRecorded ? () => void undo() : null,
+    undo: last !== null && canUndo(last.id) ? () => void undo() : null,
   };
 }

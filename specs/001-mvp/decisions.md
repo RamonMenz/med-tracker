@@ -66,6 +66,9 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-54 | Em "Outro horário", a dose de um dia que passou pede também o dia: o previsto ou o seguinte. Nada vem marcado | Supor o dia previsto: a dose das 23:50 tomada à 00:10 ficaria com quase 24 horas de erro |
 | DEC-55 | Enquanto os registros carregam, não há botões. Sem internet ou com registro ilegível, há: se a dose já tinha registro no servidor, vale o de lá (DEC-48) | Botões desde o começo: sumiriam na hora do toque |
 | DEC-56 | "Último registro", nos remédios "se necessário", olha os dois dias anteriores, que são os que o app carrega. Sem a resposta do servidor, diz "neste aparelho" | Buscar o último de qualquer data: mais leituras a cada abertura, para uma informação que o Histórico dá |
+| DEC-57 | "Desfazer" aparece por 5 minutos no último registro feito naquele horário (depois de "Tomei todos", em cada dose), e só enquanto o registro é o que foi feito ali. "Corrigir" fica sempre à vista, no lugar onde estava "Tomei" | Deixar "Desfazer" sempre: apagaria um registro antigo com um toque, ou o de outro aparelho, que valeu no lugar do meu |
+| DEC-58 | "Corrigir" abre uma tela própria (`/dose/[id]`), com o dia e a hora no relógio de quando a dose foi registrada. O dia só vem marcado se já está no registro ou se a dose é de hoje. Até o Histórico (T-701), alcança hoje e os dois dias anteriores | Corrigir num diálogo: são cinco campos, e não caberiam com a letra no máximo |
+| DEC-59 | A observação aparece junto da dose, na tela Hoje e na do dia | Mostrar só ao abrir: quem a escreveu não saberia que ela existe |
 
 ## 2. Decisões em aberto
 
