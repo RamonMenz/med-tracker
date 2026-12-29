@@ -12,6 +12,7 @@ Gera a versão Web, abre no Chromium e confere, contra os emuladores de login e 
 - sair avisa do que não foi enviado e não deixa dado da conta no navegador, nem com duas abas abertas;
 - o cadastro de remédios: horários e dias, a cada 8 horas, começo, fim e "se necessário", pelo teclado, sem internet e com zoom de 200% numa tela de 360 px;
 - mudar, encerrar e retomar um remédio, também sem internet: abrir dois seguidos não mistura os dados, a escolha entre agora e amanhã não vem marcada, e a agenda antiga fica como era;
+- apagar um remédio com mais de 500 doses: diz quantas são, não apaga nada sem internet, continua ao abrir se parar no meio, não toca nos outros, e a mudança atrasada de outro aparelho é recusada com explicação;
 - excluir a conta não apaga nada sem internet, continua depois de interrompida e não deixa nada no banco, no login nem no navegador; o registro atrasado de outro aparelho é recusado;
 - quem entrou há mais tempo confirma a identidade antes, e quem não autoriza também pode excluir;
 - com os servidores fora do ar ou mudos, o app abre em até 10 s, na mesma conta;

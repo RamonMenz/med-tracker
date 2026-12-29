@@ -330,9 +330,12 @@ async function countOnServer(collection) {
   const response = await fetch(`${DATABASE}/${collection}`, { headers: { Authorization: 'Bearer owner' } });
   return (await response.json()).documents?.length ?? 0;
 }
-async function countMedications() {
+async function readUid() {
   const [{ name }] = (await (await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } })).json()).documents;
-  const uid = name.split('/').at(-1);
+  return name.split('/').at(-1);
+}
+async function countMedications() {
+  const uid = await readUid();
   return Promise.all(['medications', 'schedules'].map((collection) => countOnServer(`users/${uid}/${collection}`)));
 }
 
@@ -507,6 +510,55 @@ test('mudar um remédio, sair pelo botão Voltar e abrir outro não mistura os d
   const deadline = Date.now() + 60_000;
   while ((await countMedications())[1] === before[1] && Date.now() < deadline) await sleep(1000);
   assert.deepEqual(await countMedications(), [before[0], before[1] + 1], 'uma versão a mais, e nenhum remédio a mais');
+});
+
+test('apagar um remédio: sem internet não apaga nada; com ela, some da lista e do servidor; interrompido, continua ao abrir', async () => {
+  await openMedications();
+  await until('o remédio B na lista', shows('Mudar, RemedioB'), { act: scrollDown });
+  await tap('Mudar, RemedioB', shows('Retomar uso'));
+  const before = await countMedications();
+  /** Da tela do remédio até `isDone`, passando pela confirmação. */
+  const eraseIt = (description, isDone) =>
+    until(description, isDone, {
+      timeout: 120_000,
+      act: (screen) => {
+        const [target] = [...pick(screen, 'Apagar para sempre'), ...pick(screen, 'Apagar remédio')];
+        if (target) press(target);
+        else scrollDown();
+      },
+    });
+  setAirplaneMode(true);
+  try {
+    await eraseIt('a confirmação, sem poder contar', shows('Apagar RemedioB?'));
+    await sleep(1500);
+    capture('apagar-confirmacao');
+    await eraseIt('sem internet, diz', shows('Para apagar o remédio, é preciso estar conectado à internet. Nada foi apagado.'));
+    capture('apagar-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+  assert.deepEqual(await countMedications(), before);
+  await eraseIt('volta à lista', shows('Cadastrar remédio'));
+  await until('o B some, e o A fica', (screen) => shows('RemedioA')(screen) && isGone('RemedioB')(screen));
+  const waitForCounts = async (medicationCount, scheduleCount) => {
+    const deadline = Date.now() + 60_000;
+    while ((await countMedications()).join() !== [medicationCount, scheduleCount].join() && Date.now() < deadline) await sleep(1000);
+    assert.deepEqual(await countMedications(), [medicationCount, scheduleCount]);
+  };
+  await waitForCounts(1, 1);
+
+  // A marca já está no servidor, e o app fechou antes de apagar o resto.
+  closeApp();
+  const collection = `${DATABASE}/users/${await readUid()}/medications`;
+  const headers = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+  const [{ name }] = (await (await fetch(collection, { headers })).json()).documents;
+  const marked = await fetch(`${collection}/${name.split('/').at(-1)}?updateMask.fieldPaths=status`, {
+    method: 'PATCH', headers, body: JSON.stringify({ fields: { status: { stringValue: 'deleting' } } }),
+  });
+  assert.ok(marked.ok);
+  await openMedications();
+  await waitForCounts(0, 0);
+  await until('a lista vazia', shows('Nenhum remédio cadastrado.'));
 });
 
 test('a cópia de um celular para outro não leva nada do app', () => {

@@ -79,11 +79,12 @@ Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `useResumeInterrupte
 
 - Uma mudança enviada com atraso vale sobre outra feita nesse meio-tempo em outro aparelho, como no Aferi (Q-069).
 - Se o app fechar depois de o servidor gravar um cadastro e antes de a resposta chegar, e outro aparelho apagar esse remédio antes da próxima abertura, o reenvio o cria de novo.
+- Se o app Android fechar logo depois de o servidor aceitar a marca, antes de a lista do aparelho saber, e abrir sem internet, o remédio ainda aparece até a conexão voltar.
 - Na Web, uma gravação recusada depois de recarregar a página some sem aviso: o SDK não informa.
 
 Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa do servidor para achar todos os registros. Sem ela, o app diz isso e não começa.
 
-**Apagar um remédio:** marca `deleting` → apaga doses em lotes de até 500 → apaga agendas → apaga o remédio. A marca impede escrita atrasada, e a presença dela na abertura retoma a exclusão.
+**Apagar um remédio:** marca `deleting` → apaga doses em lotes de até 500 → apaga agendas → apaga o remédio. A marca impede escrita atrasada, e a presença dela na abertura retoma a exclusão (DEC-45 e DEC-46).
 
 **Excluir a conta:** marcador → doses, agendas, remédios, perfil → avisos locais → cópias locais → conta de acesso. É a ordem de `bp-tracker/src/features/auth/deleteAccount.ts`, com mais coleções. Cada coleção só conta como apagada depois de lida de novo no servidor e vir vazia. A identidade é conferida antes do marcador (DEC-34).
 
@@ -204,7 +205,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro |
 | **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
 | **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
-| **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar e retomar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |
+| **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar, retomar e apagar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |
 | **Histórico** | Por dia, com filtro por remédio | Partes de 30 dias |
 | **Ajustes** | RF-50 | — |
 

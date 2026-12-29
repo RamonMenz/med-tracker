@@ -1,7 +1,15 @@
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 
-/** Volta à lista, também quando a tela foi aberta direto pelo endereço. */
+/**
+ * Volta à lista, também quando a tela foi aberta direto pelo endereço. Se a pessoa já tiver saído enquanto o servidor
+ * respondia, não faz nada: voltaria uma tela a mais.
+ */
 export function useReturnToMedications(): () => void {
   const router = useRouter();
-  return () => (router.canGoBack() ? router.back() : router.replace('/medications'));
+  const navigation = useNavigation();
+  return () => {
+    if (!navigation.isFocused()) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/medications');
+  };
 }

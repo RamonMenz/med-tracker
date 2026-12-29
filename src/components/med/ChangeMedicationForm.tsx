@@ -10,6 +10,7 @@ import { useLocalNow } from '@/features/clock/useLocalNow';
 import { useChangeMedication } from '@/features/medications/useChangeMedication';
 import type { Medication, Schedule } from '@/types/models';
 
+import { DeleteMedicationButton } from './DeleteMedicationButton';
 import { MedicationForm } from './MedicationForm';
 
 export interface ChangeMedicationFormProps {
@@ -75,6 +76,12 @@ export function ChangeMedicationForm({ medication, schedules, onDone }: ChangeMe
         )}
       </MedicationForm>
       {isActive ? <Button label="Encerrar uso" variant="secondary" disabled={form.isSaving} onPress={() => setIsStopping(true)} /> : null}
+      <DeleteMedicationButton
+        medication={medication}
+        disabled={form.isSaving}
+        onStop={isActive ? () => setIsStopping(true) : null}
+        onDeleted={onDone}
+      />
       <ConfirmDialog
         visible={isStopping}
         title={`Encerrar o uso de ${medication.name}?`}

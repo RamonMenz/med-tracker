@@ -5,9 +5,10 @@ import { type Refusal, resumeUnsentWrites, watchRefusals } from '@/features/offl
 import { logError } from '@/lib/logger';
 
 import { listenToMedications, type MedicationsList } from './medications.repo';
+import { useMedicationDeletion } from './useMedicationDeletion';
 
-interface Medications {
-  /** `null` até o aparelho ou o servidor responder. */
+interface Medications extends ReturnType<typeof useMedicationDeletion> {
+  /** `null` até o aparelho ou o servidor responder. Sem os remédios que estão sendo apagados. */
   list: MedicationsList | null;
   /** O servidor recusou a leitura. O que já estava na tela continua. */
   hasFailed: boolean;
@@ -24,7 +25,7 @@ const MedicationsContext = createContext<Medications | null>(null);
  */
 export function MedicationsProvider({ children }: { children: ReactNode }) {
   const uid = useSession().user?.uid ?? null;
-  const [list, setList] = useState<MedicationsList | null>(null);
+  const [received, setReceived] = useState<MedicationsList | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
 
@@ -37,7 +38,7 @@ export function MedicationsProvider({ children }: { children: ReactNode }) {
     // Primeiro a fila: o que não subiu já aparece na primeira lista.
     void resumeUnsentWrites(uid).then(() => {
       if (!isActive) return;
-      stop = listenToMedications(uid, setList, (error) => {
+      stop = listenToMedications(uid, setReceived, (error) => {
         logError('medications.listen', error);
         setHasFailed(true);
       });
@@ -45,14 +46,15 @@ export function MedicationsProvider({ children }: { children: ReactNode }) {
     return () => {
       isActive = false;
       stop?.();
-      setList(null);
+      setReceived(null);
       setHasFailed(false);
     };
   }, [uid]);
 
+  const { list, isErasing, requestedId, deleteMedication } = useMedicationDeletion(uid, received);
   const medications = useMemo(
-    () => ({ list, hasFailed, refusal, dismissRefusal: () => setRefusal(null) }),
-    [list, hasFailed, refusal],
+    () => ({ list, isErasing, requestedId, deleteMedication, hasFailed, refusal, dismissRefusal: () => setRefusal(null) }),
+    [list, isErasing, requestedId, deleteMedication, hasFailed, refusal],
   );
   return <MedicationsContext value={medications}>{children}</MedicationsContext>;
 }

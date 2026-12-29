@@ -54,6 +54,8 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-42 | Na tela Mudar, só se grava o que mudou, e nome e agenda entram juntos ou não entram. Corrigir o nome não cria outra versão nem cancela uma mudança marcada para amanhã | Gravar tudo a cada Salvar: a versão nova passaria a valer no lugar da mudança marcada, e um nome salvo sem a agenda deixaria a mudança pela metade |
 | DEC-43 | Entre versões, vale a que ainda não subiu do celular; entre as de mesma hora, a de identificador maior, que segue a ordem das decisões | Só a hora de criação: com o relógio do celular atrasado, encerrar sem internet não teria efeito até a internet voltar |
 | DEC-44 | Adiar o começo de um remédio que ainda não começou grava antes um encerramento | Só a versão nova: a agenda antiga valeria do começo antigo até o novo |
+| DEC-45 | Aceita a marca `deleting`, o remédio some da tela na hora, e o resto é apagado com a pessoa já livre para usar o app. Enquanto não termina, a lista diz isso, sem o nome. Qualquer aparelho da conta continua o que parou: ao abrir com internet e, com o app aberto, a cada minuto | Prender a pessoa numa tela de progresso, como na exclusão da conta: lá não sobra nada para usar; aqui, sobram os outros remédios |
+| DEC-46 | Antes de marcar, o app confere a conexão e espera o que este aparelho tinha a enviar. Só diz "Nada foi apagado" quando tem certeza | Marcar direto: sem resposta, não daria para saber se a exclusão começou, e uma mudança da própria pessoa seria recusada depois |
 
 ## 2. Decisões em aberto
 
