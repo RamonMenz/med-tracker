@@ -34,7 +34,14 @@ export default function TodayRoute() {
   const isSure = list !== null && list.isConfirmed && list.unreadableCount === 0;
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <>
+          <Button label="Remédios" variant="ghost" className="grow" onPress={() => router.push('/medications')} />
+          <Button label="Ajustes" variant="ghost" className="grow" onPress={() => router.push('/settings')} />
+        </>
+      }
+    >
       <View className="gap-1">
         <Text variant="title">Hoje</Text>
         <Text>{describeDay(today)}</Text>
@@ -52,8 +59,6 @@ export default function TodayRoute() {
       <AsNeededGroup items={asNeeded} />
       <YesterdayNotice today={today} />
       <DataNotices />
-      <Button label="Remédios" variant="secondary" onPress={() => router.push('/medications')} />
-      <Button label="Ajustes" variant="secondary" onPress={() => router.push('/settings')} />
     </Screen>
   );
 }

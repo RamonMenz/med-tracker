@@ -358,8 +358,8 @@ async function openMedications() {
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
-  // Em Hoje, "Remédios" é botão; na lista, é o título.
-  await tap('Remédios', (screen) => pick(screen, 'Remédios').some(({ isTouchable }) => !isTouchable));
+  // Sem nenhum remédio, Hoje também tem "Cadastrar remédio".
+  await tap('Remédios', (screen) => shows('Cadastrar remédio')(screen) && isGone(HOME)(screen));
 }
 
 /** `text` sem acento nem espaço: é o que o `input` do Android sabe digitar. */
@@ -611,7 +611,7 @@ test('Hoje mostra as doses por horário; sem internet, não afirma que falta reg
       }
     };
     check(await until('a situação', (elements) => shows('RemedioC')(elements) && shows(/^Sem registro/)(elements), { timeout: 60_000, act: (elements) => shows(HOME)(elements) && scrollDown() }));
-    check(await until('o fim da tela', shows('Ajustes'), { act: scrollDown }));
+    check(await until('o fim da tela', shows('Ver as doses de ontem'), { act: scrollDown }));
   });
 });
 

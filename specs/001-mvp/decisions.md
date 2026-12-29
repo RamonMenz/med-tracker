@@ -61,7 +61,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-49 | A falta de um registro só vira "Sem registro" quando o servidor já respondeu. Antes disso: "Carregando o registro…", "Sem registro neste aparelho" (passada) ou "Prevista, sem registro neste aparelho". Se um registro não pôde ser lido, "Situação desconhecida" | Um texto só, com um aviso no fim da tela: quem olha uma dose não veria que ela pode estar registrada em outro aparelho |
 | DEC-50 | A linha das doses de ontem fica **abaixo** das de hoje, só aparece com tudo confirmado e abre a tela do dia (`/history/[day]`), que a T-701 liga ao Histórico. Até lá, essa tela só abre hoje e os dois dias anteriores | Pôr a linha no topo: ela surge depois, quando o servidor responde, e empurraria os botões na hora do toque |
 | DEC-51 | A dose tomada mostra a hora do relógio de quando foi registrada, mesmo depois de uma viagem. Tomada em outro dia, mostra também a data: "Tomada em 29/12/2026 às 00:10" | Converter para o fuso atual: a dose das 08:10 apareceria com outra hora ao lado do horário das 08:00 |
-| DEC-52 | As abas entram com o Histórico (T-701). Por enquanto, "Remédios" e "Ajustes" são botões no fim de Hoje | Criar agora uma barra com uma aba vazia, ou refazê-la depois com quatro |
+| DEC-52 | As abas entram com o Histórico (T-701). Por enquanto, "Remédios" e "Ajustes" são botões fixos embaixo de Hoje, fora da rolagem: no fim da lista, o que chegava depois os empurrava na hora do toque | Criar agora uma barra com uma aba vazia, ou refazê-la depois com quatro |
 
 ## 2. Decisões em aberto
 
