@@ -68,8 +68,18 @@ export const shows = (target) => (screen) => pick(screen, target).length > 0;
 /** Tela vazia é leitura que falhou, não prova de que algo sumiu. */
 export const isGone = (target) => (screen) => screen.length > 0 && !shows(target)(screen);
 
+/** Menos que isto à vista é só a beirada de algo que a rolagem ainda não trouxe. */
+const MIN_VISIBLE_DP = 16;
+
+/** Toca no meio. Com só a beirada à vista, rola em direção a ela, e devolve `false`: o toque cairia fora. */
 export function press({ left, top, right, bottom }) {
+  if (bottom - top < MIN_VISIBLE_DP * pixelsPerDp()) {
+    if (top > displaySize().height / 2) scrollDown();
+    else scrollUp();
+    return false;
+  }
   shell('input', 'tap', String(Math.round((left + right) / 2)), String(Math.round((top + bottom) / 2)));
+  return true;
 }
 
 /** Lê a tela até `isDone`, chamando `act` a cada leitura que ainda não chegou lá. */
@@ -119,8 +129,7 @@ export function tap(target, isDone, { timeout = 90_000 } = {}) {
         else scrollUp();
         steps += 1;
       } else if (element && Date.now() - lastTap > 10_000) {
-        press(element);
-        lastTap = Date.now();
+        if (press(element)) lastTap = Date.now();
       }
     },
   });

@@ -1,5 +1,5 @@
 import { type Ref, useState } from 'react';
-import { ActivityIndicator, Pressable, type PressableProps, type View } from 'react-native';
+import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
 
 import { tokens } from '@/theme/tokens';
 import { usePalette } from '@/theme/useColorScheme';
@@ -73,7 +73,12 @@ export function Button({
       }
     >
       {loading ? <ActivityIndicator color={color} /> : null}
-      {Icon && !loading ? <Icon size={20} color={color} aria-hidden /> : null}
+      {Icon && !loading ? (
+        // Sem isto, o ícone encolhe quando o rótulo quebra em várias linhas.
+        <View className="shrink-0">
+          <Icon size={20} color={color} aria-hidden />
+        </View>
+      ) : null}
       <Text variant="label" color={color} className="shrink text-center">
         {label}
       </Text>

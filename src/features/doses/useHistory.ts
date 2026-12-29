@@ -6,17 +6,19 @@ import { useMedications } from '@/features/medications/MedicationsProvider';
 
 import { listenToOlderDoses } from './doses.repo';
 import { useDoses } from './DosesProvider';
-import { daysOfPart, type HistoryDay, type HistoryPart, newestPart, partBefore, withRecent } from './history-days';
+import { daysOfPart, type HistoryDay, type HistoryPart, newestPart, onlyMedication, partBefore, withRecent } from './history-days';
 import { type Doses, listenWhenReady } from './listen-when-ready';
 
 interface LoadedPart extends HistoryPart, Doses {
+  /** `null`: todos. */
+  medicationId: string | null;
   attempt: number;
   /** Muda quando se tenta de novo. */
   key: string;
 }
 
-const waitingPart = (part: HistoryPart, attempt = 0): LoadedPart => ({
-  from: part.from, to: part.to, attempt, key: `${part.from}/${attempt}`, list: null, hasFailed: false,
+const waitingPart = ({ from, to }: HistoryPart, medicationId: string | null, attempt = 0): LoadedPart => ({
+  from, to, medicationId, attempt, key: JSON.stringify([medicationId, from, attempt]), list: null, hasFailed: false,
 });
 
 /** Por que a lista pode estar incompleta (SEG-08). */
@@ -25,16 +27,25 @@ export type HistoryGap = 'failed' | 'unconfirmed' | 'unreadable';
 /**
  * As doses por dia, da mais nova para a mais antiga, em partes de 30 dias. O que já foi carregado continua ao vivo.
  * Na troca de conta, o app inteiro recomeça (`app/_layout.tsx`): nada daqui passa de uma para outra.
+ *
+ * `medicationId`: só as doses desse remédio; `null`, todas.
  */
-export function useHistory() {
+export function useHistory(medicationId: string | null) {
   const uid = useSession().user?.uid ?? null;
   const now = useLocalNow();
   const today = now.slice(0, 10);
   const timeZone = readTimeZone();
-  const { list: medications, hasFailed: haveMedicationsFailed } = useMedications();
+  const { list: allMedications, hasFailed: haveMedicationsFailed } = useMedications();
+  const medications = useMemo(
+    () => (allMedications === null || medicationId === null ? allMedications : onlyMedication(allMedications, medicationId)),
+    [allMedications, medicationId],
+  );
   const { list: recent } = useDoses();
   // A primeira parte não tem fim: na virada do dia, o novo já está nela.
-  const [parts, setParts] = useState<LoadedPart[]>(() => [waitingPart(newestPart(today))]);
+  const [parts, setParts] = useState<LoadedPart[]>(() => [waitingPart(newestPart(today), medicationId)]);
+  // Trocar o filtro recomeça a lista, sem mostrar as doses do anterior.
+  const isOtherFilter = parts[0]?.medicationId !== medicationId;
+  if (isOtherFilter) setParts([waitingPart(newestPart(today), medicationId)]);
   const stops = useRef(new Map<string, () => void>());
 
   useEffect(() => {
@@ -46,11 +57,11 @@ export function useHistory() {
       stop();
       stops.current.delete(key);
     }
-    for (const { key, from, to } of parts) {
+    for (const { key, from, to, medicationId: only } of parts) {
       if (stops.current.has(key)) continue;
       const stop = listenWhenReady(
         uid,
-        (onList, onError) => listenToOlderDoses(uid, { from, to }, onList, onError),
+        (onList, onError) => listenToOlderDoses(uid, { from, to, ...(only !== null && { medicationId: only }) }, onList, onError),
         (list) => update(key, () => ({ list, hasFailed: false })),
         () => update(key, () => ({ hasFailed: true })),
       );
@@ -84,17 +95,17 @@ export function useHistory() {
   const next = last === undefined || medications === null || havePartsFailed ? null : partBefore(last, medications);
 
   const loadOlder = useCallback(() => {
-    if (!isLoading && next !== null) setParts((current) => [...current, waitingPart(next)]);
-  }, [isLoading, next]);
+    if (!isLoading && next !== null) setParts((current) => [...current, waitingPart(next, medicationId)]);
+  }, [isLoading, next, medicationId]);
 
   // Meses sem nenhuma dose não aumentam a lista, e rolar até o fim não pediria mais.
   const isLastEmpty = last !== undefined && !days.some(({ day }) => last.to === null || day <= last.to);
-  if (isLastEmpty && !isLoading && next !== null) setParts([...parts, waitingPart(next)]);
+  if (!isOtherFilter && isLastEmpty && !isLoading && next !== null) setParts([...parts, waitingPart(next, medicationId)]);
 
   const retry = useCallback(
     () =>
       setParts((current) =>
-        current.map((part) => (part.hasFailed ? { ...waitingPart(part, part.attempt + 1), list: part.list } : part)),
+        current.map((part) => (part.hasFailed ? { ...waitingPart(part, part.medicationId, part.attempt + 1), list: part.list } : part)),
       ),
     [],
   );

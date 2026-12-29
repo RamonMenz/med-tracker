@@ -559,24 +559,35 @@ test('apagar um remédio: sem internet não apaga nada; com ela, some da lista e
   await until('a lista vazia', shows('Nenhum remédio cadastrado.'));
 });
 
-test('Hoje mostra as doses por horário; sem internet, não afirma que falta registro; e cabe com a letra no máximo', async () => {
-  // Gravado direto no servidor, como se viesse de outro aparelho: um remédio de dez dias atrás, com uma dose que já passou e uma que falta.
-  closeApp();
-  const text = (value) => ({ stringValue: value });
-  const none = { nullValue: null };
-  const longAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
-  const account = `users/${await readUid()}`;
-  const save = async (document, fields) => {
-    const response = await fetch(`${DATABASE}/${account}/${document}`, {
-      method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
-    });
-    assert.ok(response.ok);
-  };
-  await save('medications/C', { name: text('RemedioC'), note: none, status: text('active'), createdAt: { timestampValue: longAgo }, updatedAt: { timestampValue: longAgo } });
-  await save('schedules/agenda-C', {
-    medicationId: text('C'), kind: text('fixed'), doseLabel: text('1comprimido'), times: { arrayValue: { values: [text('00:00'), text('23:59')] } },
-    weekdays: none, intervalHours: none, effectiveFrom: text(`${longAgo.slice(0, 10)}T00:00`), endDate: none, createdAt: { timestampValue: longAgo },
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const text = (value) => ({ stringValue: value });
+const none = { nullValue: null };
+
+/** Grava direto no servidor, como se viesse de outro aparelho. */
+async function saveOnServer(document, fields) {
+  const response = await fetch(`${DATABASE}/users/${await readUid()}/${document}`, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
   });
+  assert.ok(response.ok);
+}
+
+const seedMedication = (id, name) =>
+  saveOnServer(`medications/${id}`, {
+    name: text(name), note: none, status: text('active'), createdAt: { timestampValue: daysAgo(10) }, updatedAt: { timestampValue: daysAgo(10) },
+  });
+
+/** Uma versão da agenda que vale desde `start` dias atrás. Sem horários, encerra o uso. */
+const seedSchedule = (id, start, times) =>
+  saveOnServer(`schedules/agenda-${id}-${start}`, {
+    medicationId: text(id), kind: text(times.length ? 'fixed' : 'stopped'), doseLabel: text('1comprimido'), times: { arrayValue: { values: times.map(text) } },
+    weekdays: none, intervalHours: none, effectiveFrom: text(`${daysAgo(start).slice(0, 10)}T00:00`), endDate: none, createdAt: { timestampValue: daysAgo(start) },
+  });
+
+test('Hoje mostra as doses por horário; sem internet, não afirma que falta registro; e cabe com a letra no máximo', async () => {
+  // Um remédio de dez dias atrás, com uma dose que já passou e uma que falta.
+  closeApp();
+  await seedMedication('C', 'RemedioC');
+  await seedSchedule('C', 10, ['00:00', '23:59']);
 
   openApp();
   const screen = await until('as doses de hoje', (elements) => shows('00:00')(elements) && shows('Sem registro')(elements), { timeout: 60_000 });
@@ -684,9 +695,21 @@ test('Histórico: os dias até o começo; sem internet, diz que pode faltar algo
   capture('historico-fim');
   // O dia mais antigo está fora do que Hoje carrega.
   const [oldest] = pick(await until('o botão do dia', shows(/^Abrir /)), /^Abrir /).slice(-1);
-  press(oldest);
-  await until('um dia antigo', shows('Tomei, RemedioC, 00:00'), { act: (elements) => shows('Doses do dia')(elements) && scrollDown() });
+  await tap(oldest.names[0], shows('Doses do dia'));
+  await until('um dia antigo', shows('Tomei, RemedioC, 00:00'), { act: scrollDown });
   capture('historico-dia-antigo');
+
+  // Só um remédio encerrado, que não aparece em Hoje.
+  await seedMedication('D', 'RemedioD');
+  await seedSchedule('D', 10, ['12:00']);
+  await seedSchedule('D', 5, []);
+  await openHistory();
+  await tap(/^Filtrar por remédio\. Mostrando todos/, shows(/^RemedioD\./));
+  await sleep(1500);
+  capture('historico-filtro');
+  const filtered = await tap(/^RemedioD\./, (elements) => shows(/^12:00: RemedioD/)(elements) && isGone('Cancelar')(elements));
+  assert.ok(shows(/Mostrando só RemedioD$/)(filtered) && isGone(/: RemedioC/)(filtered));
+  capture('historico-filtrado');
 
   setAirplaneMode(true);
   try {
@@ -708,6 +731,14 @@ test('Histórico: os dias até o começo; sem internet, diz que pode faltar algo
       }
       scrollDown();
     }
+    await until('o filtro', shows(/^Filtrar por remédio/), { act: scrollUp });
+    await tap(/^Filtrar por remédio/, shows('Filtrar por remédio'));
+    await sleep(1500);
+    capture('letra-maxima-historico-filtro');
+    for (const { names, left, right } of readScreen()) {
+      if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+    }
+    await tap(/^RemedioD\./, shows(/Mostrando só RemedioD$/));
   });
 });
 
