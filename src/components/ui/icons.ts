@@ -4,10 +4,12 @@
  */
 export { default as CheckIcon } from 'lucide-react-native/icons/circle-check';
 export { default as CheckedIcon } from 'lucide-react-native/icons/square-check';
+export { default as ChosenIcon } from 'lucide-react-native/icons/circle-dot';
 export { default as DoseIcon } from 'lucide-react-native/icons/list-checks';
 export { default as MedicationIcon } from 'lucide-react-native/icons/pill';
 export { default as NoticeIcon } from 'lucide-react-native/icons/info';
 export { default as ReminderIcon } from 'lucide-react-native/icons/bell';
+export { default as NotChosenIcon } from 'lucide-react-native/icons/circle';
 export { default as UncheckedIcon } from 'lucide-react-native/icons/square';
 
 export type { LucideIcon } from 'lucide-react-native';

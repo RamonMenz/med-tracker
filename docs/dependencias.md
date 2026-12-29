@@ -1,6 +1,6 @@
 # Dependências e alertas de segurança
 
-**Conferido em 28/12/2026**, com Node 22.24 e npm 10.9. Refazer a cada mudança de dependência: `npm audit`.
+**Conferido em 29/12/2026**, com Node 22.24 e npm 10.9. Refazer a cada mudança de dependência: `npm audit`.
 
 ## Versões
 
@@ -23,6 +23,7 @@
 - **Login (T-301):**
   - `firebase` 12, a linha do Aferi. O 13 já existe, mas o banco dele declara Node 24.12 ou mais novo, e o projeto usa o 22. As mudanças que quebram código, no 13, são só da parte de inteligência artificial. Trocar junto com o Node.
   - `@react-native-google-signin/google-signin` 16.2, a linha do Aferi. O 17 só muda a parte do iPhone.
+- **Cadastro (T-402):** `@react-native-community/datetimepicker` 9.1.0, a versão do SDK 57 e a do Aferi. É o relógio e o calendário do próprio Android. Na Web não entra: o campo é o do navegador.
 
 ## Alertas do `npm audit`
 

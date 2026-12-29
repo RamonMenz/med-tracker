@@ -3,10 +3,10 @@ import { colorScheme } from 'nativewind';
 import { StatusBar } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { applyNavigationBarTheme } from '@/components/ui/navigation-bar';
+import { applyWindowTheme } from '@/components/ui/window-theme';
 import { SystemBars } from '@/components/ui/SystemBars';
 
-const applied = jest.mocked(applyNavigationBarTheme);
+const applied = jest.mocked(applyWindowTheme);
 
 beforeEach(() => {
   jest.useFakeTimers();

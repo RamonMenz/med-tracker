@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Feedback } from '@/components/ui/Feedback';
 import { Field } from '@/components/ui/Field';
 import { CheckIcon } from '@/components/ui/icons';
+import { Option } from '@/components/ui/Option';
+import { OptionGroup } from '@/components/ui/OptionGroup';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { Toggle } from '@/components/ui/Toggle';
@@ -33,6 +36,14 @@ export default function ShowcaseRoute() {
         <Button label="Adiar" variant="ghost" />
         <Button label="Indisponível" disabled />
         <Button label="Apagar remédio" variant="destructive" onPress={() => setIsDialogOpen(true)} />
+      </Card>
+      <Card>
+        <DateTimeField label="Horário" mode="time" value={null} onChange={() => undefined} />
+        <DateTimeField label="Dia" mode="date" value={null} onChange={() => undefined} />
+        <OptionGroup label="Dias" role="group" isInline>
+          <Option role="checkbox" label="seg" accessibilityLabel="segunda" isSelected onPress={() => undefined} />
+          <Option role="radio" label="8 horas" isSelected={false} onPress={() => undefined} />
+        </OptionGroup>
       </Card>
       <Card>
         <Toggle label="Lembretes neste aparelho" value={areRemindersOn} onChange={setAreRemindersOn} />

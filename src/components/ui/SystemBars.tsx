@@ -3,7 +3,7 @@ import { StatusBar } from 'react-native';
 
 import { useColorScheme } from '@/theme/useColorScheme';
 
-import { applyNavigationBarTheme } from './navigation-bar';
+import { applyWindowTheme } from './window-theme';
 
 /** Tempo para o Android terminar a troca de tema. */
 const REAPPLY_DELAY_MS = 1000;
@@ -18,11 +18,11 @@ export function SystemBars() {
   const style = isDark ? 'light-content' : 'dark-content';
 
   useEffect(() => {
-    void applyNavigationBarTheme(isDark);
+    void applyWindowTheme(isDark);
     const timer = setTimeout(() => {
       StatusBar.setBarStyle(isDark ? 'dark-content' : 'light-content');
       StatusBar.setBarStyle(style);
-      void applyNavigationBarTheme(isDark);
+      void applyWindowTheme(isDark);
     }, REAPPLY_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isDark, style]);

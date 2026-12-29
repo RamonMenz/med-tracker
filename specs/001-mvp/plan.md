@@ -241,7 +241,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `src/features/reminders/useNotificationRedirect.*`, `reminders-blocked.ts` | Mesmos nomes | Adaptar |
 | `src/lib/reminder-plan.ts` | `src/domain/plan-reminders.ts` | Refeito |
 | `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |
-| `native-modules/aferi-system-bars/` | `native-modules/system-bars/` | Só a faixa dos botões. A parte que devolve o tema ao calendário e ao relógio (`restoreTheme`) entra com o seletor de horário, na fase 4 |
+| `native-modules/aferi-system-bars/` | `native-modules/system-bars/` | Faixa dos botões e, desde a T-402, o tema do calendário e do relógio (`restoreTheme`) |
 | `src/domain/bp-classification.ts` | — | Sem equivalente: o app não classifica |
 | `src/lib/csv.ts`, `file.*.ts` | Mesmos nomes | Novas colunas; mesmo cuidado com fórmulas e cache |
 | `src/lib/logger.ts` | Mesmo nome | Novos campos proibidos |
@@ -252,7 +252,9 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `tests/*.rules.test.ts`, `jest.rules.config.js` | Mesmos nomes | Refeitos |
 | `tools/e2e-web/`, `test-mocks/audit-accessibility.ts` | Mesmos nomes | Adaptar |
 | `__tests__/app-name.test.ts`, `__tests__/theme/contrast.test.ts` | Mesmos nomes | Quase igual |
-| `tools/with-gwp-asan-off.js`, `with-picker-colors.js` | Avaliar em T-105 | Só se o problema existir aqui |
+| `tools/with-picker-colors.js` | Mesmo nome | Adaptado: também define o fundo, que no Android 14 ficava branco no tema escuro |
+| `src/components/ui/DateTimeField.*.tsx` | Mesmos nomes | Refeito: começa vazio, e na Web o campo fica sempre à vista (DEC-40) |
+| `tools/with-gwp-asan-off.js` | Avaliar em T-105 | Só se o problema existir aqui |
 | `functions/`, `pocs/`, voz, fotografia, relatório PDF | — | Não vêm |
 
 ## 6. Exportação CSV

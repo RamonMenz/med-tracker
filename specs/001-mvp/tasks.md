@@ -54,7 +54,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 4 — Remédios e agenda
 
 - [x] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez, a fila também sobe quando a mesma conta volta a entrar sem fechar o app (o `ConsentProvider` troca a instância do banco), `unsent.repo.ts` conta o que está nela, sair e excluir a conta a apagam (`eraseLocalAccountData.ts`), e as regras de extração do Android excluem os dados locais também da cópia de um celular para outro, que `allowBackup: false` pode não impedir em alguns fabricantes.
-- [ ] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo.
+- [x] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo. O que esses requisitos dizem da tela Hoje está conferido só no cálculo das doses; na tela, fica para a T-502.
 - [ ] **T-403** 🤖 Mudar, encerrar e retomar. *Pronto quando* RF-15 a RF-17 passam, e abrir dois remédios seguidos não mistura dados.
 - [ ] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio.
 

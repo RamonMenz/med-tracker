@@ -7,7 +7,7 @@ import { useColorScheme } from '@/theme/useColorScheme';
 
 import { Button } from './Button';
 import { Card } from './Card';
-import { applyNavigationBarTheme } from './navigation-bar';
+import { applyWindowTheme } from './window-theme';
 import { Text } from './Text';
 
 export interface ConfirmDialogProps {
@@ -46,7 +46,7 @@ export function ConfirmDialog({
       transparent
       animationType="fade"
       // O diálogo é outra janela do Android, com a própria faixa de botões.
-      onShow={() => void applyNavigationBarTheme(isDark)}
+      onShow={() => void applyWindowTheme(isDark)}
       // O botão Voltar do Android e o Esc saem sem confirmar. Tocar fora não fecha.
       onRequestClose={() => (isBusy ? undefined : onCancel())}
     >

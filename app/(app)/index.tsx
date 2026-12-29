@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 
+import { RefusalNotice } from '@/components/med/RefusalNotice';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
@@ -11,6 +12,8 @@ export default function IndexRoute() {
   return (
     <Screen>
       <Text variant="title">App em construção</Text>
+      <RefusalNotice />
+      <Button label="Remédios" onPress={() => router.push('/medications')} />
       <Button label="Ajustes" variant="secondary" onPress={() => router.push('/settings')} />
     </Screen>
   );

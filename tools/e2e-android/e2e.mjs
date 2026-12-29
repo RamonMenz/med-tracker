@@ -172,7 +172,7 @@ test('o que se toca tem pelo menos 48 dp e cabe na tela', async () => {
   await openShowcase();
   const scale = pixelsPerDp();
   const heights = new Map();
-  for (let step = 0; step < 6; step += 1) {
+  for (let step = 0; step < 8; step += 1) {
     for (const { names, isTouchable, isField, left, top, right, bottom } of readScreen()) {
       if (!names.length || !(isTouchable || isField)) continue;
       assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
@@ -186,7 +186,7 @@ test('o que se toca tem pelo menos 48 dp e cabe na tela', async () => {
   }
   for (const [name, { height, width }] of heights) report(`${name}: ${width.toFixed(1)} × ${height.toFixed(1)} dp`);
 
-  for (const name of ['Tomei', 'Adiar', 'Apagar remédio', 'Lembretes neste aparelho', 'Nome do remédio', 'Quantidade']) {
+  for (const name of ['Tomei', 'Adiar', 'Apagar remédio', 'Horário, Escolher horário', 'segunda', '8 horas', 'Lembretes neste aparelho', 'Nome do remédio', 'Quantidade']) {
     assert.ok(heights.has(name), `${name} não foi medido`);
   }
   // Meio dp de folga: o Android arredonda para pixels inteiros.
@@ -219,6 +219,22 @@ test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível',
     await tap('Cancelar', isGone('Apagar o Remédio A?'));
     await until('o começo do mostruário volta', shows('Tema automático'), { act: scrollUp });
   };
+  const checkPickers = async (moment, theme) => {
+    for (const field of ['Horário, Escolher horário', 'Dia, Escolher dia']) {
+      const screen = await tap(field, shows('OK'));
+      await sleep(1500);
+      const name = `${moment}: ${field.split(',')[0]}`;
+      capture(`tema-${moment}-${field.startsWith('Dia') ? 'calendario' : 'relogio'}`);
+      const { left, top, right, bottom } = pick(screen, 'OK')[0];
+      const [dialog] = readColors([[left, top, right, bottom]]);
+      report(`${name}: OK com ${dialog.contrast.toFixed(1)}:1 sobre ${dialog.background}`);
+      if (theme === 'escuro' ? dialog.brightness > 0.2 : dialog.brightness < 0.5) problems.push(`${name} no tema errado: ${dialog.background}`);
+      if (dialog.contrast < 4.5) problems.push(`${name}: botão OK ilegível`);
+      shell('input', 'keyevent', KEYCODE_BACK);
+      await until('fecha sem escolher', (elements) => isGone('OK')(elements) && shows(field)(elements));
+    }
+    await until('o começo do mostruário volta', shows('Tema automático'), { act: scrollUp });
+  };
   const choose = async (label) => {
     press(pick(await until(`${label} à vista`, shows(label)), label)[0]);
   };
@@ -233,6 +249,7 @@ test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível',
   await choose('Tema escuro');
   await check('4-escolhido-escuro', 'escuro');
   await checkDialog('4-dialogo-escuro');
+  await checkPickers('4-escuro', 'escuro');
   closeApp();
   await openShowcase();
   await check('5-escolhido-escuro-reaberto', 'escuro');
@@ -240,6 +257,7 @@ test('o tema troca na hora, sobrevive a reabrir, e o sistema continua legível',
   await choose('Tema claro');
   await check('6-escolhido-claro-aparelho-escuro', 'claro');
   await checkDialog('6-dialogo-claro');
+  await checkPickers('6-claro', 'claro');
   await choose('Tema automático');
   await check('7-automatico-de-novo', 'escuro');
   setSystemTheme('claro');
@@ -279,12 +297,23 @@ test('Voltar fecha o diálogo sem confirmar', async () => {
   await until('nada foi confirmado, e o app continua aberto', shows('Confirmações: 0'), { act: scrollUp });
 });
 
-test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado', async () => {
+/** Letra no máximo do Android 14 e tela de 360 dp de largura. */
+async function withLargestText(run) {
   try {
     shell('wm', 'size', '720x1520');
     shell('wm', 'density', '320');
     shell('settings', 'put', 'system', 'font_scale', '2.0');
     await sleep(3000);
+    await run();
+  } finally {
+    shell('wm', 'size', 'reset');
+    shell('wm', 'density', 'reset');
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+  }
+}
+
+test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado', async () => {
+  await withLargestText(async () => {
     closeApp();
     await openShowcase();
     capture('letra-maxima-topo');
@@ -293,11 +322,7 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
     await tap('Apagar tudo', isGone('Apagar o Remédio A?'));
     capture('letra-maxima-depois');
     await until('a confirmação chegou', shows('Confirmações: 1'), { act: scrollUp });
-  } finally {
-    shell('wm', 'size', 'reset');
-    shell('wm', 'density', 'reset');
-    shell('settings', 'put', 'system', 'font_scale', '1.0');
-  }
+  });
 });
 
 const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents';
@@ -327,48 +352,124 @@ function storedAccountKeys() {
   return keys.filter((key) => key.startsWith('account/')).map((key) => key.replace(/^account\/[^/]+\//, '').replace(/\d+$/, 'N')).sort();
 }
 
-async function openTestMedications() {
+async function openMedications() {
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
-  openLink(`${SCHEME}:///remedios-teste`);
-  await until('a tela de teste abre', shows('Remédios de teste'));
+  await tap('Remédios', shows('Cadastrar remédio'));
 }
 
-const PENDING = 'Remédio: esperando envio';
-const SENT = 'Remédio: enviado';
+/** `text` sem acento nem espaço: é o que o `input` do Android sabe digitar. */
+async function type(label, text) {
+  const field = (screen) => pick(screen, label).find(({ isField }) => isField);
+  press(field(await until(`o campo ${label}`, (screen) => field(screen) !== undefined)));
+  await until('o teclado abre', () => keyboardTop() !== null);
+  shell('input', 'text', text);
+  await until('o texto digitado aparece', shows(text));
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('o teclado fecha', () => keyboardTop() === null);
+}
 
-test('cadastro sem internet sobrevive ao fechamento e sobe uma vez; depois, aparece sem internet', async () => {
-  const total = (screen) => pick(screen, /^(Remédio|Agenda): /).length;
-  await openTestMedications();
-  await until('o servidor respondeu', shows('Fonte: servidor'));
+/** Marca uma opção e espera o que ela mostra, rolando até lá. */
+async function choose(label, next) {
+  press(pick(await until(`${label} à vista`, shows(label), { act: scrollDown }), label)[0]);
+  await until(`${label} mostra ${next}`, shows(next), { act: scrollDown });
+}
+
+const PENDING = 'Pendente de sincronização';
+const FROM_DEVICE = 'Mostrando o que está guardado neste aparelho. O servidor ainda não respondeu.';
+const inList = (name) => (screen) => shows('Cadastrar remédio')(screen) && shows(name)(screen);
+
+test('cadastro sem internet, pela tela e pelo relógio do Android, sobrevive ao fechamento e sobe uma vez; depois, aparece sem internet', async () => {
+  await openMedications();
+  await until('o servidor confirmou que não há nada', shows('Nenhum remédio cadastrado.'));
   setAirplaneMode(true);
   try {
-    await tap('Cadastrar', shows(PENDING));
+    await tap('Cadastrar remédio', shows('Novo remédio'));
+    await type('Nome do remédio', 'RemedioA');
+    await type('Quantidade', '1comprimido');
+    capture('cadastro-preenchido');
+    await choose('Em horários fixos', 'Horário 1, Escolher horário');
+
+    await tap('Horário 1, Escolher horário', shows('OK'));
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await until('fechar o relógio não escolhe nada', shows('Horário 1, Escolher horário'));
+    await tap('Horário 1, Escolher horário', shows('OK'));
+    await sleep(1500);
+    capture('cadastro-relogio');
+    assert.ok(isGone(/^(AM|PM)$/)(readScreen()), 'o relógio deveria ser de 24 horas');
+    const [time] = shell('date', '+%H:%M').trim().split(' ');
+    const screen = await tap('OK', shows(/^Horário 1, \d\d:\d\d$/));
+    const chosen = pick(screen, /^Horário 1, \d/)[0].names[0].slice(-5);
+    const minutes = (text) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
+    const difference = (minutes(time) - minutes(chosen) + 1440) % 1440;
+    assert.ok(difference <= 5, `o relógio abre na hora do aparelho, na zona dele: ${chosen}, e são ${time}`);
+
+    await tap('Salvar', inList('RemedioA'));
+    await until('esperando envio', shows(PENDING));
     assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules', 'unsent/N']);
-    await openTestMedications();
-    assert.equal(total(await until('continua na tela', shows(PENDING))), 2);
+    await openMedications();
+    const list = await until('continua na lista', (elements) => inList('RemedioA')(elements) && shows(PENDING)(elements));
+    assert.equal(pick(list, 'RemedioA').length, 1);
+    assert.ok(shows(`Todos os dias: ${chosen}`)(list));
     capture('cadastro-sem-rede');
     assert.deepEqual(await countMedications(), [0, 0]);
   } finally {
     setAirplaneMode(false);
   }
-  assert.equal(total(await until('subiu', shows(SENT), { timeout: 120_000 })), 2);
+  const sent = await until('subiu', (screen) => inList('RemedioA')(screen) && isGone(PENDING)(screen), { timeout: 120_000 });
+  assert.equal(pick(sent, 'RemedioA').length, 1);
   assert.deepEqual(await countMedications(), [1, 1]);
 
   assert.deepEqual(storedAccountKeys(), ['confirmed/medications', 'confirmed/schedules']);
   setAirplaneMode(true);
   try {
-    await openTestMedications();
-    const screen = await until('a cópia aparece sem internet', shows(SENT));
-    assert.ok(shows('Fonte: aparelho')(screen));
-    assert.equal(total(screen), 2);
+    await openMedications();
+    const screen = await until('a cópia aparece sem internet', (elements) => inList('RemedioA')(elements) && shows(FROM_DEVICE)(elements));
+    assert.ok(isGone(PENDING)(screen));
     capture('copia-sem-rede');
   } finally {
     setAirplaneMode(false);
   }
   assert.deepEqual(await countMedications(), [1, 1]);
 });
+
+test('com a letra no máximo e 360 dp de largura, dá para cadastrar um remédio a cada 12 horas', () =>
+  withLargestText(async () => {
+    /** Guarda uma captura e confere que nada sai da tela para os lados. */
+    const check = (name) => {
+      capture(`letra-maxima-${name}`);
+      for (const { names, left, right } of readScreen()) {
+        if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+      }
+    };
+    await openMedications();
+    await tap('Cadastrar remédio', shows('Novo remédio'));
+    await type('Nome do remédio', 'RemedioB');
+    await until('o próximo campo', (screen) => pick(screen, 'Quantidade').some(({ isField }) => isField), { act: scrollDown });
+    await type('Quantidade', '5ml');
+    check('cadastro-1');
+    await choose('A cada tantas horas', '12 horas');
+    check('cadastro-2');
+    await choose('12 horas', 'Primeiro horário, Escolher horário');
+    check('cadastro-3');
+    await tap('Primeiro horário, Escolher horário', shows('OK'));
+    await sleep(1500);
+    capture('letra-maxima-relogio');
+    await until('a prévia dos horários', shows(/^Horários: \d\d:\d\d e \d\d:\d\d, todos os dias\.$/), {
+      act: (screen) => {
+        const [ok] = pick(screen, 'OK');
+        if (ok) press(ok);
+        else scrollDown();
+      },
+    });
+    check('cadastro-4');
+    await until('o fim do formulário', shows('Salvar'), { act: scrollDown });
+    check('cadastro-5');
+    await tap('Salvar', shows('Cadastrar remédio'));
+    await until('na lista', shows('RemedioB'), { act: scrollDown });
+    check('lista');
+  }));
 
 test('a cópia de um celular para outro não leva nada do app', () => {
   const PARAMETERS = 'backup_local_transport_parameters';

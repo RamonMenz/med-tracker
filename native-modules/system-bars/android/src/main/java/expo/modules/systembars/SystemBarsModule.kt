@@ -1,5 +1,7 @@
 package expo.modules.systembars
 
+import android.app.Activity
+import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import android.view.WindowInsetsController
@@ -8,15 +10,13 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/**
- * Cor da faixa dos botões do Android. O React Native só a escolhe ao criar cada janela: quem troca o
- * tema com o app aberto ficaria com a faixa do tema antigo. Vale também para os diálogos, que são janelas.
- */
+/** Põe no tema do app o que o Android desenha: a faixa dos botões, o calendário e o relógio. */
 class SystemBarsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SystemBars")
 
-    AsyncFunction("setNavigationBarTheme") { isDark: Boolean ->
+    AsyncFunction("setWindowTheme") { isDark: Boolean ->
+      appContext.currentActivity?.let { restoreTheme(it, isDark) }
       // Antes do Android 10, a cor é fixa por janela, e não há como achar as dos diálogos.
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         WindowInspector.getGlobalWindowViews().forEach { setAppearance(it, isDark) }
@@ -24,6 +24,20 @@ class SystemBarsModule : Module() {
     }.runOnQueue(Queues.MAIN)
   }
 
+  /**
+   * Visto no Aferi, com o Android 17: com o tema escolhido só no app, a tela às vezes volta ao do aparelho sem
+   * aviso, e o calendário e o relógio abrem no tema errado. O AppCompat só confere o tema quando a configuração muda.
+   */
+  private fun restoreTheme(activity: Activity, isDark: Boolean) {
+    val current = activity.resources.configuration
+    val isNight = current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    if (isNight != isDark) activity.onConfigurationChanged(Configuration(current))
+  }
+
+  /**
+   * O React Native só escolhe a cor da faixa ao criar cada janela: quem troca o tema com o app aberto ficaria
+   * com a faixa do tema antigo. Vale também para os diálogos, que são janelas.
+   */
   private fun setAppearance(window: View, isDark: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS

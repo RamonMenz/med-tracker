@@ -8,7 +8,9 @@ import { Pressable, Text as RNText, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Field } from '@/components/ui/Field';
+import { Option } from '@/components/ui/Option';
 import { Text } from '@/components/ui/Text';
 import { Toggle } from '@/components/ui/Toggle';
 
@@ -39,9 +41,13 @@ test('o que se toca tem pelo menos 48 dp', async () => {
       <Button label="Grande" size="lg" />
       <Toggle label="Lembretes" value onChange={() => undefined} />
       <Field label="Nome" />
+      <Option role="checkbox" label="seg" isSelected onPress={() => undefined} />
+      <DateTimeField label="Horário" mode="time" value="08:00" onChange={() => undefined} />
     </>,
   );
 
+  expect(screen.getByRole('checkbox', { name: 'seg' })).toHaveStyle({ minHeight: 48, minWidth: 48 });
+  expect(screen.getByRole('button', { name: 'Horário, 08:00' })).toHaveStyle({ minHeight: 52 });
   expect(screen.getByRole('button', { name: 'Médio' })).toHaveStyle({ minHeight: 48, minWidth: 48 });
   expect(screen.getByRole('button', { name: 'Grande' })).toHaveStyle({ minHeight: 56, minWidth: 48 });
   expect(screen.getByRole('switch')).toHaveStyle({ minHeight: 48 });
