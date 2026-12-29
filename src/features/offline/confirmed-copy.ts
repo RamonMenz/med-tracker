@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { parseDatedJson } from '@/lib/dated-json';
 import { logError } from '@/lib/logger';
 
 import { accountDataKey, withAccountStorage } from './account-data.storage';
@@ -12,18 +13,13 @@ import { accountDataKey, withAccountStorage } from './account-data.storage';
 const copySchema = z.array(z.looseObject({ id: z.string() }));
 export type CopiedDocument = z.infer<typeof copySchema>[number];
 
-const DATE_FIELDS = ['createdAt', 'updatedAt'];
-/** Em JSON, a data vira texto. */
-const revive = (name: string, value: unknown) =>
-  DATE_FIELDS.includes(name) && typeof value === 'string' ? new Date(value) : value;
-
 const keyOf = (uid: string, collection: string) => accountDataKey(uid, `confirmed/${collection}`);
 
 /** `null`: este aparelho ainda não tem cópia, ou ela não pôde ser lida. */
 export async function readConfirmedCopy(uid: string, collection: string): Promise<CopiedDocument[] | null> {
   try {
     const content = await withAccountStorage((storage) => storage.getItem(keyOf(uid, collection)));
-    return content === null ? null : copySchema.parse(JSON.parse(content, revive));
+    return content === null ? null : copySchema.parse(parseDatedJson(content));
   } catch (error) {
     logError('offline.readCopy', error);
     return null;

@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 
 import type { ExpectedDose, LocalDay, LocalTime, Schedule } from '@/types/models';
 
-import { expectedDoses, groupBy, instantOf, scheduleInForce, scheduleWithDose, weekdayOf } from './schedule';
+import { addDays, expectedDoses, groupBy, instantOf, scheduleInForce, scheduleWithDose, weekdayOf } from './schedule';
 
 /** O Android recusa o 501º alarme do app; a folga fica para os adiados. */
 export const MAX_REMINDERS = 400;
@@ -36,9 +36,6 @@ type ReminderPlanInput = {
   timeZone: string;
   limit?: number;
 };
-
-const addDays = (day: LocalDay, days: number): LocalDay =>
-  DateTime.fromISO(day, { zone: 'utc' }).plus({ days }).toFormat('yyyy-MM-dd');
 
 const contentOf = (doses: ExpectedDose[]) => doses.map(({ medicationId, doseLabel }) => ({ medicationId, doseLabel }));
 

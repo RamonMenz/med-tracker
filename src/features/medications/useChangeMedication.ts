@@ -2,14 +2,12 @@ import { useState } from 'react';
 
 import { stopVersion } from '@/domain/schedule-change';
 import { readLocalNow, useLocalNow } from '@/features/clock/useLocalNow';
+import { useDoses } from '@/features/doses/DosesProvider';
 import type { Medication, Schedule } from '@/types/models';
 
 import { describeNextDoses, openMedication, readChanges } from './medication-changes';
 import { changeMedication } from './medications.repo';
 import { useMedicationDraft } from './useMedicationDraft';
-
-/** Ainda não há registro de doses: elas entram aqui com o repositório delas (T-501). */
-const RECORDED_DOSE_IDS: ReadonlySet<string> = new Set();
 
 /**
  * Mudar, encerrar ou retomar um remédio. O formulário fica com os dados do remédio com que montou: quem o usa precisa
@@ -22,11 +20,15 @@ export function useChangeMedication(medication: Medication, schedules: Schedule[
   const [isResuming, setIsResuming] = useState(false);
   const { form, submit } = useMedicationDraft(opened.draft);
   const now = useLocalNow();
+  const doses = useDoses().list?.items ?? [];
   const { draft, errors } = form;
 
   /** `true` se ficou guardado, com ou sem internet, ou se não havia nada a mudar. */
   function save(): Promise<boolean> {
-    const result = readChanges({ opened, draft, isResuming, now: readLocalNow(), schedules, recordedDoseIds: RECORDED_DOSE_IDS });
+    const savedAt = readLocalNow();
+    const recordedToday = doses.filter(({ medicationId, day }) => medicationId === medication.id && day === savedAt.slice(0, 10));
+    const recordedDoseIds = new Set(recordedToday.map(({ id }) => id));
+    const result = readChanges({ opened, draft, isResuming, now: savedAt, schedules, recordedDoseIds });
     return submit(result.errors, async (uid) => {
       if (result.errors === null) await changeMedication(uid, medication.id, result.changes);
     });

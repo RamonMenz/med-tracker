@@ -36,11 +36,13 @@ export function scheduleInForce(versions: Schedule[], day: LocalDay, time: Local
 /** O Luxon conta a partir de segunda-feira; aqui, 1 é domingo. */
 export const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc' }).weekday % 7) + 1;
 
+/** `days` negativo volta no calendário. */
+export const addDays = (day: LocalDay, days: number): LocalDay =>
+  DateTime.fromISO(day, { zone: 'utc' }).plus({ days }).toFormat('yyyy-MM-dd');
+
 /** O dia e os seguintes, `count` ao todo. */
 export const nextDays = (day: LocalDay, count: number): LocalDay[] =>
-  Array.from({ length: count }, (_, index) =>
-    DateTime.fromISO(day, { zone: 'utc' }).plus({ days: index }).toFormat('yyyy-MM-dd'),
-  );
+  Array.from({ length: count }, (_, index) => addDays(day, index));
 
 function hasSlot({ times, weekdays, endDate }: Schedule, day: LocalDay, time: LocalTime): boolean {
   return (
