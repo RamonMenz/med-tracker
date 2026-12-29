@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, becomeRoot, displayWidth, isGone, KEYCODE_BACK, keyboardTop, mutedPackets, muteServer, notRespondingReports, pick,
+  adb, becomeRoot, displayWidth, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
   pixelsPerDp, press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
   until,
 } from './device.mjs';
@@ -87,7 +87,7 @@ test('sem internet, entrar diz que falta conexão; com ela, pede a autorização
 });
 
 test('sem internet, autorizar diz que o servidor não respondeu; com ela, mostra a apresentação e abre o app', async () => {
-  press(pick(readScreen(), CONSENT)[0]);
+  await mark(CONSENT);
   setAirplaneMode(true);
   try {
     await tap('Continuar', shows('O servidor não respondeu. Verifique a conexão e tente de novo.'));
@@ -273,8 +273,7 @@ test('o teclado não cobre o campo em uso', async () => {
   await until('o último campo aparece', (screen) => field(screen) !== undefined, { act: scrollDown });
   scrollDown();
   await sleep(1500);
-  press(field(readScreen()));
-  await until('o teclado abre', () => keyboardTop() !== null);
+  await focus('Nome do remédio');
   await sleep(1500);
   const { top, bottom } = field(await until('o campo continua à vista', (screen) => field(screen)?.isFocused));
   capture('teclado');
@@ -364,9 +363,7 @@ async function openMedications() {
 
 /** `text` sem acento nem espaço: é o que o `input` do Android sabe digitar. */
 async function type(label, text) {
-  const field = (screen) => pick(screen, label).find(({ isField }) => isField);
-  press(field(await until(`o campo ${label}`, (screen) => field(screen) !== undefined)));
-  await until('o teclado abre', () => keyboardTop() !== null);
+  await focus(label);
   shell('input', 'text', text);
   await until('o texto digitado aparece', shows(text));
   shell('input', 'keyevent', KEYCODE_BACK);
@@ -375,7 +372,7 @@ async function type(label, text) {
 
 /** Marca uma opção e espera o que ela mostra, rolando até lá. */
 async function choose(label, next) {
-  press(pick(await until(`${label} à vista`, shows(label), { act: scrollDown }), label)[0]);
+  await mark(label);
   await until(`${label} mostra ${next}`, shows(next), { act: scrollDown });
 }
 
@@ -481,8 +478,7 @@ test('mudar um remédio, sair pelo botão Voltar e abrir outro não mistura os d
   await tap('Mudar, RemedioA', fieldShows('Nome do remédio', 'RemedioA'));
   capture('mudar-a');
   // Escreve no campo do A e desiste.
-  press(pick(readScreen(), 'Nome do remédio').find(({ isField }) => isField));
-  await until('o teclado abre', () => keyboardTop() !== null);
+  await focus('Nome do remédio');
   shell('input', 'text', 'Mexido');
   await until('o texto muda', (screen) => !fieldShows('Nome do remédio', 'RemedioA')(screen));
   shell('input', 'keyevent', KEYCODE_BACK);
