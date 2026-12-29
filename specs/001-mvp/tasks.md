@@ -56,13 +56,13 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-401** 🤖 Repositório de remédios e agendas, com cópia local no Android. *Pronto quando* um cadastro sem rede sobrevive ao fechamento e sobe uma vez, a fila também sobe quando a mesma conta volta a entrar sem fechar o app (o `ConsentProvider` troca a instância do banco), `unsent.repo.ts` conta o que está nela, sair e excluir a conta a apagam (`eraseLocalAccountData.ts`), e as regras de extração do Android excluem os dados locais também da cópia de um celular para outro, que `allowBackup: false` pode não impedir em alguns fabricantes.
 - [x] **T-402** 🤖 Lista e cadastro. *Pronto quando* RF-10 a RF-14 passam na Web e com a letra no máximo. O que esses requisitos dizem da tela Hoje está conferido só no cálculo das doses; na tela, fica para a T-502.
 - [x] **T-403** 🤖 Mudar, encerrar e retomar. *Pronto quando* RF-15 a RF-17 passam, e abrir dois remédios seguidos não mistura dados. O que esses requisitos dizem do Histórico e dos lembretes está conferido só no cálculo das doses; na tela e no aparelho, fica para a T-503, a T-602 e a T-701.
-- [ ] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio.
+- [x] **T-404** 🤖 Apagar remédio e histórico. *Pronto quando* RF-18 passa com interrupção no meio. A dose atrasada de outro aparelho já é recusada pelas rules; a explicação na tela está conferida com a mudança de um remédio, porque o app ainda não registra doses (T-501).
 
 **Fase pronta quando:** a agenda completa pode ser montada e mudada sem alterar o passado.
 
 ## Fase 5 — Hoje e registro
 
-- [ ] **T-501** 🤖 Repositório de doses e reenvio, ligado também à pergunta da RF-15 (`RECORDED_DOSE_IDS` em `useChangeMedication.ts`, DEC-41). *Pronto quando* RF-26 e META-3 passam no teste de uso ao acaso, com queda de rede, app fechado e dois aparelhos.
+- [ ] **T-501** 🤖 Repositório de doses e reenvio, ligado também à pergunta da RF-15 (`RECORDED_DOSE_IDS` em `useChangeMedication.ts`, DEC-41) e ao aviso de dose recusada porque o remédio foi apagado (RF-18). *Pronto quando* RF-26 e META-3 passam no teste de uso ao acaso, com queda de rede, app fechado e dois aparelhos.
 - [ ] **T-502** 🤖 Tela Hoje. *Pronto quando* RF-20 e B-04 passam, e carregando, incompleto e "sem registro" são diferentes.
 - [ ] **T-503** 🤖 Registrar, pular, "Tomei todos" e "se necessário". *Pronto quando* RF-21 a RF-23, RF-25 e META-2 passam.
 - [ ] **T-504** 🤖 Desfazer, corrigir e apagar registro. *Pronto quando* RF-24 passa.

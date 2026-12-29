@@ -7,6 +7,7 @@ import { signInWithGoogle } from '@/features/auth/signInWithGoogle';
 import { signOut } from '@/features/auth/signOut';
 import { useConsent } from '@/features/privacy/ConsentProvider';
 import { errorCode, logError } from '@/lib/logger';
+import { isNoResponse } from '@/lib/no-response';
 
 import { watchDeletionMarker } from './account-deletion.repo';
 import { deleteAccount, NEEDS_IDENTITY_CODE } from './deleteAccount';
@@ -31,9 +32,6 @@ interface AccountDeletion extends Pick<AccountState, 'erased' | 'needsIdentity' 
   confirmIdentity: () => Promise<void>;
 }
 
-// O Firestore Lite usa `unknown` quando o pedido não chega ao servidor.
-const NO_RESPONSE_CODES = ['timeout', 'unavailable', 'unknown', 'deadline-exceeded', 'auth/network-request-failed'];
-
 /** A conta não existe mais, por exemplo porque outro aparelho terminou a exclusão. Em parte dos casos o SDK não sai sozinho. */
 const LOST_ACCESS_CODES = [
   'auth/user-token-expired',
@@ -43,12 +41,11 @@ const LOST_ACCESS_CODES = [
 ];
 
 function failureMessage(error: unknown, isMarked: boolean): string {
-  const code = errorCode(error) ?? '';
-  if (code === NEEDS_IDENTITY_CODE) {
+  if (errorCode(error) === NEEDS_IDENTITY_CODE) {
     const why = 'Por segurança, o Google precisa confirmar que é você antes de excluir a conta.';
     return isMarked ? why : `${why} Nada foi apagado ainda.`;
   }
-  if (NO_RESPONSE_CODES.includes(code)) {
+  if (isNoResponse(error)) {
     return isMarked
       ? 'O servidor não respondeu. Verifique a conexão e continue a exclusão.'
       : 'Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.';

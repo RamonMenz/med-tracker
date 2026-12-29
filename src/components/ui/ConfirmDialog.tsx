@@ -19,6 +19,8 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   isDestructive?: boolean;
+  /** Uma saída menos drástica, entre cancelar e confirmar. */
+  alternative?: { label: string; onPress: () => void };
   isBusy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancelar',
   isDestructive = false,
+  alternative,
   isBusy = false,
   onConfirm,
   onCancel,
@@ -65,6 +68,7 @@ export function ConfirmDialog({
             <Text>{message}</Text>
             {/* Cancelar vem primeiro: na Web, é ele que recebe o foco ao abrir. */}
             <Button label={cancelLabel} variant="secondary" disabled={isBusy} onPress={onCancel} />
+            {alternative ? <Button {...alternative} variant="secondary" disabled={isBusy} /> : null}
             <Button
               label={confirmLabel}
               variant={isDestructive ? 'destructive' : 'primary'}

@@ -47,6 +47,7 @@ export function readScreen() {
         isField: attribute('class') === 'android.widget.EditText',
         isFocused: attribute('focused') === 'true',
         isTouchable: attribute('clickable') === 'true',
+        isChecked: attribute('checked') === 'true',
       },
     ];
   });
@@ -124,6 +125,12 @@ export function tap(target, isDone, { timeout = 90_000 } = {}) {
     },
   });
 }
+
+/** Marca uma opção ou caixa e espera ela constar como marcada: com o emulador lento, o Android às vezes perde o toque. */
+export const mark = (target) => tap(target, (screen) => pick(screen, target).some(({ isChecked }) => isChecked));
+
+/** Toca num campo até o teclado abrir. */
+export const focus = (label) => tap(label, () => keyboardTop() !== null);
 
 /** Topo do teclado, em pixels, ou `null` com ele fechado. */
 export function keyboardTop() {

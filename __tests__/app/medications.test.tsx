@@ -6,6 +6,7 @@ import type { ComponentProps } from 'react';
 
 import { applyWindowTheme } from '@/components/ui/window-theme';
 import { stopVersion } from '@/domain/schedule-change';
+import { canMarkForDeletion, countDoses, eraseMarkedMedication, markForDeletion } from '@/features/medications/medication-deletion.repo';
 import { addMedication, changeMedication, listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
 import { type Refusal, watchRefusals } from '@/features/offline/unsent-writes';
 import type { Medication, Schedule } from '@/types/models';
@@ -362,5 +363,148 @@ describe('mudança', () => {
     expect(screen.getByText(/^Este remédio não está disponível\./)).toBeOnTheScreen();
     await userEvent.press(button('Voltar'));
     expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+});
+
+describe('apagar', () => {
+  const ONE: MedicationsList = {
+    ...LIST,
+    medications: [medication('A', 'Remédio A'), medication('B', 'Remédio B')],
+    schedules: ['A', 'B'].map((id) => listed(version({ medicationId: id }))),
+  };
+  const dialog = () => within(screen.getByLabelText('Apagar Remédio A?'));
+  const offline = Object.assign(new Error('texto interno'), { code: 'unavailable' });
+  const count = jest.mocked(countDoses);
+  const check = jest.mocked(canMarkForDeletion);
+  const mark = jest.mocked(markForDeletion);
+  const erase = jest.mocked(eraseMarkedMedication);
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    count.mockReset().mockResolvedValue(12);
+    check.mockReset().mockResolvedValue(true);
+    mark.mockReset().mockResolvedValue(undefined);
+    erase.mockReset().mockResolvedValue(undefined);
+  });
+
+  it.each([
+    [12, 'O remédio, os horários e 12 registros de dose serão apagados. Não dá para desfazer.'],
+    [1, 'O remédio, os horários e 1 registro de dose serão apagados. Não dá para desfazer.'],
+    [0, 'O remédio e os horários serão apagados. Ele não tem nenhum registro de dose. Não dá para desfazer.'],
+    [null, 'O remédio, os horários e todo o histórico de doses dele serão apagados. Não dá para desfazer.'],
+  ])('diz o que será apagado: %s registros', async (doses, text) => {
+    if (doses === null) count.mockRejectedValue(offline);
+    else count.mockResolvedValue(doses);
+    const result = await open('/medications/A', ONE);
+    await userEvent.press(button('Apagar remédio'));
+    expect(count).toHaveBeenCalledWith('pessoa', 'A');
+    expect(dialog().getByText(`${text} Para só parar de tomar e guardar o histórico, encerre o uso.`)).toBeOnTheScreen();
+    expect(auditAccessibility(result)).toEqual([]);
+    await userEvent.press(dialog().getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Apagar Remédio A?')).toBeNull();
+    expect([check, mark, erase].flatMap(({ mock }) => mock.calls)).toEqual([]);
+  });
+
+  it('oferece encerrar o uso, que ainda pede a própria confirmação', async () => {
+    await open('/medications/A', ONE);
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Encerrar uso' }));
+    expect(screen.queryByLabelText('Apagar Remédio A?')).toBeNull();
+    expect(screen.getByLabelText('Encerrar o uso de Remédio A?')).toBeOnTheScreen();
+    expect([mark.mock.calls, save.mock.calls]).toEqual([[], []]);
+  });
+
+  it('encerrado, a confirmação não oferece encerrar', async () => {
+    await open('/medications/A', { ...ONE, schedules: [listed(stopped('2026-12-20T00:00'))] });
+    await userEvent.press(button('Apagar remédio'));
+    expect(dialog().queryByRole('button', { name: 'Encerrar uso' })).toBeNull();
+    expect(dialog().queryByText(/encerre o uso/)).toBeNull();
+  });
+
+  it('confirmado: marca, sai da lista na hora e apaga o resto', async () => {
+    let finishErasing: () => void = () => undefined;
+    erase.mockImplementation(() => new Promise((resolve) => { finishErasing = resolve; }));
+    await open('/medications', ONE);
+    await userEvent.press(button('Mudar, Remédio A'));
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    expect(mark.mock.calls).toEqual([['pessoa', 'A']]);
+    expect(erase.mock.calls).toEqual([['pessoa', 'A']]);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+    expect(screen.getByText(/^Apagando um remédio e o histórico dele\./)).toBeOnTheScreen();
+    // A lista que chega ainda pode ser a de antes da marca.
+    await answer({ ...ONE });
+    expect(screen.queryByText('Remédio A')).toBeNull();
+    expect(screen.getByText('Remédio B')).toBeOnTheScreen();
+
+    await act(async () => finishErasing());
+    await answer({ ...ONE, medications: ONE.medications.slice(1), schedules: ONE.schedules.slice(1) });
+    expect(screen.queryByText(/^Apagando um remédio/)).toBeNull();
+    expect(erase).toHaveBeenCalledTimes(1);
+  });
+
+  it('se a lista souber antes da resposta, a tela não diz que foi em outro aparelho', async () => {
+    let finishMarking: () => void = () => undefined;
+    mark.mockImplementation(() => new Promise((resolve) => { finishMarking = resolve; }));
+    await open('/', ONE);
+    await userEvent.press(button('Remédios'));
+    await userEvent.press(button('Mudar, Remédio A'));
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    for (const name of ['Cancelar', 'Encerrar uso']) expect(dialog().getByRole('button', { name })).toBeDisabled();
+    await answer({ ...ONE, medications: [medication('A', 'Remédio A', { status: 'deleting' }), ...ONE.medications.slice(1)] });
+    expect(screen.getByText('Você apagou este remédio.')).toBeOnTheScreen();
+    // Quem já voltou por conta própria não volta duas telas.
+    await userEvent.press(button('Voltar'));
+    await act(async () => finishMarking());
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+
+  it.each<[string, () => unknown, string]>([
+    ['sem internet', () => check.mockRejectedValueOnce(offline), 'Para apagar o remédio, é preciso estar conectado à internet. Nada foi apagado.'],
+    ['recusa antes da marca', () => check.mockRejectedValueOnce(new Error('texto interno')), 'Não foi possível apagar o remédio. Nada foi apagado. Tente de novo.'],
+    ['recusa da marca', () => mark.mockRejectedValueOnce(new Error('texto interno')), 'Não foi possível apagar o remédio. Nada foi apagado. Tente de novo.'],
+    ['marca sem resposta', () => mark.mockRejectedValueOnce(offline), 'O servidor não respondeu. Verifique a conexão e tente de novo.'],
+  ])('%s: diz, continua na tela e deixa tentar de novo', async (_name, fail, text) => {
+    fail();
+    await open('/medications/A', ONE);
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    expect(field('Nome do remédio')).toHaveDisplayValue('Remédio A');
+    expect(erase).not.toHaveBeenCalled();
+    await userEvent.press(button('Apagar remédio'));
+    expect(screen.queryByText(text)).toBeNull();
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    expect(erase).toHaveBeenCalledTimes(1);
+  });
+
+  it('já apagado em outro aparelho sem a lista saber: não marca de novo, e some do mesmo jeito', async () => {
+    check.mockResolvedValue(false);
+    await open('/medications', ONE);
+    await userEvent.press(button('Mudar, Remédio A'));
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    expect(mark).not.toHaveBeenCalled();
+    expect(screen.queryByText('Remédio A')).toBeNull();
+    expect(screen.getByText('Remédio B')).toBeOnTheScreen();
+  });
+
+  it('se não deu para apagar aqui e outro aparelho apaga, a tela não diz que foi a pessoa', async () => {
+    check.mockRejectedValueOnce(offline);
+    await open('/medications/A', ONE);
+    await userEvent.press(button('Apagar remédio'));
+    await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));
+    await answer({ ...ONE, medications: ONE.medications.slice(1) });
+    expect(screen.getByText(/^Este remédio não está disponível\./)).toBeOnTheScreen();
+  });
+
+  it('exclusão que parou no meio continua ao abrir, quando o servidor responde', async () => {
+    const half = { ...ONE, medications: [medication('A', 'Remédio A', { status: 'deleting' }), ...ONE.medications.slice(1)] };
+    await open('/medications', { ...half, isConfirmed: false });
+    expect(screen.queryByText('Remédio A')).toBeNull();
+    expect(erase).not.toHaveBeenCalled();
+    await answer(half);
+    expect(erase.mock.calls).toEqual([['pessoa', 'A']]);
   });
 });

@@ -10,8 +10,8 @@ import { useReturnToMedications } from '@/features/medications/useReturnToMedica
 export default function ChangeMedicationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const leave = useReturnToMedications();
-  const { list, hasFailed } = useMedications();
-  const medication = list?.medications.find((item) => item.id === id && item.status === 'active');
+  const { list, hasFailed, requestedId } = useMedications();
+  const medication = list?.medications.find((item) => item.id === id);
 
   return (
     <Screen>
@@ -21,7 +21,11 @@ export default function ChangeMedicationRoute() {
       ) : (
         <>
           <Text accessibilityLiveRegion="polite">
-            {hasFailed || list?.isConfirmed ? 'Este remédio não está disponível. Ele pode ter sido apagado em outro aparelho.' : 'Carregando…'}
+            {requestedId === id
+              ? 'Você apagou este remédio.'
+              : hasFailed || list?.isConfirmed
+                ? 'Este remédio não está disponível. Ele pode ter sido apagado em outro aparelho.'
+                : 'Carregando…'}
           </Text>
           <Button label="Voltar" variant="ghost" onPress={leave} />
         </>

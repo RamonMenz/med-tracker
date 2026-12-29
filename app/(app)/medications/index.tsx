@@ -22,7 +22,7 @@ const SECTIONS = [
 export default function MedicationsRoute() {
   const router = useRouter();
   const now = useLocalNow();
-  const { list, hasFailed } = useMedications();
+  const { list, hasFailed, isErasing } = useMedications();
   const groups = useMemo(() => (list === null ? null : groupMedications(list, now)), [list, now]);
   const isEmpty = groups !== null && SECTIONS.every(({ stage }) => groups[stage].length === 0);
 
@@ -32,6 +32,11 @@ export default function MedicationsRoute() {
       <RefusalNotice />
       {hasFailed ? (
         <Feedback tone="notice" message="Não foi possível ler seus remédios. Verifique a conexão e abra o app de novo." />
+      ) : null}
+      {isErasing ? (
+        <Text accessibilityLiveRegion="polite">
+          Apagando um remédio e o histórico dele. Se parar no meio, o app continua quando for aberto com internet.
+        </Text>
       ) : null}
       {list === null && !hasFailed ? <Text accessibilityLiveRegion="polite">Carregando…</Text> : null}
       {list?.isConfirmed === false && !hasFailed ? (

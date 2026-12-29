@@ -156,6 +156,22 @@ async function seed(uid, collection, id, fields) {
 /** O app ainda não registra doses: esta existe para haver o que apagar. */
 const seedDose = (uid) => seed(uid, 'doses', 'dose', { teste: { booleanValue: true } });
 
+/** Doses de um remédio, em lotes. Só o que a exclusão procura. */
+async function seedDoses(uid, medicationId, count) {
+  const parent = `projects/${PROJECT}/databases/(default)/documents`;
+  for (let start = 0; start < count; start += 500) {
+    const writes = Array.from({ length: Math.min(500, count - start) }, (_, index) => ({
+      update: { name: `${parent}/users/${uid}/doses/${medicationId}-${start + index}`, fields: { medicationId: { stringValue: medicationId } } },
+    }));
+    const response = await fetch(`${DATABASE}/v1/${parent}:commit`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes }),
+    });
+    assert.ok(response.ok);
+  }
+}
+
 /** Remédio em uso há dez dias, todos os dias. */
 async function seedMedication(uid, id, name, doseLabel, times) {
   const longAgo = { timestampValue: new Date(Date.now() - 10 * 86_400_000).toISOString() };
@@ -592,6 +608,90 @@ test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios
     await card(page, 'Remédio A').waitFor();
   }, { timezoneId: middayZone() }));
 
+test('apagar um remédio: sem internet não apaga nada, interrompido continua ao abrir, e a mudança atrasada é recusada', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['08:00', '20:00']);
+    await seedMedication(uid, 'B', 'Remédio B', '5 ml', ['07:00']);
+    await seedDoses(uid, 'A', 501);
+    await seedDoses(uid, 'B', 1);
+    /** Doses, agendas e situação de um remédio no servidor. */
+    const onServer = async (id) => {
+      const ofMedication = async (name) =>
+        (await readCollection(`users/${uid}/${name}`)).filter(({ fields }) => fields.medicationId.stringValue === id).length > 0;
+      const medication = (await readCollection(`users/${uid}/medications`)).find(({ name }) => name.endsWith(`/${id}`));
+      return [await ofMedication('doses'), await ofMedication('schedules'), medication?.fields.status.stringValue ?? null].join();
+    };
+    const changing = (target, name) => target.getByRole('button', { name: `Mudar, ${name}` });
+    const eraseOne = page.getByRole('button', { name: 'Apagar remédio' });
+    const dialog = page.getByRole('dialog', { name: 'Apagar Remédio A?' });
+    const confirm = dialog.getByRole('button', { name: 'Apagar para sempre' });
+
+    // Outro aparelho, com uma mudança no A que ainda não chegou ao servidor.
+    const otherDevice = await browser.newContext({ locale: 'pt-BR' });
+    const other = await otherDevice.newPage();
+    await other.goto(origin);
+    await signIn(other).click();
+    await start(other).click();
+    await medications(other).click();
+    await changing(other, 'Remédio A').click();
+    await otherDevice.setOffline(true);
+    await other.getByLabel('Nome do remédio').fill('Remédio A atrasado');
+    await saveForm(other).click();
+    await card(other, 'Remédio A atrasado').getByText('Pendente de sincronização').waitFor();
+
+    await medications(page).click();
+    await changing(page, 'Remédio A').click();
+    await eraseOne.click();
+    await dialog.getByText(/^O remédio, os horários e 501 registros de dose serão apagados\. Não dá para desfazer\./).waitFor();
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
+    await page.setViewportSize({ width: 360, height: 740 });
+    if (process.env.E2E_CAPTURES) await page.waitForTimeout(500).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/apagar.png` }));
+    // A alternativa leva à confirmação de encerrar, e desistir dela não muda nada.
+    await dialog.getByRole('button', { name: 'Encerrar uso' }).click();
+    await page.getByRole('dialog', { name: 'Encerrar o uso de Remédio A?' }).getByRole('button', { name: 'Cancelar' }).click();
+
+    await context.setOffline(true);
+    await eraseOne.click();
+    await dialog.getByText(/^O remédio, os horários e todo o histórico de doses dele serão apagados\./).waitFor();
+    await confirm.click();
+    await page.getByRole('alert').getByText('Para apagar o remédio, é preciso estar conectado à internet. Nada foi apagado.').waitFor();
+    if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/apagar-offline.png` });
+    await context.setOffline(false);
+    assert.equal(await onServer('A'), 'true,true,active');
+
+    // A conexão cai depois das doses.
+    await context.route(/documents.*:runQuery/, (route) =>
+      route.request().postData().includes('schedules') ? route.abort('internetdisconnected') : route.continue(),
+    );
+    await eraseOne.click();
+    await confirm.click();
+    await page.getByText(/^Apagando um remédio e o histórico dele\./).waitFor();
+    assert.equal(await card(page, 'Remédio A').count(), 0);
+    if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/apagando.png` });
+    await waitUntil('só as doses apagadas', async () => (await onServer('A')) === 'false,true,deleting');
+
+    // Ao abrir de novo, continua sozinho, e o remédio não volta a aparecer.
+    await page.reload();
+    await card(page, 'Remédio B').waitFor();
+    assert.equal(await card(page, 'Remédio A').count(), 0);
+    await context.unrouteAll();
+    await page.reload();
+    await waitUntil('tudo apagado', async () => (await onServer('A')) === 'false,false,');
+    await page.getByText(/^Apagando um remédio/).waitFor({ state: 'detached' });
+    await card(page, 'Remédio B').waitFor();
+    assert.equal(await card(page, 'Remédio A').count(), 0);
+
+    // O outro aparelho volta: a mudança é recusada, e ele explica.
+    await otherDevice.setOffline(false);
+    await other.getByText('Uma mudança não foi salva, porque o remédio foi apagado em outro aparelho.').filter({ visible: true }).waitFor({ timeout: 60_000 });
+    await waitUntil('some do outro aparelho', async () => (await other.getByText(/Remédio A/).count()) === 0);
+    await otherDevice.close();
+    assert.deepEqual([await onServer('A'), await onServer('B')], ['false,false,', 'true,true,active']);
+  }));
+
 test('com zoom de 200% numa tela de 360 px, o cadastro inteiro cabe e se toca', () =>
   withPage(async ({ page }) => {
     await enter(page);
@@ -623,11 +723,11 @@ test('com zoom de 200% numa tela de 360 px, o cadastro inteiro cabe e se toca', 
   }));
 
 /** O que passa da largura da tela, tem texto cortado ou é menor que 48 × 48. */
-const measureProblems = (page) =>
-  page.evaluate(() => {
+const measureProblems = (page, area = '[role="main"]') =>
+  page.evaluate((selector) => {
     const problems = [];
     const width = document.documentElement.clientWidth;
-    const main = document.querySelector('[role="main"]');
+    const main = document.querySelector(selector);
     for (const element of main.querySelectorAll('*')) {
       const { left, right, width: own, height } = element.getBoundingClientRect();
       if (element.tagName === 'svg' && Math.round(own) !== Number(element.getAttribute('width'))) problems.push(`ícone com ${own} de largura`);
@@ -641,7 +741,7 @@ const measureProblems = (page) =>
       if (isTouchable && (own < 47.5 || height < 47.5)) problems.push(`${name} tem ${own} × ${height}`);
     }
     return [...new Set(problems)];
-  });
+  }, area);
 
 test('excluir a conta: sem internet não apaga nada, interrompida continua, e no fim não sobra nada', () =>
   withPage(async ({ context, page }) => {
