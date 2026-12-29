@@ -16,7 +16,7 @@ test('endereço que não existe leva de volta ao início', async () => {
 
   await userEvent.press(screen.getByRole('button', { name: 'Ir para o início' }));
 
-  expect(await screen.findByRole('header', { name: 'App em construção' })).toBeOnTheScreen();
+  expect(await screen.findByRole('header', { name: 'Hoje' })).toBeOnTheScreen();
 });
 
 test('sem conta, leva à tela de entrada', async () => {

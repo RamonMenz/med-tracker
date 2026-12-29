@@ -11,7 +11,7 @@ jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => unde
 jest.mock('@/features/auth/signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));
 
 const signInButton = () => screen.getByRole('button', { name: 'Entrar com o Google' });
-const home = { name: 'App em construção' };
+const home = { name: 'Hoje' };
 
 beforeEach(async () => {
   jest.clearAllMocks();

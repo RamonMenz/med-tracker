@@ -1,5 +1,4 @@
-import { DateTime } from 'luxon';
-
+import { takenAtLocal } from '@/domain/dose-record';
 import { formatDay } from '@/lib/calendar';
 import type { Dose, DoseInput } from '@/types/models';
 
@@ -11,8 +10,10 @@ const nameOf = ({ medicationName, day, slotTime }: DoseInput) =>
   `${medicationName}, ${formatDay(day)}${slotTime === null ? '' : ` às ${slotTime}`}`;
 
 /** "tomada em 28/12/2026 às 08:10, com a observação "com água"". */
-function describeRecord({ takenAt, note }: Dose): string {
-  const status = takenAt === null ? 'pulada' : `tomada em ${DateTime.fromJSDate(takenAt).toFormat("dd/MM/yyyy 'às' HH:mm")}`;
+function describeRecord(dose: Dose): string {
+  const { note } = dose;
+  const [day, time] = takenAtLocal(dose)?.split('T') ?? [];
+  const status = day === undefined ? 'pulada' : `tomada em ${formatDay(day)} às ${time}`;
   return note ? `${status}, com a observação "${note}"` : status;
 }
 

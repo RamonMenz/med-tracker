@@ -1,3 +1,4 @@
+import { weekdayOf } from '@/domain/schedule';
 import type { LocalDay } from '@/types/models';
 
 /** Dias da semana como a agenda os guarda: 1 é domingo. */
@@ -13,3 +14,6 @@ export const WEEKDAYS = [
 
 /** 2026-12-28 → 28/12/2026. */
 export const formatDay = (day: LocalDay): string => day.split('-').reverse().join('/');
+
+/** 2026-12-28 → segunda, 28/12/2026. */
+export const describeDay = (day: LocalDay): string => `${WEEKDAYS[weekdayOf(day) - 1]?.name}, ${formatDay(day)}`;

@@ -21,7 +21,7 @@ jest.mock('@/features/auth/unsent.repo', () => ({ findUnsent: jest.fn() }));
 jest.mock('@/features/privacy/consent.repo', () => ({ readAcceptedVersion: jest.fn() }));
 
 const button = (name: string) => screen.getByRole('button', { name });
-const home = { name: 'App em construção' };
+const home = { name: 'Hoje' };
 const entrance = { name: APP_NAME };
 
 beforeEach(async () => {
