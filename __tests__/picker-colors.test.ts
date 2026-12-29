@@ -1,8 +1,9 @@
 import { colors } from '@/theme/colors';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { ACCENT } = require('../tools/with-picker-colors');
+const { COLORS } = require('../tools/with-picker-colors');
 
-test('o relógio e o calendário do Android usam o azul do tema', () => {
-  expect(ACCENT).toEqual({ light: colors.light.primary, dark: colors.dark.primary });
+test('o relógio e o calendário do Android usam as cores do tema', () => {
+  const expected = ({ primary, surface }: { primary: string; surface: string }) => ({ picker_accent: primary, picker_background: surface });
+  expect(COLORS).toEqual({ light: expected(colors.light), dark: expected(colors.dark) });
 });

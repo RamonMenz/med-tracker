@@ -252,7 +252,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `tests/*.rules.test.ts`, `jest.rules.config.js` | Mesmos nomes | Refeitos |
 | `tools/e2e-web/`, `test-mocks/audit-accessibility.ts` | Mesmos nomes | Adaptar |
 | `__tests__/app-name.test.ts`, `__tests__/theme/contrast.test.ts` | Mesmos nomes | Quase igual |
-| `tools/with-picker-colors.js` | Mesmo nome | Quase igual, com o azul daqui |
+| `tools/with-picker-colors.js` | Mesmo nome | Adaptado: também define o fundo, que no Android 14 ficava branco no tema escuro |
 | `src/components/ui/DateTimeField.*.tsx` | Mesmos nomes | Refeito: começa vazio, e na Web o campo fica sempre à vista (DEC-40) |
 | `tools/with-gwp-asan-off.js` | Avaliar em T-105 | Só se o problema existir aqui |
 | `functions/`, `pocs/`, voz, fotografia, relatório PDF | — | Não vêm |
