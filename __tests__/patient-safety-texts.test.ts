@@ -21,7 +21,7 @@ const FORBIDDEN: Record<string, RegExp[]> = {
     /\b(atencao|cuidado|perigo|perigos[oa]|alerta|urgente|grave|risco)\b/, /\besquec(eu|ida|ido|imento)\b/, /\bculpa\b/, /\b(esta|esteja|remedios?|doses?) atrasad[oa]s?\b/,
     /\b(parabens|muito bem|otimo|excelente|continue assim|conquista|recorde)\b/, /\bdias seguidos\b/, /\bsequencia de dias\b/, /[a-z]!(\s|$)/,
   ],
-  'SEG-06: diz se já pode tomar de novo': [/\bja pode\b/, /\bpode tomar\b/, /\bintervalo minimo\b/],
+  'SEG-06: diz se já pode tomar de novo': [/\bja pode\b/, /\bpode tomar\b/, /\bseguro tomar\b/, /\bintervalo minimo\b/, /\bdose maxima\b/],
   'SEG-11: dá nota ou percentual': [/\badesao\b/, /\baderencia\b/, /\bpontuacao\b/, /\bsua (meta|nota)\b/, /\d ?% (das|de|dos)\b/],
 };
 
@@ -69,8 +69,10 @@ test('todas as telas entram na conferência', () => {
 });
 
 it.each([
-  'Você não tomou o Remédio A', 'A dose não foi tomada', 'Dose perdida', 'Tome agora', 'Pule esta dose', 'Você pode tomar de novo', 'Você deve tomar às 8h',
-  'Atenção: falta uma dose', 'Você esqueceu a dose', 'Dose atrasada', 'Você está atrasado', 'Parabéns', 'Tudo certo!', '5 dias seguidos', 'Sua adesão', '80% das doses', 'Dose sugerida', 'Já pode',
+  // Os da lista da spec (§4.1).
+  'Você esqueceu', 'Dose esquecida', 'Você perdeu a dose', 'Tome agora', 'Dobre', 'Compense', 'Dose máxima', 'É seguro tomar', 'Atenção', 'Perigo', 'Alerta',
+  'Você não tomou o Remédio A', 'A dose não foi tomada', 'Dose perdida', 'Pule esta dose', 'Você pode tomar de novo', 'Você deve tomar às 8h',
+  'Dose atrasada', 'Você está atrasado', 'Parabéns', 'Tudo certo!', '5 dias seguidos', 'Sua adesão', '80% das doses', 'Dose sugerida', 'Já pode',
 ])('acusa "%s"', (text) => {
   expect(brokenRules(text)).not.toEqual([]);
 });
