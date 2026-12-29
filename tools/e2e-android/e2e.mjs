@@ -615,6 +615,53 @@ test('Hoje mostra as doses por horário; sem internet, não afirma que falta reg
   });
 });
 
+test('dose registrada sem internet, com a hora escolhida no relógio, sobrevive ao fechamento e sobe uma vez; antes do horário, o app confirma', async () => {
+  const [hours, minutes] = shell('date', '+%H:%M').trim().split(':').map(Number);
+  const minute = hours * 60 + minutes;
+  assert.ok(minute > 35 && minute < 23 * 60 + 20, 'o remédio C tem doses às 00:00 e às 23:59: perto da meia-noite do aparelho, o app não pergunta nada');
+  const countDoses = async () => countOnServer(`users/${await readUid()}/doses`);
+  const isTaken = (elements) => pick(elements, /^Tomada às \d\d:\d\d$/).length;
+  setAirplaneMode(true);
+  try {
+    closeApp();
+    openApp();
+    await until('as doses de hoje', shows('RemedioC'), { timeout: 60_000 });
+    await tap('Tomei, RemedioC, 00:00', shows('Quando você tomou?'));
+    await sleep(1500);
+    capture('registrar-quando');
+    await tap('Outro horário', shows('A que horas, Escolher horário'));
+    await tap('A que horas, Escolher horário', shows('OK'));
+    await tap('OK', shows(/^A que horas, \d\d:\d\d$/));
+    capture('registrar-outro-horario');
+    await tap('Registrar', (elements) => isTaken(elements) === 1 && shows(PENDING)(elements));
+    capture('registrar-sem-rede');
+    assert.ok(storedAccountKeys().includes('unsent/N'));
+    openApp();
+    await until('continua registrada e pendente', (elements) => isTaken(elements) === 1 && shows(PENDING)(elements), { timeout: 60_000 });
+    assert.equal(await countDoses(), 0);
+  } finally {
+    setAirplaneMode(false);
+  }
+  await until('subiu', (elements) => isTaken(elements) === 1 && isGone(PENDING)(elements), { timeout: 120_000 });
+  assert.equal(await countDoses(), 1);
+
+  await withLargestText(async () => {
+    closeApp();
+    openApp();
+    await until('as doses de hoje', shows('RemedioC'), { timeout: 60_000 });
+    await tap('Tomei, RemedioC, 23:59', shows('Registrar antes do horário?'));
+    await sleep(1500);
+    capture('letra-maxima-registrar-antes');
+    for (const { names, left, right } of readScreen()) {
+      if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+    }
+    await tap('Registrar', isGone('Registrar antes do horário?'));
+  });
+  const deadline = Date.now() + 60_000;
+  while ((await countDoses()) !== 2 && Date.now() < deadline) await sleep(1000);
+  assert.equal(await countDoses(), 2, 'cada dose uma vez');
+});
+
 test('a cópia de um celular para outro não leva nada do app', () => {
   const PARAMETERS = 'backup_local_transport_parameters';
   const backUp = () => {

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { Button } from '@/components/ui/Button';
 import { CheckIcon, ExpectedIcon, type LucideIcon, NotChosenIcon, SkippedIcon, UnknownIcon } from '@/components/ui/icons';
 import { Text } from '@/components/ui/Text';
 import type { DoseState } from '@/domain/dose-state';
@@ -14,9 +15,17 @@ const ICONS: Record<DoseState, LucideIcon> = {
   unknown: UnknownIcon,
 };
 
+export interface DoseRowProps {
+  dose: DayDose;
+  slotTime: string;
+  onTake: () => void;
+  onSkip: () => void;
+}
+
 /** Nome e quantidade sempre juntos e nunca cortados (B-20). Só "Tomada" tem cor: o app não alarma (SEG-05). */
-export function DoseRow({ medicationName, doseLabel, state, description, isPending }: DayDose) {
+export function DoseRow({ dose, slotTime, onTake, onSkip }: DoseRowProps) {
   const palette = usePalette();
+  const { medicationName, doseLabel, state, description, delay, isPending, recordable } = dose;
   const Icon = ICONS[state];
   const color = state === 'taken' ? palette.success : palette.text;
 
@@ -28,11 +37,19 @@ export function DoseRow({ medicationName, doseLabel, state, description, isPendi
         <View className="h-6 justify-center">
           <Icon size={18} color={color} aria-hidden />
         </View>
-        <Text color={color} className="flex-1">
+        {/* O leitor de tela diz a nova situação depois do toque, quando os botões somem. */}
+        <Text color={color} className="flex-1" accessibilityLiveRegion="polite">
           {description}
         </Text>
       </View>
+      {delay === null ? null : <Text variant="caption">{delay}</Text>}
       {isPending ? <Text variant="caption">Pendente de sincronização</Text> : null}
+      {recordable === null ? null : (
+        <View className="flex-row flex-wrap gap-2 pt-2">
+          <Button label="Tomei" accessibilityLabel={`Tomei, ${medicationName}, ${slotTime}`} className="grow" onPress={onTake} />
+          <Button label="Pular" accessibilityLabel={`Pular, ${medicationName}, ${slotTime}`} variant="secondary" className="grow" onPress={onSkip} />
+        </View>
+      )}
     </View>
   );
 }

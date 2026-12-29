@@ -1,10 +1,11 @@
 import { takenAtLocal } from '@/domain/dose-record';
 import { type DoseState, doseState } from '@/domain/dose-state';
+import { describeDelay } from '@/domain/dose-timing';
 import { expectedDoses, groupBy, instantOf } from '@/domain/schedule';
 import type { MedicationsList } from '@/features/medications/medications.repo';
 import type { Listed } from '@/features/offline/listen-to-collection';
 import { formatDay } from '@/lib/calendar';
-import type { Dose, LocalDateTime, LocalDay, LocalTime } from '@/types/models';
+import type { Dose, ExpectedDose, LocalDateTime, LocalDay, LocalTime } from '@/types/models';
 
 import type { DosesList } from './doses.repo';
 
@@ -28,7 +29,11 @@ export interface DayDose {
   state: DoseState;
   /** Situação em texto. */
   description: string;
+  /** "2 h 12 min depois do horário", quando a diferença importa. */
+  delay: string | null;
   isPending: boolean;
+  /** A dose prevista, para registrar. `null`: já tem registro, ou os registros ainda não chegaram. */
+  recordable: ExpectedDose | null;
 }
 
 export interface DaySlot {
@@ -77,12 +82,13 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     if (medicationName === undefined || recordOf.has(dose.id)) return [];
     const state = doseState(dose, undefined, nowInstant, knowledge === 'complete');
     const description = describeMissing(state, knowledge, dose.scheduledFor < nowInstant);
-    return { ...dose, medicationName, state, description, isPending: false };
+    return { ...dose, medicationName, state, description, delay: null, isPending: false, recordable: knowledge === 'loading' ? null : dose };
   });
   const recorded = ownRecords.flatMap((record) => {
-    const { slotTime } = record;
+    const { slotTime, scheduledFor, takenAt } = record;
+    const delay = scheduledFor === null || takenAt === null ? null : describeDelay(scheduledFor, takenAt);
     // "Se necessário" não tem horário: fica no grupo próprio.
-    return slotTime === null ? [] : { ...record, slotTime, state: record.status, description: describeRecord(record) };
+    return slotTime === null ? [] : { ...record, slotTime, state: record.status, description: describeRecord(record), delay, recordable: null };
   });
 
   return [...groupBy([...missing, ...recorded], ({ slotTime }) => slotTime)]
@@ -90,7 +96,9 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     .map(([slotTime, doses]) => ({
       slotTime,
       doses: doses
-        .map(({ id, medicationName, doseLabel, state, description, isPending }) => ({ id, medicationName, doseLabel, state, description, isPending }))
+        .map(({ id, medicationName, doseLabel, state, description, delay, isPending, recordable }) => ({
+          id, medicationName, doseLabel, state, description, delay, isPending, recordable,
+        }))
         .sort((a, b) => a.medicationName.localeCompare(b.medicationName, 'pt-BR') || (a.id < b.id ? -1 : 1)),
     }));
 }
