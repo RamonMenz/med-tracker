@@ -66,7 +66,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-502** 🤖 Tela Hoje. *Pronto quando* RF-20 e B-04 passam, e carregando, incompleto e "sem registro" são diferentes. As doses de ontem abrem numa tela só do dia, até o Histórico existir (DEC-50).
 - [x] **T-503** 🤖 Registrar, pular, "Tomei todos" e "se necessário". *Pronto quando* RF-21 a RF-23, RF-25 e META-2 passam. A observação da dose pulada (RF-22) entra com a correção, na T-504; aqui, só o "se necessário" pode ser desfeito.
 - [x] **T-504** 🤖 Desfazer, corrigir e apagar registro, com a observação da dose pulada (RF-22). *Pronto quando* RF-24 passa. Registros de mais de dois dias atrás entram com o Histórico, na T-701 (DEC-58).
-- [ ] **T-505** 🤖 Segurança do paciente. *Pronto quando* o teste de textos proibidos cobre todas as telas, e SEG-04 e SEG-08 passam.
+- [x] **T-505** 🤖 Segurança do paciente. *Pronto quando* o teste de textos proibidos cobre todas as telas, e SEG-04 e SEG-08 passam.
 
 **Fase pronta quando:** o app já é útil sem lembretes, inclusive sem internet.
 

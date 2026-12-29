@@ -207,11 +207,11 @@ O app **lembra** e **registra**. Ele não orienta.
 | SEG-01 | Nome, quantidade e horário são sempre digitados ou escolhidos pela pessoa. Sem base de medicamentos, sugestão ou preenchimento automático | Revisão da tela e teste do cadastro vazio |
 | SEG-02 | Dose passada sem registro é "Sem registro". O app não afirma que ela não foi tomada | Teste de textos proibidos |
 | SEG-03 | O app não diz se a dose deve ser tomada depois, pulada ou dobrada. Ao registrar com atraso, só pergunta **quando** foi tomada | Teste de textos; RF-21 |
-| SEG-04 | Texto fixo e discreto na tela de uma dose passada sem registro: "Em dúvida sobre esta dose? Fale com seu médico ou farmacêutico, ou veja a bula." | Teste da tela |
+| SEG-04 | Texto fixo e discreto na tela que mostra uma dose passada sem registro: "Em dúvida sobre uma dose sem registro? Fale com seu médico ou farmacêutico, ou veja a bula." | Teste da tela |
 | SEG-05 | Sem linguagem de alarme, culpa ou prêmio: nada de "atenção", "perigo", "você esqueceu", sequência de dias ou nota | Teste de textos proibidos |
 | SEG-06 | "Se necessário" mostra o último registro só como informação, sem dizer se já pode tomar de novo | RF-25 |
 | SEG-07 | O app nunca mostra nem agenda uma dose de um remédio encerrado ou fora do período | Testes do domínio e do plano de avisos |
-| SEG-08 | A situação de uma dose nunca é adivinhada: carregando, incompleto e "sem registro" são estados diferentes | RF-20 e RF-40 com o servidor mudo |
+| SEG-08 | A situação de uma dose nunca é adivinhada: carregando, incompleto e "sem registro" são estados diferentes. Vale também se a internet cair com o app aberto | RF-20 e RF-40 com o servidor mudo |
 | SEG-09 | A apresentação e Ajustes dizem que um aviso pode atrasar ou não tocar, e que o app não deve ser o único controle de um remédio de horário rigoroso | Teste das telas |
 | SEG-10 | Se o fuso mudar, o app informa que segue a hora do celular e remete ao médico ou ao farmacêutico em caso de dúvida sobre os intervalos | B-03 |
 | SEG-11 | O histórico não vira percentual de adesão, nota ou meta | Fora do escopo; revisão |

@@ -9,7 +9,10 @@ export type Listed<Item> = Item & { isPending: boolean };
 
 export interface CollectionList<Item> {
   items: Listed<Item>[];
-  /** `false`: é o que este aparelho tem guardado; o servidor ainda não respondeu. */
+  /**
+   * `false`: é o que este aparelho tem; o servidor ainda não respondeu, ou deixou de responder com o app aberto.
+   * Nos dois casos, outro aparelho pode ter gravado algo que aqui não se vê (SEG-08).
+   */
   isConfirmed: boolean;
   /** Documentos que esta versão do app não sabe ler. */
   unreadableCount: number;
@@ -32,16 +35,16 @@ export function listenToCollection<Item extends { id: string }>(
   /** `undefined` enquanto o aparelho não responde. */
   let copy: CopiedDocument[] | null | undefined;
   let snapshot: QuerySnapshot | null = null;
-  let isConfirmed = false;
+  let hasAnswered = false;
   let isActive = true;
   let lastSaved = '';
 
   const publish = () => {
     // Sem cópia e sem nada do SDK, não dá para dizer que a lista está vazia.
-    if (!isConfirmed && (copy === undefined || (copy === null && snapshot === null))) return;
+    if (!hasAnswered && (copy === undefined || (copy === null && snapshot === null))) return;
     const documents = new Map<string, { fields: object; isPending: boolean }>();
     // Depois da primeira resposta do servidor, o SDK tem tudo na memória, e a cópia não vale mais.
-    if (!isConfirmed) for (const fields of copy ?? []) documents.set(fields.id, { fields, isPending: false });
+    if (!hasAnswered) for (const fields of copy ?? []) documents.set(fields.id, { fields, isPending: false });
     for (const document of snapshot?.docs ?? []) {
       // Sem a estimativa, a data do servidor seria `null` até a confirmação, e o registro sumiria da tela.
       const fields = { ...documents.get(document.id)?.fields, ...document.data({ serverTimestamps: 'estimate' }) };
@@ -58,7 +61,7 @@ export function listenToCollection<Item extends { id: string }>(
         return [];
       }
     });
-    onList({ items, isConfirmed, unreadableCount });
+    onList({ items, isConfirmed: snapshot !== null && !snapshot.metadata.fromCache, unreadableCount });
 
     if (snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
     const content = JSON.stringify(items);
@@ -72,14 +75,14 @@ export function listenToCollection<Item extends { id: string }>(
     { includeMetadataChanges: true },
     (next) => {
       snapshot = next;
-      isConfirmed ||= !next.metadata.fromCache;
+      hasAnswered ||= !next.metadata.fromCache;
       publish();
     },
     onError,
   );
   void readConfirmedCopy(uid, name).then((stored) => {
     copy = stored;
-    if (isActive && !isConfirmed) publish();
+    if (isActive && !hasAnswered) publish();
   });
   return () => {
     isActive = false;

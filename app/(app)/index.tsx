@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { AsNeededGroup } from '@/components/med/AsNeededGroup';
 import { DataNotices } from '@/components/med/DataNotices';
+import { DoubtNotice } from '@/components/med/DoubtNotice';
 import { RefusalNotice } from '@/components/med/RefusalNotice';
 import { SlotGroup } from '@/components/med/SlotGroup';
 import { YesterdayNotice } from '@/components/med/YesterdayNotice';
@@ -57,6 +58,7 @@ export default function TodayRoute() {
       ) : null}
       {isSure && list.medications.length > 0 && slots?.length === 0 ? <Text>Nenhuma dose prevista para hoje.</Text> : null}
       <AsNeededGroup items={asNeeded} />
+      <DoubtNotice slots={slots} />
       <YesterdayNotice today={today} />
       <DataNotices />
     </Screen>

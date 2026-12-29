@@ -9,6 +9,13 @@ import { A, answer, answerDoses, button, doses, LIST, listOf, medication, moveCl
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 
+const DOUBT = 'Em dúvida sobre uma dose sem registro? Fale com seu médico ou farmacêutico, ou veja a bula.';
+/** Duas doses às 08:00, uma às 23:50 e um remédio "se necessário". */
+const both = listOf(
+  [medication('A', 'Remédio A'), medication('B', 'Remédio B'), medication('C', 'Remédio C')],
+  [A, version({ medicationId: 'B', times: ['08:00'], effectiveFrom: '2026-12-28T00:00' }), version({ medicationId: 'C', kind: 'asNeeded', times: [] })],
+);
+
 beforeEach(startDay);
 afterEach(() => jest.useRealTimers());
 
@@ -85,6 +92,26 @@ describe('Hoje', () => {
     expect(auditAccessibility(result)).toEqual([]);
     await userEvent.press(button('Voltar'));
     expect(screen.getByRole('header', { name: 'Hoje' })).toBeOnTheScreen();
+  });
+
+  it('dose passada sem registro à vista: indica o médico, o farmacêutico ou a bula, uma vez e abaixo das doses (SEG-04)', async () => {
+    await open('/', both, null);
+    expect(screen.queryByText(DOUBT)).toBeNull();
+    await answerDoses({ ...doses(...YESTERDAY), isConfirmed: false });
+    expect(screen.getAllByText(DOUBT)).toHaveLength(1);
+    await answerDoses({ ...doses(...YESTERDAY), unreadableCount: 1 });
+    expect(screen.getAllByText(DOUBT)).toHaveLength(1);
+    await answerDoses(doses(...YESTERDAY.slice(0, 1)));
+    expect(screen.getAllByText('Sem registro')).toHaveLength(2);
+    const positions = textsInOrder('23:50', 'Se necessário', DOUBT, 'Ontem, 1 dose ficou sem registro.');
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    // Também na tela do dia. Com tudo registrado, ou só com dose que ainda não chegou, não aparece.
+    await answer(LIST);
+    await answerDoses(doses(...YESTERDAY.slice(0, 1), record('2026-12-28', 0, { status: 'skipped', note: null })));
+    expect(screen.queryByText(DOUBT)).toBeNull();
+    await userEvent.press(button('Ver as doses de ontem'));
+    expect(screen.getAllByText(DOUBT)).toHaveLength(1);
   });
 
   it('à meia-noite, com o app aberto, mostra o novo dia, e a dose da noite fica no anterior (B-04)', async () => {

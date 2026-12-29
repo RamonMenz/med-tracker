@@ -33,6 +33,8 @@ export interface DayDose {
   delay: string | null;
   note: string | null;
   isPending: boolean;
+  /** A hora passou, e não há registro à vista, confirmado ou não (SEG-04). */
+  isPastUnrecorded: boolean;
   /** A dose prevista, para registrar. `null`: já tem registro, ou os registros ainda não chegaram. */
   recordable: ExpectedDose | null;
 }
@@ -82,14 +84,18 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     // Agenda sem remédio legível: a lista de remédios avisa que está incompleta.
     if (medicationName === undefined || recordOf.has(dose.id)) return [];
     const state = doseState(dose, undefined, nowInstant, knowledge === 'complete');
-    const description = describeMissing(state, knowledge, dose.scheduledFor < nowInstant);
-    return { ...dose, medicationName, state, description, delay: null, note: null, isPending: false, recordable: knowledge === 'loading' ? null : dose };
+    const isPast = dose.scheduledFor < nowInstant;
+    const isLoading = knowledge === 'loading';
+    return {
+      ...dose, medicationName, state, description: describeMissing(state, knowledge, isPast), delay: null, note: null, isPending: false,
+      isPastUnrecorded: isPast && !isLoading, recordable: isLoading ? null : dose,
+    };
   });
   const recorded = ownRecords.flatMap((record) => {
     const { slotTime, scheduledFor, takenAt } = record;
     const delay = scheduledFor === null || takenAt === null ? null : describeDelay(scheduledFor, takenAt);
     // "Se necessário" não tem horário: fica no grupo próprio.
-    return slotTime === null ? [] : { ...record, slotTime, state: record.status, description: describeRecord(record), delay, recordable: null };
+    return slotTime === null ? [] : { ...record, slotTime, state: record.status, description: describeRecord(record), delay, isPastUnrecorded: false, recordable: null };
   });
 
   return [...groupBy([...missing, ...recorded], ({ slotTime }) => slotTime)]
@@ -97,8 +103,8 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     .map(([slotTime, doses]) => ({
       slotTime,
       doses: doses
-        .map(({ id, medicationName, doseLabel, state, description, delay, note, isPending, recordable }) => ({
-          id, medicationName, doseLabel, state, description, delay, note, isPending, recordable,
+        .map(({ id, medicationName, doseLabel, state, description, delay, note, isPending, isPastUnrecorded, recordable }) => ({
+          id, medicationName, doseLabel, state, description, delay, note, isPending, isPastUnrecorded, recordable,
         }))
         .sort((a, b) => a.medicationName.localeCompare(b.medicationName, 'pt-BR') || (a.id < b.id ? -1 : 1)),
     }));

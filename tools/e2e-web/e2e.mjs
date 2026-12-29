@@ -681,6 +681,21 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     await page.clock.setFixedTime(new Date(await instant(today, '12:00')));
     await page.getByText(inBrazil(today)).waitFor({ timeout: 15_000 });
 
+    // SEG-04: uma vez na tela, abaixo das doses, e sem a tela afirmar mais nada.
+    const doubt = 'Em dúvida sobre uma dose sem registro? Fale com seu médico ou farmacêutico, ou veja a bula.';
+    assert.equal(await page.getByText(doubt, { exact: true }).count(), 1);
+
+    // A internet cai com o app aberto: outro aparelho pode registrar a dose, e a tela deixa de afirmar que falta registro (SEG-08).
+    await context.setOffline(true);
+    await page.getByText('Sem registro neste aparelho', { exact: true }).waitFor({ timeout: 60_000 });
+    assert.equal(await page.getByText('Sem registro', { exact: true }).count(), 0);
+    await page.getByText(/^Mostrando o que está guardado neste aparelho\./).waitFor();
+    await slot('08:00').getByText('Tomada às 08:10', { exact: true }).waitFor();
+    await page.getByText(doubt, { exact: true }).waitFor();
+    await context.setOffline(false);
+    await page.getByText('Sem registro', { exact: true }).waitFor({ timeout: 60_000 });
+    await waitUntil('o aviso some', async () => (await page.getByText(/^Mostrando o que está guardado/).count()) === 0);
+
     // Reaberto sem internet, o app mostra o que tem e não afirma que falta registro.
     await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
     await page.close();
@@ -1159,6 +1174,9 @@ test('quem entrou há mais tempo confirma com o Google antes, e quem não autori
 test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma conta', () =>
   withPage(async ({ context, page }) => {
     await enter(page);
+    const [uid] = await readUserIds();
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['00:00', '23:59']);
+    await page.getByText('Sem registro', { exact: true }).waitFor();
 
     const servers = {
       'fora do ar': (route) => route.abort('internetdisconnected'),
@@ -1177,6 +1195,9 @@ test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma co
       await home(page).waitFor({ timeout: 10_000 });
       process.stdout.write(`# servidor ${state}: abriu em ${((Date.now() - start) / 1000).toFixed(1)} s\n`);
       assert.ok(requests > 0, 'o app deve ter tentado conferir a conta');
+      // SEG-08: sem a resposta do servidor, a falta de um registro não é afirmada.
+      await page.getByText('Sem registro neste aparelho', { exact: true }).waitFor({ timeout: 20_000 });
+      assert.equal(await page.getByText('Sem registro', { exact: true }).count(), 0);
       await context.unrouteAll();
     }
   }));

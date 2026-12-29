@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { DataNotices } from '@/components/med/DataNotices';
+import { DoubtNotice } from '@/components/med/DoubtNotice';
 import { SlotGroup } from '@/components/med/SlotGroup';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
@@ -41,6 +42,7 @@ function Day({ day }: { day: string }) {
       {list === null && !hasFailed ? <Text accessibilityLiveRegion="polite">Carregando…</Text> : null}
       {slots?.map((slot) => <SlotGroup key={slot.slotTime} {...slot} />)}
       {isSure && slots?.length === 0 ? <Text>Nenhuma dose prevista neste dia.</Text> : null}
+      <DoubtNotice slots={slots} />
       <DataNotices />
     </>
   );
