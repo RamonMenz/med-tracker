@@ -720,6 +720,9 @@ test('registrar: um toque perto do horário, pergunta longe dele, todos de uma v
       if (process.env.E2E_CAPTURES) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png` }));
     };
 
+    /** Um toque a menos de 1 s de outro não registra nada (DEC-53). */
+    const pause = () => page.waitForTimeout(1100);
+
     // META-2: um toque. O segundo, logo em seguida, não registra o remédio de baixo.
     await act(`Tomei, Remédio A, ${nearNow}`).waitFor();
     const { x, y, width, height } = await act(`Tomei, Remédio A, ${nearNow}`).boundingBox();
@@ -733,14 +736,15 @@ test('registrar: um toque perto do horário, pergunta longe dele, todos de uma v
     assert.deepEqual(await measureProblems(page), []);
 
     // Pular uma e "Tomei todos" nas outras duas, com uma pergunta só.
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Pular, Remédio A, 06:00').click();
     await slot('06:00').getByText('Pulada', { exact: true }).waitFor();
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Tomei todos, 06:00').click();
     const question = page.getByRole('dialog', { name: 'Quando você tomou?' });
     await question.getByText(`Remédio C, 1 sachê ${longName}, 20 gotas em meio copo de água`).waitFor();
     await capture('quando');
+    await pause();
     await question.getByRole('button', { name: 'Outro horário' }).click();
     await page.setViewportSize({ width: 180, height: 370 });
     assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
@@ -761,7 +765,7 @@ test('registrar: um toque perto do horário, pergunta longe dele, todos de uma v
     for (const id of ['B', 'C']) assert.equal(new Date(stored[`${id}_${today}_06:00`][1]).toISOString(), sixFortyUtc);
 
     // Antes do horário, confirma; Esc desiste.
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Tomei, Remédio A, 23:50').click();
     const early = page.getByRole('dialog', { name: 'Registrar antes do horário?' });
     await early.getByText(/^Remédio A, 1 comprimido\s+O horário previsto é 23:50\./).waitFor();
@@ -773,16 +777,16 @@ test('registrar: um toque perto do horário, pergunta longe dele, todos de uma v
     // Sem internet: vale na hora, sobrevive à página fechada e sobe uma vez. O "se necessário" pode ser desfeito.
     await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
     await context.setOffline(true);
-    await page.waitForTimeout(1000);
+    await pause();
     await act(`Tomei, ${longName}, ${nearNow}`).click();
     await slot(nearNow).getByText('Pendente de sincronização').waitFor();
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Registrar, Remédio D').click();
     await page.getByText(/^Último registro.*: hoje às /).waitFor();
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Desfazer, Remédio D').click();
     await waitUntil('desfeito', async () => (await page.getByText(/^Último registro/).count()) === 0);
-    await page.waitForTimeout(1000);
+    await pause();
     await act('Registrar, Remédio D').click();
     await page.getByText(/^Último registro.*: hoje às /).waitFor();
     await capture('se-necessario');
