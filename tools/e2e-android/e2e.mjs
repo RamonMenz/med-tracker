@@ -695,8 +695,8 @@ test('Histórico: os dias até o começo; sem internet, diz que pode faltar algo
   capture('historico-fim');
   // O dia mais antigo está fora do que Hoje carrega.
   const [oldest] = pick(await until('o botão do dia', shows(/^Abrir /)), /^Abrir /).slice(-1);
-  press(oldest);
-  await until('um dia antigo', shows('Tomei, RemedioC, 00:00'), { act: (elements) => shows('Doses do dia')(elements) && scrollDown() });
+  await tap(oldest.names[0], shows('Doses do dia'));
+  await until('um dia antigo', shows('Tomei, RemedioC, 00:00'), { act: scrollDown });
   capture('historico-dia-antigo');
 
   // Só um remédio encerrado, que não aparece em Hoje.
