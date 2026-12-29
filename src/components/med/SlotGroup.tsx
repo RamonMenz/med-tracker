@@ -7,6 +7,7 @@ import { Feedback } from '@/components/ui/Feedback';
 import { Text } from '@/components/ui/Text';
 import { useLocalNow } from '@/features/clock/useLocalNow';
 import type { DaySlot } from '@/features/doses/day-doses';
+import { useOpenCorrection } from '@/features/doses/useOpenCorrection';
 import { type RecordableDose, useRecordDoses } from '@/features/doses/useRecordDoses';
 
 import { DoseRow } from './DoseRow';
@@ -19,7 +20,8 @@ const describeDoses = (doses: RecordableDose[]) =>
 /** As doses de um horário e o registro delas. */
 export function SlotGroup({ slotTime, doses }: DaySlot) {
   const time = useLocalNow().slice(11);
-  const { asking, message, take, skip, answer, cancel } = useRecordDoses();
+  const correct = useOpenCorrection();
+  const { asking, message, take, skip, canUndo, undo, answer, cancel } = useRecordDoses();
   const recordable = doses.flatMap(({ recordable: expected, medicationName }) => (expected === null ? [] : { expected, medicationName }));
   const onlyThis = (id: string) => recordable.filter(({ expected }) => expected.id === id);
   const asked = asking?.doses[0]?.expected;
@@ -29,7 +31,14 @@ export function SlotGroup({ slotTime, doses }: DaySlot) {
       <Text variant="section">{slotTime}</Text>
       {doses.map((dose, index) => (
         <View key={dose.id} className={index === 0 ? '' : 'border-t border-light-border pt-3 dark:border-dark-border'}>
-          <DoseRow dose={dose} slotTime={slotTime} onTake={() => take(onlyThis(dose.id))} onSkip={() => skip(onlyThis(dose.id))} />
+          <DoseRow
+            dose={dose}
+            slotTime={slotTime}
+            onTake={() => take(onlyThis(dose.id))}
+            onSkip={() => skip(onlyThis(dose.id))}
+            onUndo={canUndo(dose.id) ? () => undo(dose.id) : null}
+            onCorrect={() => correct(dose.id)}
+          />
         </View>
       ))}
       {recordable.length > 1 ? (

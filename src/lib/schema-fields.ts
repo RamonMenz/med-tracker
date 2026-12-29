@@ -31,10 +31,8 @@ export const doseLabelField = requiredText(DOSE_LABEL_MAX_LENGTH, {
   tooLong: `A quantidade deve ter no máximo ${DOSE_LABEL_MAX_LENGTH} letras.`,
 });
 
-export const noteField = textUpTo(
-  NOTE_MAX_LENGTH,
-  `A observação deve ter no máximo ${NOTE_MAX_LENGTH} letras.`,
-).nullable();
+export const NOTE_TOO_LONG = `A observação deve ter no máximo ${NOTE_MAX_LENGTH} letras.`;
+export const noteField = textUpTo(NOTE_MAX_LENGTH, NOTE_TOO_LONG).nullable();
 
 /** Aceita `Date` ou o `Timestamp` do Firestore, reconhecido pelo `toDate()`: este arquivo não importa o SDK. */
 export const dateField = z.preprocess((value) => {

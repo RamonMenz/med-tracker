@@ -3,10 +3,10 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useLocalNow } from '@/features/clock/useLocalNow';
 import { useNewMedication } from '@/features/medications/useNewMedication';
-import { useReturnToMedications } from '@/features/medications/useReturnToMedications';
+import { useReturnTo } from '@/features/navigation/useReturnTo';
 
 export default function NewMedicationRoute() {
-  const leave = useReturnToMedications();
+  const leave = useReturnTo('/medications');
   const today = useLocalNow().slice(0, 10);
   const { form, save } = useNewMedication();
 

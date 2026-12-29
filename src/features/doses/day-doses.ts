@@ -31,6 +31,7 @@ export interface DayDose {
   description: string;
   /** "2 h 12 min depois do horário", quando a diferença importa. */
   delay: string | null;
+  note: string | null;
   isPending: boolean;
   /** A dose prevista, para registrar. `null`: já tem registro, ou os registros ainda não chegaram. */
   recordable: ExpectedDose | null;
@@ -82,7 +83,7 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     if (medicationName === undefined || recordOf.has(dose.id)) return [];
     const state = doseState(dose, undefined, nowInstant, knowledge === 'complete');
     const description = describeMissing(state, knowledge, dose.scheduledFor < nowInstant);
-    return { ...dose, medicationName, state, description, delay: null, isPending: false, recordable: knowledge === 'loading' ? null : dose };
+    return { ...dose, medicationName, state, description, delay: null, note: null, isPending: false, recordable: knowledge === 'loading' ? null : dose };
   });
   const recorded = ownRecords.flatMap((record) => {
     const { slotTime, scheduledFor, takenAt } = record;
@@ -96,8 +97,8 @@ export function dayDoses({ medications, records, knowledge, day, now, timeZone }
     .map(([slotTime, doses]) => ({
       slotTime,
       doses: doses
-        .map(({ id, medicationName, doseLabel, state, description, delay, isPending, recordable }) => ({
-          id, medicationName, doseLabel, state, description, delay, isPending, recordable,
+        .map(({ id, medicationName, doseLabel, state, description, delay, note, isPending, recordable }) => ({
+          id, medicationName, doseLabel, state, description, delay, note, isPending, recordable,
         }))
         .sort((a, b) => a.medicationName.localeCompare(b.medicationName, 'pt-BR') || (a.id < b.id ? -1 : 1)),
     }));

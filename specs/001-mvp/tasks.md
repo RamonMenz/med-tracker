@@ -65,7 +65,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-501** 🤖 Repositório de doses e reenvio, ligado também à pergunta da RF-15 (`RECORDED_DOSE_IDS` em `useChangeMedication.ts`, DEC-41) e ao aviso de dose recusada porque o remédio foi apagado (RF-18). *Pronto quando* RF-26 e META-3 passam no teste de uso ao acaso, com queda de rede, app fechado e dois aparelhos. Ainda sem tela: o app só passa a registrar doses na T-503, que confere a RF-26 na Web e no Android de ponta a ponta.
 - [x] **T-502** 🤖 Tela Hoje. *Pronto quando* RF-20 e B-04 passam, e carregando, incompleto e "sem registro" são diferentes. As doses de ontem abrem numa tela só do dia, até o Histórico existir (DEC-50).
 - [x] **T-503** 🤖 Registrar, pular, "Tomei todos" e "se necessário". *Pronto quando* RF-21 a RF-23, RF-25 e META-2 passam. A observação da dose pulada (RF-22) entra com a correção, na T-504; aqui, só o "se necessário" pode ser desfeito.
-- [ ] **T-504** 🤖 Desfazer, corrigir e apagar registro. *Pronto quando* RF-24 passa.
+- [x] **T-504** 🤖 Desfazer, corrigir e apagar registro, com a observação da dose pulada (RF-22). *Pronto quando* RF-24 passa. Registros de mais de dois dias atrás entram com o Histórico, na T-701 (DEC-58).
 - [ ] **T-505** 🤖 Segurança do paciente. *Pronto quando* o teste de textos proibidos cobre todas as telas, e SEG-04 e SEG-08 passam.
 
 **Fase pronta quando:** o app já é útil sem lembretes, inclusive sem internet.
@@ -82,7 +82,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 7 — Histórico e exportação
 
-- [ ] **T-701** 🤖 Histórico por dia, em partes, com aviso de lista incompleta, ligado à tela do dia (DEC-50) e com as doses "se necessário", que ela ainda não mostra, e a barra de abas (DEC-52). *Pronto quando* RF-40 passa.
+- [ ] **T-701** 🤖 Histórico por dia, em partes, com aviso de lista incompleta, ligado à tela do dia (DEC-50) e com as doses "se necessário", que ela ainda não mostra, a correção de registros mais antigos (DEC-58) e a barra de abas (DEC-52). *Pronto quando* RF-40 passa.
 - [ ] **T-702** 🤖 Filtro por remédio. *Pronto quando* RF-41 passa, inclusive para remédio encerrado.
 - [ ] **T-703** 🤖 CSV na Web e no Android. *Pronto quando* RF-42 passa, com nome de remédio que começa por `=`.
 - [ ] **T-704** 👤 Conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. Conferir também que duas criações da mesma dose, enviadas ao mesmo tempo, resultam em uma aceita e uma recusada ([plano §2.3](./plan.md#23-escrita-e-falta-de-rede)). *Pronto quando* a lista abre sem erro, e a segunda criação é recusada.

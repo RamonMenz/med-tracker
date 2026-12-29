@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { useMedications } from '@/features/medications/MedicationsProvider';
-import { useReturnToMedications } from '@/features/medications/useReturnToMedications';
+import { useReturnTo } from '@/features/navigation/useReturnTo';
 
 export default function ChangeMedicationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const leave = useReturnToMedications();
+  const leave = useReturnTo('/medications');
   const { list, hasFailed, requestedId } = useMedications();
   const medication = list?.medications.find((item) => item.id === id);
 
