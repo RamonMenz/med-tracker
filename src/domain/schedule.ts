@@ -40,6 +40,10 @@ export const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc'
 export const addDays = (day: LocalDay, days: number): LocalDay =>
   DateTime.fromISO(day, { zone: 'utc' }).plus({ days }).toFormat('yyyy-MM-dd');
 
+/** `false` para o que não é um dia do calendário, como 31 de fevereiro. O texto pode vir de um endereço digitado. */
+export const isCalendarDay = (text: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && DateTime.fromISO(text, { zone: 'utc' }).isValid;
+
 /** O dia e os seguintes, `count` ao todo. */
 export const nextDays = (day: LocalDay, count: number): LocalDay[] =>
   Array.from({ length: count }, (_, index) => addDays(day, index));

@@ -49,7 +49,8 @@ after(() => {
 
 const SIGN_IN = 'Entrar com o Google';
 const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
-const HOME = 'Hoje';
+/** A data por extenso, no alto de Hoje: o nome da aba está sempre à vista. */
+const HOME = /^(domingo|segunda|terça|quarta|quinta|sexta|sábado), \d\d\/\d\d\/\d{4}$/;
 
 test('sem conta, o app abre na tela de entrada', async () => {
   report(openApp().trim().replaceAll('\n', '; '));
@@ -615,7 +616,7 @@ test('Hoje mostra as doses por horário; sem internet, não afirma que falta reg
         if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
       }
     };
-    check(await until('a situação', (elements) => shows('RemedioC')(elements) && shows(/^Sem registro/)(elements), { timeout: 60_000, act: (elements) => shows(HOME)(elements) && scrollDown() }));
+    check(await until('a situação', (elements) => shows('RemedioC')(elements) && shows(/^Sem registro/)(elements), { timeout: 60_000, act: (elements) => shows('Hoje')(elements) && scrollDown() }));
     check(await until('o fim da tela', shows('Ver as doses de ontem'), { act: scrollDown }));
   });
 });
@@ -667,6 +668,49 @@ test('dose registrada sem internet, com a hora escolhida no relógio, sobrevive 
   assert.equal(await countDoses(), 2, 'cada dose uma vez');
 });
 
+test('Histórico: os dias até o começo; sem internet, diz que pode faltar algo e mostra o registro de hoje; e cabe com a letra no máximo', async () => {
+  const incomplete = 'O servidor ainda não respondeu. Esta lista pode estar incompleta.';
+  const openHistory = async () => {
+    closeApp();
+    openApp();
+    await until('o app abre na conta', shows('Histórico'), { timeout: 60_000 });
+    return tap('Histórico', shows(/^Abrir /));
+  };
+  const screen = await openHistory();
+  assert.ok(shows(/^00:00: RemedioC, 1comprimido$/)(screen) && shows(/^Tomada às/)(screen));
+  capture('historico');
+  await until('o começo', shows('Não há dias mais antigos.'), { timeout: 180_000, act: scrollDown });
+  assert.ok(isGone(incomplete)(readScreen()));
+  capture('historico-fim');
+  // O dia mais antigo está fora do que Hoje carrega.
+  const [oldest] = pick(await until('o botão do dia', shows(/^Abrir /)), /^Abrir /).slice(-1);
+  press(oldest);
+  await until('um dia antigo', shows('Tomei, RemedioC, 00:00'), { act: (elements) => shows('Doses do dia')(elements) && scrollDown() });
+  capture('historico-dia-antigo');
+
+  setAirplaneMode(true);
+  try {
+    const offline = await openHistory();
+    assert.ok(shows(incomplete)(await until('o aviso', shows(incomplete), { act: scrollUp })));
+    // A cópia do aparelho tem os últimos dias: o que Hoje mostra, o Histórico não nega.
+    assert.ok(shows(/^Tomada às/)(offline));
+    capture('historico-sem-rede');
+  } finally {
+    setAirplaneMode(false);
+  }
+
+  await withLargestText(async () => {
+    await openHistory();
+    for (let step = 1; step <= 3; step += 1) {
+      capture(`letra-maxima-historico-${step}`);
+      for (const { names, left, right } of readScreen()) {
+        if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+      }
+      scrollDown();
+    }
+  });
+});
+
 test('registro corrigido sem internet sobrevive ao fechamento e sobe; apagado, a dose volta a ficar sem registro', async () => {
   const doses = `users/${await readUid()}/doses`;
   const isCorrected = (elements) => shows('Pulada')(elements) && shows('Observação: enjoo')(elements);
@@ -709,7 +753,7 @@ test('registro corrigido sem internet sobrevive ao fechamento e sobe; apagado, a
         // O botão da pergunta tem o mesmo nome do que a abriu, e vem depois dele.
         const confirm = pick(elements, 'Apagar registro').at(-1);
         if (shows('Apagar este registro?')(elements) && confirm) press(confirm);
-        else if (shows(HOME)(elements)) scrollDown();
+        else if (shows('Hoje')(elements)) scrollDown();
       },
     });
   });

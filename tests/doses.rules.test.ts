@@ -387,6 +387,34 @@ test('na virada do dia, a cópia do aparelho só mostra o período pedido', asyn
   await shows(phone, {});
 });
 
+test('registros antigos: só os do período ou do identificador pedido, com a fila do aparelho e sem tocar na cópia dos recentes', async () => {
+  const ofDay = (day: string, outcome: DoseOutcome) =>
+    recordOf(expectedDoses([version({ medicationId: MEDICATION_ID, times: ['08:00'], effectiveFrom: '2026-01-01T00:00' })], day, ZONE)[0] as (typeof EXPECTED)[number], 'Remédio A', ZONE, outcome);
+  const [first, second, later] = ['2026-10-30', '2026-11-28', '2026-11-29'].map((day) => ofDay(day, skipped)) as [DoseInput, DoseInput, DoseInput];
+  await phone.open({ online: true });
+  await phone.show();
+  for (const dose of [first, second, later, DOSE]) await recordOn(phone, dose);
+  await allSent(phone);
+  const copyKey = `account/${uid}/confirmed/doses`;
+  await waitFor(() => phone.disk?.items.get(copyKey)?.includes('08:00'), 'a cópia');
+  const copy = phone.disk?.items.get(copyKey);
+
+  const seen: Record<string, string> = {};
+  const scopes = { parte: { from: '2026-10-30', to: '2026-11-28' }, antes: { from: null, to: '2026-10-30' }, um: { id: later.id } };
+  const stops = Object.entries(scopes).map(([name, scope]) =>
+    phone.app.doses.listenToOlderDoses(uid, scope, ({ items, isConfirmed }) => {
+      seen[name] = `${isConfirmed} ${items.map(({ day, note, isPending }) => `${day}${note ?? ''}${isPending ? '*' : ''}`).sort().join()}`;
+    }, (error) => { throw error; }));
+  const expectSeen = (expected: Record<string, string>) => waitFor(() => JSON.stringify(seen, Object.keys(scopes)) === JSON.stringify(expected), 'as listas').catch(() => expect(seen).toEqual(expected));
+  await expectSeen({ parte: 'true 2026-10-30,2026-11-28', antes: 'true 2026-10-30', um: 'true 2026-11-29' });
+
+  await correctOn(phone, later, { status: 'skipped', note: ' enjoo' });
+  await allSent(phone);
+  await expectSeen({ parte: 'true 2026-10-30,2026-11-28', antes: 'true 2026-10-30', um: 'true 2026-11-29 enjoo' });
+  stops.forEach((stop) => stop());
+  expect(phone.disk?.items.get(copyKey)).toBe(copy);
+});
+
 describe('navegador, em que o SDK guarda a fila', () => {
   beforeEach(async () => {
     phone = new Phone(uid, null);

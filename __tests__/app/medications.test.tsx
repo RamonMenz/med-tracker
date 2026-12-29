@@ -34,6 +34,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 const add = jest.mocked(addMedication);
 const save = jest.mocked(changeMedication);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const tab = (name: string) => screen.getByRole('tab', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
 const field = (label: string) => screen.getByLabelText(label);
 const NOW = new Date(2026, 11, 28, 10, 0);
@@ -162,7 +163,7 @@ describe('cadastro', () => {
 
   it('horários fixos em alguns dias', async () => {
     const result = await open('/');
-    await userEvent.press(button('Remédios'));
+    await userEvent.press(tab('Remédios'));
     await userEvent.press(button('Cadastrar remédio'));
     await userEvent.type(field('Nome do remédio'), 'Remédio A');
     await userEvent.type(field('Quantidade'), '1 comprimido');
@@ -470,7 +471,7 @@ describe('apagar', () => {
     let finishMarking: () => void = () => undefined;
     mark.mockImplementation(() => new Promise((resolve) => { finishMarking = resolve; }));
     await open('/', ONE);
-    await userEvent.press(button('Remédios'));
+    await userEvent.press(tab('Remédios'));
     await userEvent.press(button('Mudar, Remédio A'));
     await userEvent.press(button('Apagar remédio'));
     await userEvent.press(dialog().getByRole('button', { name: 'Apagar para sempre' }));

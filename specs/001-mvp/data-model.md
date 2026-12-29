@@ -162,6 +162,7 @@ Tudo em `src/lib/firestore-paths.ts`, como no Aferi. Nenhum outro arquivo monta 
 | `schedules` inteira | Cálculo das doses previstas | Automático |
 | `doses` com `day >= hoje − 2` | Hoje e lembretes; janela curta por causa da cota | Automático |
 | `doses` por período de `day`, em partes de 30 dias | Histórico e CSV | Automático |
+| `doses` de um `day` só, ou uma só pelo identificador | Tela de um dia antigo e correção de um registro antigo | Automático |
 | `doses` com `medicationId ==` e `day` decrescente | Histórico de um remédio | **Composto** |
 | `schedules` e `doses` com `medicationId ==` | Apagar um remédio | Automático |
 

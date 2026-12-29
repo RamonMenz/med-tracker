@@ -1,5 +1,3 @@
-import { useRouter } from 'expo-router';
-
 import { DeleteAccountButton } from '@/components/account/DeleteAccountButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,12 +10,11 @@ import { useSignOut } from '@/features/auth/useSignOut';
 
 /** Por enquanto, só a conta. As outras opções entram na T-604. */
 export default function SettingsRoute() {
-  const router = useRouter();
   const { user } = useSession();
   const { requestSignOut, dialog, isSigningOut, message } = useSignOut();
 
   return (
-    <Screen>
+    <Screen isTab>
       <Text variant="title">Ajustes</Text>
       <Card>
         <Text variant="section">Conta</Text>
@@ -31,12 +28,6 @@ export default function SettingsRoute() {
         <Text>Apaga para sempre tudo o que o app guarda sobre você. É preciso internet.</Text>
         <DeleteAccountButton disabled={isSigningOut} />
       </Card>
-      <Button
-        label="Voltar"
-        variant="ghost"
-        disabled={isSigningOut}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      />
       <ConfirmDialog {...dialog} />
     </Screen>
   );

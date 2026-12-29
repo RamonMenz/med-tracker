@@ -37,6 +37,7 @@ jest.mock('./src/features/offline/unsent-writes', () => ({
 }));
 jest.mock('./src/features/doses/doses.repo', () => ({
   listenToDoses: jest.fn(() => () => undefined),
+  listenToOlderDoses: jest.fn(() => () => undefined),
   newDoseId: jest.fn(() => 'nova'),
   recordDose: jest.fn(async () => undefined),
   correctDose: jest.fn(async () => undefined),

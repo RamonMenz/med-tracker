@@ -23,17 +23,19 @@ interface CollectionToListen<Item> {
   /** Nome da cópia no aparelho. */
   name: 'medications' | 'schedules' | 'doses';
   source: Query;
+  /** `false`: sem a cópia no aparelho, que é só dos dados que o app precisa mostrar ao abrir sem internet. */
+  hasCopy?: boolean;
   parse: (id: string, value: unknown) => Item;
 }
 
 /** Os documentos de uma consulta: primeiro o que o aparelho tem guardado, depois o que o servidor disser. */
 export function listenToCollection<Item extends { id: string }>(
-  { uid, name, source, parse }: CollectionToListen<Item>,
+  { uid, name, source, hasCopy = true, parse }: CollectionToListen<Item>,
   onList: (list: CollectionList<Item>) => void,
   onError: (error: unknown) => void,
 ): Unsubscribe {
   /** `undefined` enquanto o aparelho não responde. */
-  let copy: CopiedDocument[] | null | undefined;
+  let copy: CopiedDocument[] | null | undefined = hasCopy ? undefined : null;
   let snapshot: QuerySnapshot | null = null;
   let hasAnswered = false;
   let isActive = true;
@@ -63,7 +65,7 @@ export function listenToCollection<Item extends { id: string }>(
     });
     onList({ items, isConfirmed: snapshot !== null && !snapshot.metadata.fromCache, unreadableCount });
 
-    if (snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    if (!hasCopy || snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
     const content = JSON.stringify(items);
     if (content === lastSaved) return;
     lastSaved = content;
@@ -80,10 +82,12 @@ export function listenToCollection<Item extends { id: string }>(
     },
     onError,
   );
-  void readConfirmedCopy(uid, name).then((stored) => {
-    copy = stored;
-    if (isActive && !hasAnswered) publish();
-  });
+  if (hasCopy) {
+    void readConfirmedCopy(uid, name).then((stored) => {
+      copy = stored;
+      if (isActive && !hasAnswered) publish();
+    });
+  }
   return () => {
     isActive = false;
     unsubscribe();

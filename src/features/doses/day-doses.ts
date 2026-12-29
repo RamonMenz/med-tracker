@@ -44,7 +44,7 @@ export interface DaySlot {
   doses: DayDose[];
 }
 
-interface DayInput {
+export interface DayInput {
   medications: MedicationsList;
   /** `null` até o aparelho ou o servidor responder. */
   records: Listed<Dose>[] | null;
@@ -58,6 +58,18 @@ function describeRecord(record: Dose): string {
   const [day, time] = takenAtLocal(record)?.split('T') ?? [];
   if (day === undefined) return 'Pulada';
   return day === record.day ? `Tomada às ${time}` : `Tomada em ${formatDay(day)} às ${time}`;
+}
+
+/** Os registros de remédios "se necessário" feitos num dia, na ordem em que foram tomados. */
+export function dayAsNeeded({ medications, records, day }: Pick<DayInput, 'medications' | 'records' | 'day'>): DayDose[] {
+  const known = new Set(medications.medications.map(({ id }) => id));
+  return (records ?? [])
+    .filter((record) => record.slotTime === null && record.day === day && known.has(record.medicationId))
+    .sort((a, b) => (a.takenAt?.getTime() ?? 0) - (b.takenAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
+    .map((record) => {
+      const { id, medicationName, doseLabel, status, note, isPending } = record;
+      return { id, medicationName, doseLabel, state: status, description: describeRecord(record), delay: null, note, isPending, isPastUnrecorded: false, recordable: null };
+    });
 }
 
 function describeMissing(state: DoseState, knowledge: RecordsKnowledge, isPast: boolean): string {

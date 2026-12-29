@@ -1,10 +1,10 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, render, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { SessionProvider } from '@/features/auth/SessionProvider';
 import { useLocalNow } from '@/features/clock/useLocalNow';
-import { type DosesList, listenToDoses } from '@/features/doses/doses.repo';
-import { DosesProvider, useDoses } from '@/features/doses/DosesProvider';
+import { type DosesList, listenToDoses, listenToOlderDoses } from '@/features/doses/doses.repo';
+import { DosesOfDay, DosesProvider, useDoses } from '@/features/doses/DosesProvider';
 import { resumeUnsentWrites } from '@/features/offline/unsent-writes';
 
 import { announceUser } from '../../../test-utils/session';
@@ -56,4 +56,30 @@ test('leitura recusada: avisa e mantém o que já estava na tela', async () => {
   await act(async () => onList?.(LIST));
   await act(async () => onError?.(new Error('texto interno')));
   expect(result.current).toEqual({ list: LIST, hasFailed: true });
+});
+
+test('um dia antigo tem escuta própria, e trocar de dia não deixa à vista os registros do anterior', async () => {
+  jest.mocked(useLocalNow).mockReturnValue('2027-01-02T00:00');
+  const seen: (DosesList | null)[] = [];
+  const Reader = () => {
+    seen.push(useDoses().list);
+    return null;
+  };
+  const showing = (day: string) => <DosesOfDay day={day}><Reader /></DosesOfDay>;
+  const listenToOlder = jest.mocked(listenToOlderDoses);
+  const stop = jest.fn();
+  listenToOlder.mockReturnValue(stop);
+  const { rerender } = await render(showing('2026-12-30'), { wrapper });
+  await announceUser('pessoa');
+  await act(async () => listenToOlder.mock.calls[0]?.[2](LIST));
+  expect(seen.at(-1)).toBe(LIST);
+
+  await rerender(showing('2026-12-29'));
+  expect(seen.at(-1)).toBeNull();
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(listenToOlder.mock.calls.map(([, scope]) => scope)).toEqual([{ from: '2026-12-30', to: '2026-12-30' }, { from: '2026-12-29', to: '2026-12-29' }]);
+
+  // Os três dias recentes já estão carregados.
+  await rerender(showing('2026-12-31'));
+  expect(listenToOlder).toHaveBeenCalledTimes(2);
 });

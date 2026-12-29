@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import { type DoseOutcome, recordOf } from '@/domain/dose-record';
 import { expectedDoses } from '@/domain/schedule';
-import { type DosesList, listenToDoses } from '@/features/doses/doses.repo';
+import { type DosesList, type DosesScope, listenToDoses, listenToOlderDoses } from '@/features/doses/doses.repo';
 import { listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
 import type { ExpectedDose, Schedule } from '@/types/models';
 
@@ -14,6 +14,7 @@ import { announceUser, prepareDeviceOf } from './session';
 // Para os testes que abrem o app em Hoje.
 
 export const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const tab = (name: string) => screen.getByRole('tab', { name });
 export const button = (name: string) => screen.getByRole('button', { name });
 export const NOW = new Date(2026, 11, 28, 10, 0);
 
@@ -53,6 +54,14 @@ export async function open(url: string, medications: MedicationsList | null, rec
 }
 export const answer = (list: MedicationsList) => act(async () => jest.mocked(listenToMedications).mock.calls.at(-1)?.[1](list));
 export const answerDoses = (list: DosesList) => act(async () => jest.mocked(listenToDoses).mock.calls.at(-1)?.[2](list));
+/** Responde à última escuta de um dia, de um período ou de um registro antigo. */
+export const answerOlder = (scope: DosesScope, list: DosesList | Error) =>
+  act(async () => {
+    const [, , onList, onError] = jest.mocked(listenToOlderDoses).mock.calls.filter(([, asked]) => JSON.stringify(asked) === JSON.stringify(scope)).at(-1) ?? [];
+    if (onList === undefined) throw new Error(`Ninguém pediu ${JSON.stringify(scope)}.`);
+    if (list instanceof Error) onError?.(list);
+    else onList(list);
+  });
 /** O relógio anda, e o app volta a ser usado. */
 export async function moveClock(...date: [number, number, number, number, number]) {
   jest.setSystemTime(new Date(...date));

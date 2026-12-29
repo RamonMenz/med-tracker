@@ -1,4 +1,4 @@
-import { collection, doc, query, type Unsubscribe, where } from 'firebase/firestore';
+import { collection, doc, documentId, query, type QueryConstraint, type Unsubscribe, where } from 'firebase/firestore';
 
 import { type CollectionList, type Listed, listenToCollection } from '@/features/offline/listen-to-collection';
 import { type PendingDose, pendingDoses, saveWrites, watchPendingDoses } from '@/features/offline/unsent-writes';
@@ -37,10 +37,24 @@ function withPending(doses: Listed<Dose>[], pending: PendingDose[]): Listed<Dose
   return [...byId.values()];
 }
 
-/** Os registros de `fromDay` em diante: primeiro o que o aparelho tem guardado, depois o que o servidor disser. */
-export function listenToDoses(
+/** Um período, com os dois dias incluídos (`null`: sem limite), ou um registro só. */
+export type DosesScope = { from: LocalDay | null; to: LocalDay | null } | { id: string };
+
+const isWithin = (scope: DosesScope, { id, day }: Pick<Dose, 'id' | 'day'>): boolean =>
+  'id' in scope ? id === scope.id : (scope.from === null || day >= scope.from) && (scope.to === null || day <= scope.to);
+
+const constraintsOf = (scope: DosesScope): QueryConstraint[] =>
+  'id' in scope
+    ? [where(documentId(), '==', scope.id)]
+    : [
+        ...(scope.from === null ? [] : [where('day', '>=', scope.from)]),
+        ...(scope.to === null ? [] : [where('day', '<=', scope.to)]),
+      ];
+
+function listen(
   uid: string,
-  fromDay: LocalDay,
+  scope: DosesScope,
+  hasCopy: boolean,
   onList: (list: DosesList) => void,
   onError: (error: unknown) => void,
 ): Unsubscribe {
@@ -50,15 +64,31 @@ export function listenToDoses(
   const publish = () => {
     if (received === null) return;
     // A cópia do aparelho pode ser de quando o período começava antes.
-    const items = withPending(received.items, pendingDoses(firestore)).filter(({ day }) => day >= fromDay);
+    const items = withPending(received.items, pendingDoses(firestore)).filter((dose) => isWithin(scope, dose));
     onList({ ...received, items });
   };
-  const source = query(collection(firestore, dosesCollectionPath(uid)), where('day', '>=', fromDay));
+  const source = query(collection(firestore, dosesCollectionPath(uid)), ...constraintsOf(scope));
   const stops = [
-    listenToCollection({ uid, name: 'doses', source, parse: parseDose }, (list) => { received = list; publish(); }, onError),
+    listenToCollection({ uid, name: 'doses', source, hasCopy, parse: parseDose }, (list) => { received = list; publish(); }, onError),
     watchPendingDoses(publish),
   ];
   return () => {
     for (const stop of stops) stop();
   };
 }
+
+/** Os registros de `fromDay` em diante: primeiro o que o aparelho tem guardado, depois o que o servidor disser. */
+export const listenToDoses = (
+  uid: string,
+  fromDay: LocalDay,
+  onList: (list: DosesList) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe => listen(uid, { from: fromDay, to: null }, true, onList, onError);
+
+/** Registros mais antigos. Não ficam guardados no aparelho: sem internet, o Android só mostra os recentes. */
+export const listenToOlderDoses = (
+  uid: string,
+  scope: DosesScope,
+  onList: (list: DosesList) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe => listen(uid, scope, false, onList, onError);
