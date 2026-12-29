@@ -149,3 +149,96 @@ it('outra conta não vê, nem por um instante, o histórico da anterior', async 
   absent('segunda, 28/12');
   expect(stop).toHaveBeenCalledTimes(1);
 });
+
+describe('filtro por remédio (RF-41)', () => {
+  const TWO = listOf([medication('A', 'Remédio A'), medication('B', 'Remédio B')], [
+    version({ medicationId: 'A', times: ['08:00'], effectiveFrom: '2026-12-27T00:00' }),
+    version({ medicationId: 'B', times: ['09:00'], doseLabel: '5 ml', effectiveFrom: '2026-10-01T00:00' }),
+    version({ medicationId: 'B', kind: 'stopped', times: [], doseLabel: '5 ml', effectiveFrom: '2026-11-20T00:00' }),
+  ]);
+  const showingAll = 'Filtrar por remédio. Mostrando todos os remédios';
+  const showingB = 'Filtrar por remédio. Mostrando só Remédio B';
+  const onlyB = (scope: { from: string | null; to: string | null }) => ({ ...scope, medicationId: 'B' });
+  const option = (name: string | RegExp) => screen.getByRole('radio', { name });
+
+  it('remédio encerrado: só as doses dele, desde o fim do uso, e volta a mostrar todos', async () => {
+    const stop = jest.fn();
+    jest.mocked(listenToOlderDoses).mockReturnValue(stop);
+    const result = await open('/history', TWO, doses());
+    await answerOlder(NEWEST, doses());
+    expect(headers()).toEqual(['Histórico', 'segunda, 28/12', 'domingo, 27/12']);
+    await userEvent.press(button(showingAll));
+    expect(option('Todos os remédios')).toBeChecked();
+    expect(screen.getAllByRole('radio').map(({ props }) => props.accessibilityLabel)).toEqual([
+      'Todos os remédios', 'Remédio A. 1 comprimido. Em uso', 'Remédio B. 5 ml. Uso encerrado',
+    ]);
+    expect(auditAccessibility(result)).toEqual([]);
+
+    await userEvent.press(option(/^Remédio B/));
+    expect(screen.queryByRole('radio')).toBeNull();
+    // As doses de antes saem na hora, e a escuta delas termina.
+    expect(headers()).toEqual(['Histórico']);
+    expect(stop).toHaveBeenCalledTimes(1);
+    await answerOlder(onlyB(NEWEST), doses());
+    // Sem dose no último mês: a parte anterior vem sozinha.
+    await answerOlder(onlyB(SECOND), doses());
+    expect(asked()).toEqual([NEWEST, onlyB(NEWEST), onlyB(SECOND)]);
+    expect(headers()[1]).toBe('quinta, 19/11');
+    expect(screen.getAllByText('09:00: Remédio B, 5 ml').length).toBeGreaterThan(0);
+    absent(/Remédio A/);
+
+    await userEvent.press(button(showingB));
+    expect(option(/^Remédio B/)).toBeChecked();
+    await userEvent.press(option('Todos os remédios'));
+    expect(headers()).toEqual(['Histórico']);
+    await answerOlder(NEWEST, doses());
+    expect(headers()).toEqual(['Histórico', 'segunda, 28/12', 'domingo, 27/12']);
+    expect(button(showingAll)).toBeOnTheScreen();
+  });
+
+  it('desistir não muda nada; sem dose nem registro, diz que é deste remédio', async () => {
+    const list = listOf([...TWO.medications, medication('C', 'Remédio C')], [...TWO.schedules, version({ medicationId: 'C', kind: 'asNeeded', times: [] })]);
+    await open('/history', list, doses());
+    await userEvent.press(button(showingAll));
+    await userEvent.press(button('Cancelar'));
+    expect(asked()).toEqual([NEWEST]);
+    await userEvent.press(button(showingAll));
+    await userEvent.press(option(/^Remédio C/));
+    await answerOlder({ ...NEWEST, medicationId: 'C' }, doses());
+    await answerOlder({ ...BEFORE_ALL, medicationId: 'C' }, { ...doses(), isConfirmed: false });
+    absent(/^Nenhum registro/);
+    await answerOlder({ ...BEFORE_ALL, medicationId: 'C' }, doses());
+    expect(screen.getByText('Nenhum registro deste remédio.')).toBeOnTheScreen();
+  });
+
+  it('remédio apagado em outro aparelho: volta a mostrar todos', async () => {
+    await open('/history', TWO, doses());
+    await userEvent.press(button(showingAll));
+    await userEvent.press(option(/^Remédio B/));
+    await answer({ ...TWO, medications: TWO.medications.slice(0, 1), schedules: TWO.schedules.slice(0, 1) });
+    expect(asked()).toEqual([NEWEST, onlyB(NEWEST), NEWEST]);
+    // Com um remédio só, não há o que filtrar.
+    expect(screen.queryByRole('button', { name: /^Filtrar/ })).toBeNull();
+  });
+
+  it('sem o servidor, os registros recentes de outro remédio não entram na lista filtrada', async () => {
+    const copied = { ...doses(record('2026-12-27', 0, taken(2026, 11, 27, 8, 0))), isConfirmed: false };
+    await open('/history', { ...TWO, isConfirmed: false }, copied);
+    await answerOlder(NEWEST, { ...doses(), isConfirmed: false });
+    expect(screen.getByText('Tomada às 08:00')).toBeOnTheScreen();
+    await userEvent.press(button(showingAll));
+    await userEvent.press(option(/^Remédio B/));
+    await answerOlder(onlyB(NEWEST), { ...doses(), isConfirmed: false });
+    absent('Tomada às 08:00');
+    expect(headers()).toEqual(['Histórico']);
+  });
+
+  it('leitura recusada: tenta de novo só as doses dele', async () => {
+    await open('/history', TWO, doses());
+    await userEvent.press(button(showingAll));
+    await userEvent.press(option(/^Remédio B/));
+    await answerOlder(onlyB(NEWEST), new Error('texto interno'));
+    await userEvent.press(button('Tentar de novo'));
+    expect(asked()).toEqual([NEWEST, onlyB(NEWEST), onlyB(NEWEST)]);
+  });
+});

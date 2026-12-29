@@ -415,6 +415,31 @@ test('registros antigos: só os do período ou do identificador pedido, com a fi
   expect(phone.disk?.items.get(copyKey)).toBe(copy);
 });
 
+test('só um remédio: as regras aceitam a consulta, e o que ainda não subiu do outro fica de fora', async () => {
+  const createdAt = new Date(0);
+  await asAdmin((firestore) => setDoc(doc(firestore, medicationDocPath(uid, 'outro')), { ...validMedication, createdAt, updatedAt: createdAt }));
+  const ofOther = recordOf(
+    expectedDoses([version({ medicationId: 'outro', times: ['08:00', '14:00'] })], DAY, ZONE)[0] as (typeof EXPECTED)[number], 'Remédio B', ZONE, skipped,
+  );
+  await phone.open({ online: true });
+  await phone.show();
+  await recordOn(phone, DOSE);
+  await recordOn(phone, ofOther);
+  await allSent(phone);
+
+  let seen = '';
+  const stop = phone.app.doses.listenToOlderDoses(uid, { from: DAY, to: null, medicationId: 'outro' }, ({ items, isConfirmed }) => {
+    seen = `${isConfirmed} ${items.map(({ id, isPending }) => id + (isPending ? '*' : '')).sort().join()}`;
+  }, (error) => { throw error; });
+  const expectSeen = (expected: string) => waitFor(() => seen === expected, expected).catch(() => expect(seen).toBe(expected));
+  await expectSeen(`true ${ofOther.id}`);
+  await phone.flipNetwork();
+  await recordOn(phone, record(skipped, 1));
+  await correctOn(phone, ofOther, { status: 'skipped', note: 'enjoo' });
+  await expectSeen(`false ${ofOther.id}*`);
+  stop();
+});
+
 describe('navegador, em que o SDK guarda a fila', () => {
   beforeEach(async () => {
     phone = new Phone(uid, null);

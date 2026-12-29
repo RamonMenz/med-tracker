@@ -1,4 +1,4 @@
-import { collection, doc, documentId, query, type QueryConstraint, type Unsubscribe, where } from 'firebase/firestore';
+import { collection, doc, documentId, orderBy, query, type QueryConstraint, type Unsubscribe, where } from 'firebase/firestore';
 
 import { type CollectionList, type Listed, listenToCollection } from '@/features/offline/listen-to-collection';
 import { type PendingDose, pendingDoses, saveWrites, watchPendingDoses } from '@/features/offline/unsent-writes';
@@ -37,11 +37,15 @@ function withPending(doses: Listed<Dose>[], pending: PendingDose[]): Listed<Dose
   return [...byId.values()];
 }
 
-/** Um período, com os dois dias incluídos (`null`: sem limite), ou um registro só. */
-export type DosesScope = { from: LocalDay | null; to: LocalDay | null } | { id: string };
+/** Um período, com os dois dias incluídos (`null`: sem limite), de um remédio ou de todos; ou um registro só. */
+export type DosesScope = { from: LocalDay | null; to: LocalDay | null; medicationId?: string } | { id: string };
 
-const isWithin = (scope: DosesScope, { id, day }: Pick<Dose, 'id' | 'day'>): boolean =>
-  'id' in scope ? id === scope.id : (scope.from === null || day >= scope.from) && (scope.to === null || day <= scope.to);
+const isWithin = (scope: DosesScope, { id, day, medicationId }: Dose): boolean =>
+  'id' in scope
+    ? id === scope.id
+    : (scope.from === null || day >= scope.from) &&
+      (scope.to === null || day <= scope.to) &&
+      (scope.medicationId === undefined || medicationId === scope.medicationId);
 
 const constraintsOf = (scope: DosesScope): QueryConstraint[] =>
   'id' in scope
@@ -49,6 +53,8 @@ const constraintsOf = (scope: DosesScope): QueryConstraint[] =>
     : [
         ...(scope.from === null ? [] : [where('day', '>=', scope.from)]),
         ...(scope.to === null ? [] : [where('day', '<=', scope.to)]),
+        // A ordem é a do índice composto. Sem ela, o servidor pediria outro, e o emulador não avisa (T-704).
+        ...(scope.medicationId === undefined ? [] : [where('medicationId', '==', scope.medicationId), orderBy('day', 'desc')]),
       ];
 
 function listen(

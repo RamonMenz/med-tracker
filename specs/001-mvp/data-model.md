@@ -163,12 +163,12 @@ Tudo em `src/lib/firestore-paths.ts`, como no Aferi. Nenhum outro arquivo monta 
 | `doses` com `day >= hoje − 2` | Hoje e lembretes; janela curta por causa da cota | Automático |
 | `doses` por período de `day`, em partes de 30 dias | Histórico e CSV | Automático |
 | `doses` de um `day` só, ou uma só pelo identificador | Tela de um dia antigo e correção de um registro antigo | Automático |
-| `doses` com `medicationId ==` e `day` decrescente | Histórico de um remédio | **Composto** |
+| `doses` com `medicationId ==`, período de `day` em partes de 30 dias e `day` decrescente | Histórico de um remédio | **Composto** |
 | `schedules` e `doses` com `medicationId ==` | Apagar um remédio | Automático |
 
 O índice composto está em [`firestore.indexes.json`](../../firestore.indexes.json).
 
-O emulador não acusa índice composto faltando. A consulta por remédio precisa ser conferida no projeto Firebase de teste (T-704).
+O emulador não acusa índice composto faltando. Um teste compara a consulta com o arquivo do índice, mas não substitui o servidor de verdade. A consulta por remédio precisa ser conferida no projeto Firebase de teste (T-704).
 
 ## 7. Security Rules
 

@@ -1,6 +1,6 @@
 import { type DoseOutcome, recordOf } from '@/domain/dose-record';
 import { expectedDoses } from '@/domain/schedule';
-import { daysOfPart, type HistoryPart, newestPart, partBefore, withRecent } from '@/features/doses/history-days';
+import { daysOfPart, type HistoryPart, newestPart, onlyMedication, partBefore, withRecent } from '@/features/doses/history-days';
 import type { MedicationsList } from '@/features/medications/medications.repo';
 import type { Dose, ExpectedDose, Schedule } from '@/types/models';
 
@@ -47,6 +47,15 @@ describe('partes', () => {
     expect(partBefore({ from: '2026-11-29', to: null }, medications([A], false))).not.toBeNull();
     expect(partBefore({ from: '2026-11-29', to: null }, medications([]))).toEqual({ from: null, to: '2026-11-28' });
   });
+});
+
+it('com um remédio só, as partes vão até o começo da agenda dele, e as doses são só as dele', () => {
+  const both = medications([A, version({ medicationId: 'B', times: ['12:00'], effectiveFrom: '2026-12-27T00:00' })]);
+  both.medications.push({ ...both.medications[0], id: 'B', name: 'Água' } as (typeof both.medications)[number]);
+  const only = onlyMedication(both, 'B');
+  expect(partBefore({ from: '2026-11-29', to: null }, only)).toEqual({ from: null, to: '2026-11-28' });
+  const days = daysOfPart({ part: newestPart('2026-12-28'), list: { items: [], isConfirmed: true, unreadableCount: 0 }, hasFailed: false, medications: only, now: '2026-12-28T10:00', timeZone: ZONE });
+  expect(days.map(({ day, slots }) => [day, ...slots.flatMap(({ doses }) => doses.map(({ medicationName }) => medicationName))])).toEqual([['2026-12-27', 'Água']]);
 });
 
 describe('dias', () => {

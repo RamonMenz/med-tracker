@@ -26,6 +26,13 @@ export const firstDayOf = ({ schedules }: MedicationsList): LocalDay | null =>
     return first === null || day < first ? day : first;
   }, null);
 
+/** Só um remédio e a agenda dele: as partes também vão só até o começo dela. */
+export const onlyMedication = (list: MedicationsList, id: string): MedicationsList => ({
+  ...list,
+  medications: list.medications.filter((medication) => medication.id === id),
+  schedules: list.schedules.filter(({ medicationId }) => medicationId === id),
+});
+
 export const newestPart = (today: LocalDay): HistoryPart => ({ from: addDays(today, 1 - PART_DAYS), to: null });
 
 /**

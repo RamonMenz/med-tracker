@@ -822,6 +822,59 @@ test('Histórico: os dias em partes até o começo, um registro antigo corrigido
   }, { timezoneId });
 });
 
+test('Histórico de um remédio encerrado: só as doses dele, com zoom, pelo teclado e sem internet', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const longName = 'Remédio de nome bem comprido 0,5 mg/mL';
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['08:00'], 'fixed', 75);
+    await seedMedication(uid, 'B', longName, '20 gotas em meio copo de água', ['09:00'], 'fixed', 75);
+    const text = (value) => ({ stringValue: value });
+    const none = { nullValue: null };
+    await seed(uid, 'schedules', 'fim-B', {
+      medicationId: text('B'), kind: text('stopped'), doseLabel: text('20 gotas em meio copo de água'), times: { arrayValue: { values: [] } }, weekdays: none,
+      intervalHours: none, effectiveFrom: text(`${dayFromNow(-40).iso}T00:00`), endDate: none, createdAt: { timestampValue: new Date(Date.now() - 40 * 86_400_000).toISOString() },
+    });
+    const capture = async (name) => {
+      if (process.env.E2E_CAPTURES) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png` }));
+    };
+    const filter = page.getByRole('button', { name: /^Filtrar por remédio\. / });
+    const linesOf = (name) => page.getByText(new RegExp(`^\\d\\d:\\d\\d: ${name}`)).filter({ visible: true });
+
+    await tab(page, 'Histórico').click();
+    await linesOf('Remédio A').first().waitFor();
+    assert.equal(await linesOf(longName).count(), 0);
+    await filter.click();
+    await page.getByRole('dialog', { name: 'Filtrar por remédio' }).waitFor();
+    await capture('filtro');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
+    await capture('filtro-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByRole('radio', { name: `${longName}. 20 gotas em meio copo de água. Uso encerrado` }).click();
+
+    // A primeira dose dele à vista é a do último dia de uso, de mais de um mês atrás.
+    await linesOf(longName).first().waitFor();
+    assert.equal(await linesOf('Remédio A').count(), 0);
+    const [year, month, date] = dayFromNow(-41).iso.split('-');
+    assert.match(await page.getByRole('button', { name: /^Abrir / }).first().getAttribute('aria-label'), new RegExp(`${date}/${month}/${year}$`));
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('filtrado');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await page.setViewportSize({ width: 360, height: 740 });
+
+    // Sem internet, voltar a mostrar todos, pelo teclado.
+    await context.setOffline(true);
+    await filter.focus();
+    await page.keyboard.press('Enter');
+    await option(page, 'Todos os remédios').focus();
+    await page.keyboard.press('Space');
+    await linesOf('Remédio A').first().waitFor();
+    await page.getByText('O servidor ainda não respondeu. Esta lista pode estar incompleta.').waitFor();
+    await context.setOffline(false);
+  }));
+
 test('registrar: um toque perto do horário, pergunta longe dele, todos de uma vez, sem internet, e o registro de outro aparelho vale', () => {
   const timezoneId = middayZone();
   return withPage(async ({ context, page }) => {
