@@ -451,6 +451,10 @@ test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se n
       ['interval', ['06:00', '14:00', '22:00'], 8, `${start.iso}T00:00`, end.iso],
     );
 
+    // O banco já tem o remédio B, mas o navegador pode ainda não saber: sem esperar, ele também ficaria pendente.
+    const allSent = () => waitUntil('nada pendente', async () => (await page.getByText('Pendente de sincronização').count()) === 0, 60_000);
+    await allSent();
+
     // Se necessário, sem internet: aparece na hora como pendente e sobe quando ela volta.
     await context.setOffline(true);
     await addNew(page).click();
@@ -460,7 +464,7 @@ test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se n
     await card(page, 'Remédio C').getByText('Se necessário, sem horário e sem lembrete').waitFor();
     await card(page, 'Remédio C').getByText('Pendente de sincronização').waitFor();
     await context.setOffline(false);
-    await page.getByText('Pendente de sincronização').waitFor({ state: 'detached', timeout: 60_000 });
+    await allSent();
     assert.deepEqual((await scheduleOf('20 gotas')).times, []);
     assert.equal(await readMedications(uid), 'Remédio A,Remédio B,Remédio C');
   }));
