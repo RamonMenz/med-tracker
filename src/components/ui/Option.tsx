@@ -12,12 +12,14 @@ export interface OptionProps {
   label: string;
   /** Quando o rótulo é uma abreviação: "seg" é lido "segunda". */
   accessibilityLabel?: string;
+  /** Segunda linha, lida junto com o rótulo. */
+  detail?: string;
   isSelected: boolean;
   onPress: () => void;
 }
 
 /** Uma escolha de um `OptionGroup`. O desenho muda de forma, não só de cor. */
-export function Option({ role, label, accessibilityLabel = label, isSelected, onPress }: OptionProps) {
+export function Option({ role, label, accessibilityLabel = label, detail, isSelected, onPress }: OptionProps) {
   const palette = usePalette();
   const [SelectedIcon, EmptyIcon] = role === 'radio' ? [ChosenIcon, NotChosenIcon] : [CheckedIcon, UncheckedIcon];
   const Icon = isSelected ? SelectedIcon : EmptyIcon;
@@ -25,7 +27,7 @@ export function Option({ role, label, accessibilityLabel = label, isSelected, on
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={detail === undefined ? accessibilityLabel : `${accessibilityLabel}. ${detail}`}
       accessibilityState={{ checked: isSelected }}
       aria-checked={isSelected}
       onPress={onPress}
@@ -40,7 +42,10 @@ export function Option({ role, label, accessibilityLabel = label, isSelected, on
       <View className="shrink-0">
         <Icon size={20} color={isSelected ? palette.primary : palette.muted} aria-hidden />
       </View>
-      <Text className="shrink">{label}</Text>
+      <View className="shrink">
+        <Text>{label}</Text>
+        {detail === undefined ? null : <Text variant="caption">{detail}</Text>}
+      </View>
     </Pressable>
   );
 }

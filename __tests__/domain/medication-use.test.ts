@@ -37,10 +37,13 @@ describe('situação do remédio', () => {
     expect(stageOf([version({ effectiveFrom: '2027-01-02T00:00' }), stopped('2026-12-28T09:00')])).toBe('ended');
   });
 
-  it('com uma mudança marcada para depois, vale a agenda de agora', () => {
+  it('com uma mudança marcada para depois, vale a agenda de agora, e a outra fica como a próxima', () => {
     const current = version();
     const next = version({ times: ['09:00'], effectiveFrom: '2027-01-02T00:00' });
-    expect(medicationUse([current, next], NOW)).toEqual({ stage: 'inUse', schedule: current });
+    expect(medicationUse([current, next], NOW)).toEqual({ stage: 'inUse', schedule: current, next });
+    // Uma decisão mais nova cancela a que ainda não começou.
+    const newer = version({ times: ['10:00'], effectiveFrom: NOW });
+    expect(medicationUse([current, next, newer], NOW)).toEqual({ stage: 'inUse', schedule: newer, next: null });
   });
 });
 

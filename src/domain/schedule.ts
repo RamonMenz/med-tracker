@@ -23,12 +23,14 @@ export function intervalTimes(firstTime: LocalTime, intervalHours: number): Loca
 const compareDecisions = (a: Schedule, b: Schedule) =>
   a.createdAt.getTime() - b.createdAt.getTime() || (a.id > b.id ? 1 : -1);
 
+/** A decisão mais recente, tenha ou não começado a valer. As versões são de um remédio só. */
+export const lastDecided = (versions: Schedule[]): Schedule | null =>
+  versions.reduce<Schedule | null>((last, version) => (last && compareDecisions(last, version) > 0 ? last : version), null);
+
 /** Versão que vale num horário: entre as que já tinham começado, a decidida por último. As versões são de um remédio só. */
 export function scheduleInForce(versions: Schedule[], day: LocalDay, time: LocalTime): Schedule | null {
   const moment = `${day}T${time}`;
-  return versions
-    .filter(({ effectiveFrom }) => effectiveFrom <= moment)
-    .reduce<Schedule | null>((last, version) => (last && compareDecisions(last, version) > 0 ? last : version), null);
+  return lastDecided(versions.filter(({ effectiveFrom }) => effectiveFrom <= moment));
 }
 
 /** O Luxon conta a partir de segunda-feira; aqui, 1 é domingo. */

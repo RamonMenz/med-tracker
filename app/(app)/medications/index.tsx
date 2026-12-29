@@ -54,7 +54,11 @@ export default function MedicationsRoute() {
           <View key={stage} className="gap-3">
             <Text variant="section">{title}</Text>
             {groups[stage].map((item) => (
-              <MedicationCard key={item.medication.id} {...item} />
+              <MedicationCard
+                key={item.medication.id}
+                {...item}
+                onChange={() => router.push({ pathname: '/medications/[id]', params: { id: item.medication.id } })}
+              />
             ))}
           </View>
         ),

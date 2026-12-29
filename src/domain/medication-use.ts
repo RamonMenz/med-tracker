@@ -4,7 +4,9 @@ import { expectedDoses, MAX_TIMES_PER_DAY, nextDays, scheduleInForce } from './s
 
 /** Situação do remédio. É calculada, nunca gravada. A agenda é a que a justifica. */
 export type MedicationUse =
-  | { stage: 'inUse' | 'upcoming' | 'ended'; schedule: Schedule }
+  /** `next`: mudança já decidida que ainda não começou a valer. */
+  | { stage: 'inUse'; schedule: Schedule; next: Schedule | null }
+  | { stage: 'upcoming' | 'ended'; schedule: Schedule }
   /** Sem agenda legível, não dá para dizer se está em uso. */
   | { stage: 'unknown' };
 
@@ -17,8 +19,6 @@ const givesDosesOn = ({ kind, endDate }: Schedule, day: LocalDay) =>
 export function medicationUse(versions: Schedule[], now: LocalDateTime): MedicationUse {
   const [today, time] = splitMoment(now);
   const current = scheduleInForce(versions, today, time);
-  if (current && givesDosesOn(current, today)) return { stage: 'inUse', schedule: current };
-
   const upcoming = versions
     .filter((version) => {
       const [day, start] = splitMoment(version.effectiveFrom);
@@ -26,6 +26,7 @@ export function medicationUse(versions: Schedule[], now: LocalDateTime): Medicat
       return version.effectiveFrom > now && givesDosesOn(version, day) && scheduleInForce(versions, day, start) === version;
     })
     .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))[0];
+  if (current && givesDosesOn(current, today)) return { stage: 'inUse', schedule: current, next: upcoming ?? null };
   if (upcoming) return { stage: 'upcoming', schedule: upcoming };
   return current ? { stage: 'ended', schedule: current } : { stage: 'unknown' };
 }

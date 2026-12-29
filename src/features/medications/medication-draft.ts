@@ -1,7 +1,7 @@
 import { ZodError } from 'zod';
 
 import { exceedsTimesPerDay, hasAnyDose } from '@/domain/medication-use';
-import { intervalTimes, MAX_TIMES_PER_DAY } from '@/domain/schedule';
+import { intervalTimes, MAX_TIMES_PER_DAY, nextDays } from '@/domain/schedule';
 import type { LocalDateTime, LocalDay, LocalTime, MedicationInput, Schedule, ScheduleInput } from '@/types/models';
 
 import { parseMedicationInput } from './medication.schema';
@@ -23,6 +23,8 @@ export interface MedicationDraft {
   startDay: LocalDay | null;
   hasEnd: boolean;
   endDay: LocalDay | null;
+  /** Só na mudança de uma agenda em uso, quando ela criaria mais uma dose hoje (RF-15). `null`: ainda sem escolha. */
+  changeStart: 'now' | 'tomorrow' | null;
 }
 
 export const EMPTY_DRAFT: MedicationDraft = {
@@ -39,15 +41,17 @@ export const EMPTY_DRAFT: MedicationDraft = {
   startDay: null,
   hasEnd: false,
   endDay: null,
+  changeStart: null,
 };
 
 export type DraftField =
-  | 'name' | 'doseLabel' | 'note' | 'use' | 'times' | 'weekdays' | 'intervalHours' | 'firstTime' | 'startDay' | 'endDay';
+  | 'name' | 'doseLabel' | 'note' | 'use' | 'times' | 'weekdays' | 'intervalHours' | 'firstTime' | 'startDay' | 'endDay'
+  | 'changeStart';
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
-export type DraftResult =
-  | { errors: DraftErrors }
-  | { errors: null; medication: MedicationInput; schedule: Omit<ScheduleInput, 'medicationId'> };
+type DraftSchedule = Omit<ScheduleInput, 'medicationId'>;
+
+export type DraftResult = { errors: DraftErrors } | { errors: null; medication: MedicationInput; schedule: DraftSchedule };
 
 /** Horários do uso "a cada X horas", para a pessoa conferir antes de salvar. */
 export const draftIntervalTimes = ({ firstTime, intervalHours }: MedicationDraft): LocalTime[] | null =>
@@ -75,9 +79,12 @@ function findMissing(draft: MedicationDraft, today: LocalDay): DraftErrors {
   return errors;
 }
 
-function buildSchedule(draft: MedicationDraft, now: LocalDateTime): Omit<ScheduleInput, 'medicationId'> {
+const tomorrowOf = (today: LocalDay) => nextDays(today, 2)[1] as LocalDay;
+
+function buildSchedule(draft: MedicationDraft, now: LocalDateTime): DraftSchedule {
   const { use, times, isEveryDay, weekdays, startsToday, startDay, hasEnd, endDay } = draft;
   const today = now.slice(0, 10);
+  const isFromNow = startsToday || startDay === null || startDay === today;
   const chosenTimes = times.flatMap(({ value }) => (value === null ? [] : [value])).sort();
   return {
     kind: use ?? 'fixed',
@@ -86,7 +93,7 @@ function buildSchedule(draft: MedicationDraft, now: LocalDateTime): Omit<Schedul
     weekdays: use !== 'fixed' || isEveryDay || weekdays.length === 7 ? null : [...weekdays].sort(),
     intervalHours: use === 'interval' ? draft.intervalHours : null,
     // Começando hoje, só valem os horários que ainda não passaram: os outros apareceriam como "Sem registro".
-    effectiveFrom: startsToday || startDay === null || startDay === today ? now : `${startDay}T00:00`,
+    effectiveFrom: draft.changeStart === 'tomorrow' ? `${tomorrowOf(today)}T00:00` : isFromNow ? now : `${startDay}T00:00`,
     endDate: hasEnd ? endDay : null,
   };
 }
@@ -111,25 +118,45 @@ function collectErrors(errors: DraftErrors, fieldOf: Record<string, DraftField>,
   }
 }
 
-/** Confere o formulário e devolve o que gravar. `others` são as agendas dos outros remédios. */
-export function readDraft(draft: MedicationDraft, now: LocalDateTime, others: Schedule[]): DraftResult {
-  const today = now.slice(0, 10);
-  const errors = findMissing(draft, today);
-  const note = draft.note.trim();
-  const medication: MedicationInput = { name: draft.name.trim(), note: note === '' ? null : note, status: 'active' };
-  const schedule = buildSchedule(draft, now);
-  // O remédio ainda não existe. Este identificador só serve para a conferência.
-  const candidate = { ...schedule, medicationId: 'novo' };
+/** Nome e observação, sem espaços sobrando. */
+export function readText({ name, note }: MedicationDraft): { errors: DraftErrors; medication: MedicationInput } {
+  const trimmedNote = note.trim();
+  const medication: MedicationInput = { name: name.trim(), note: trimmedNote === '' ? null : trimmedNote, status: 'active' };
+  const errors: DraftErrors = {};
   collectErrors(errors, FIELD_OF, () => parseMedicationInput(medication));
-  collectErrors(errors, draft.use === 'fixed' ? FIXED_FIELD_OF : FIELD_OF, () => parseScheduleInput(candidate));
+  return { errors, medication };
+}
 
-  if (Object.keys(errors).length === 0 && draft.use !== 'asNeeded') {
-    const version: Schedule = { ...candidate, id: 'nova', createdAt: new Date() };
-    if (!hasAnyDose(version)) errors.endDay = 'Nenhuma dose cabe nesse período. Confira os horários, os dias e o fim.';
-    else if (exceedsTimesPerDay([...others, version], today)) {
-      const field = draft.use === 'interval' ? 'firstTime' : 'times';
-      errors[field] = `Com este remédio, um dia passaria de ${MAX_TIMES_PER_DAY} horários diferentes, o máximo do app.`;
-    }
-  }
-  return Object.keys(errors).length > 0 ? { errors } : { errors: null, medication, schedule };
+/** A agenda como está no formulário, conferida campo a campo. */
+export function readSchedule(draft: MedicationDraft, now: LocalDateTime): { errors: DraftErrors; schedule: DraftSchedule } {
+  const errors = findMissing(draft, now.slice(0, 10));
+  const schedule = buildSchedule(draft, now);
+  collectErrors(errors, draft.use === 'fixed' ? FIXED_FIELD_OF : FIELD_OF, () => parseScheduleInput({ ...schedule, medicationId: CANDIDATE }));
+  return { errors, schedule };
+}
+
+/** Só serve para a conferência: o remédio pode ainda não existir. */
+const CANDIDATE = 'novo';
+
+/** O que só se vê com a agenda completa: se há alguma dose e se cabe no limite do dia. `others` são as dos outros remédios. */
+export function checkPlan(schedule: DraftSchedule, now: LocalDateTime, others: Schedule[]): DraftErrors {
+  if (schedule.kind === 'asNeeded') return {};
+  const version: Schedule = { ...schedule, medicationId: CANDIDATE, id: 'nova', createdAt: new Date() };
+  if (!hasAnyDose(version)) return { endDay: 'Nenhuma dose cabe nesse período. Confira os horários, os dias e o fim.' };
+  if (!exceedsTimesPerDay([...others, version], now.slice(0, 10))) return {};
+  return {
+    [schedule.kind === 'interval' ? 'firstTime' : 'times']:
+      `Com este remédio, um dia passaria de ${MAX_TIMES_PER_DAY} horários diferentes, o máximo do app.`,
+  };
+}
+
+export const hasErrors = (errors: DraftErrors) => Object.keys(errors).length > 0;
+
+/** Confere o cadastro de um remédio e devolve o que gravar. */
+export function readDraft(draft: MedicationDraft, now: LocalDateTime, others: Schedule[]): DraftResult {
+  const text = readText(draft);
+  const { errors: scheduleErrors, schedule } = readSchedule(draft, now);
+  const errors = { ...text.errors, ...scheduleErrors };
+  if (!hasErrors(errors)) Object.assign(errors, checkPlan(schedule, now, others));
+  return hasErrors(errors) ? { errors } : { errors: null, medication: text.medication, schedule };
 }

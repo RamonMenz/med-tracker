@@ -204,7 +204,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | **Hoje** | Grupos por horário, "Tomei" em cada dose, "Tomei todos", "se necessário" no fim | É a tela inicial. Nada de menu antes do registro |
 | **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
 | **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
-| **Editar** | Nome, quantidade, horários, dias, início e fim | Começa do zero a cada abertura (E-151) |
+| **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar e retomar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |
 | **Histórico** | Por dia, com filtro por remédio | Partes de 30 dias |
 | **Ajustes** | RF-50 | — |
 

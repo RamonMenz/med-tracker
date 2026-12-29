@@ -28,7 +28,6 @@ jest.mock('./src/features/medications/medications.repo', () => ({
   listenToMedications: jest.fn(() => () => undefined),
   addMedication: jest.fn(async () => 'novo'),
   changeMedication: jest.fn(async () => undefined),
-  addSchedule: jest.fn(async () => undefined),
 }));
 jest.mock('./src/features/offline/unsent-writes', () => ({
   resumeUnsentWrites: jest.fn(async () => undefined),

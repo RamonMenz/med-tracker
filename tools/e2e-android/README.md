@@ -6,6 +6,7 @@ Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 - a autorização: sem internet e com ela, até a apresentação e o app;
 - a conta continua depois de fechar o app: com rede, com o servidor mudo e sem rede;
 - um cadastro feito sem internet, pela tela e pelo relógio do Android, sobrevive ao fechamento do app, sobe uma vez e depois aparece sem internet;
+- mexer num remédio, sair pelo botão Voltar e abrir outro não mistura os dados, e encerrar vale só para ele;
 - a cópia de um celular para outro, simulada com o transporte de teste do Android, não leva nada do app;
 - sair fecha a conta, e dá para entrar de novo sem reabrir o app;
 - excluir a conta não apaga nada sem internet; com ela, apaga tudo, no servidor e no aparelho, e entrar de novo começa do zero;

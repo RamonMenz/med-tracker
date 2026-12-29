@@ -471,6 +471,44 @@ test('com a letra no máximo e 360 dp de largura, dá para cadastrar um remédio
     check('lista');
   }));
 
+test('mudar um remédio, sair pelo botão Voltar e abrir outro não mistura os dados; encerrar vale só para ele', async () => {
+  const fieldShows = (label, text) => (screen) => pick(screen, label).some(({ isField, names }) => isField && names.includes(text));
+  await openMedications();
+  await until('o remédio A na lista', shows('Mudar, RemedioA'), { act: scrollDown });
+  await tap('Mudar, RemedioA', fieldShows('Nome do remédio', 'RemedioA'));
+  capture('mudar-a');
+  // Escreve no campo do A e desiste.
+  press(pick(readScreen(), 'Nome do remédio').find(({ isField }) => isField));
+  await until('o teclado abre', () => keyboardTop() !== null);
+  shell('input', 'text', 'Mexido');
+  await until('o texto muda', (screen) => !fieldShows('Nome do remédio', 'RemedioA')(screen));
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('o teclado fecha', () => keyboardTop() === null);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('volta à lista', shows('Cadastrar remédio'), { act: scrollUp });
+
+  await until('o remédio B na lista', shows('Mudar, RemedioB'), { act: scrollDown });
+  await tap('Mudar, RemedioB', fieldShows('Nome do remédio', 'RemedioB'));
+  assert.ok(fieldShows('Quantidade', '5ml')(readScreen()), 'a quantidade é a do B');
+  capture('mudar-b');
+  const before = await countMedications();
+  await until('o botão de encerrar', shows('Encerrar uso'), { act: scrollDown });
+  await tap('Encerrar uso', shows('Encerrar o uso de RemedioB?'));
+  await sleep(1500);
+  capture('encerrar');
+  await until('volta à lista, encerrado', shows('Uso encerrado'), {
+    act: (screen) => {
+      const [confirm] = pick(screen, 'Encerrar uso').slice(-1);
+      if (shows('Encerrar o uso de RemedioB?')(screen) && confirm) press(confirm);
+      else scrollDown();
+    },
+  });
+  await until('o remédio A continua em uso', (screen) => shows('RemedioA')(screen) && shows('Em uso')(screen), { act: scrollUp });
+  const deadline = Date.now() + 60_000;
+  while ((await countMedications())[1] === before[1] && Date.now() < deadline) await sleep(1000);
+  assert.deepEqual(await countMedications(), [before[0], before[1] + 1], 'uma versão a mais, e nenhum remédio a mais');
+});
+
 test('a cópia de um celular para outro não leva nada do app', () => {
   const PARAMETERS = 'backup_local_transport_parameters';
   const backUp = () => {
