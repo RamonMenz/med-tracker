@@ -46,7 +46,7 @@ function checkSchedule(schedule: ScheduleShape, context: z.RefinementCtx) {
   }
 
   // Datas em AAAA-MM-DD ficam em ordem também como texto.
-  if (endDate !== null && endDate < effectiveFrom.slice(0, 10)) reject('endDate', 'O fim deve ser depois do início.');
+  if (endDate !== null && endDate < effectiveFrom.slice(0, 10)) reject('endDate', 'O último dia não pode ser antes do início.');
 }
 
 const scheduleSchema = scheduleInputShape.extend({ createdAt: dateField }).superRefine(checkSchedule);

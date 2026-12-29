@@ -7,6 +7,8 @@ import { doseIdFor } from './dose-id';
 // Nada aqui lê o relógio ou o fuso do aparelho: os dois são parâmetros.
 
 const HOURS_PER_DAY = 24;
+/** Horários diferentes num dia, somando todos os remédios (DEC-26). */
+export const MAX_TIMES_PER_DAY = 24;
 
 /** "A cada 8 horas" a partir das 22:00 → 06:00, 14:00 e 22:00. */
 export function intervalTimes(firstTime: LocalTime, intervalHours: number): LocalTime[] {
@@ -31,6 +33,12 @@ export function scheduleInForce(versions: Schedule[], day: LocalDay, time: Local
 
 /** O Luxon conta a partir de segunda-feira; aqui, 1 é domingo. */
 export const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc' }).weekday % 7) + 1;
+
+/** O dia e os seguintes, `count` ao todo. */
+export const nextDays = (day: LocalDay, count: number): LocalDay[] =>
+  Array.from({ length: count }, (_, index) =>
+    DateTime.fromISO(day, { zone: 'utc' }).plus({ days: index }).toFormat('yyyy-MM-dd'),
+  );
 
 function hasSlot({ times, weekdays, endDate }: Schedule, day: LocalDay, time: LocalTime): boolean {
   return (

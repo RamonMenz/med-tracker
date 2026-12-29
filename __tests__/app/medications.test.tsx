@@ -1,0 +1,241 @@
+import type DateTimePicker from '@react-native-community/datetimepicker';
+import { act, userEvent } from '@testing-library/react-native';
+import { renderRouter, screen, within } from 'expo-router/testing-library';
+import type { ComponentProps } from 'react';
+
+import { applyWindowTheme } from '@/components/ui/window-theme';
+import { addMedication, listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
+import { type Refusal, watchRefusals } from '@/features/offline/unsent-writes';
+import type { Medication, Schedule } from '@/types/models';
+
+import { auditAccessibility } from '../../test-utils/audit-accessibility';
+import { stopped, version } from '../../test-utils/schedules';
+import { announceUser, prepareDeviceOf } from '../../test-utils/session';
+
+jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
+
+type PickerProps = ComponentProps<typeof DateTimePicker>;
+/** O relógio ou o calendário aberto, no lugar da janela do Android. */
+let mockPicker: PickerProps | null = null;
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: (props: PickerProps) => {
+    mockPicker = props;
+    return null;
+  },
+}));
+
+const add = jest.mocked(addMedication);
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const radio = (name: string) => screen.getByRole('radio', { name });
+const field = (label: string) => screen.getByLabelText(label);
+const NOW = new Date(2026, 11, 28, 10, 0);
+
+const medication = (id: string, name: string, change: Partial<Medication> = {}): MedicationsList['medications'][number] => ({
+  id, name, note: null, status: 'active', createdAt: NOW, updatedAt: NOW, isPending: false, ...change,
+});
+const listed = (schedule: Schedule, isPending = false) => ({ ...schedule, isPending });
+const LIST: MedicationsList = { medications: [], schedules: [], isConfirmed: true, unreadableCount: 0 };
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  // Só a data: os temporizadores continuam de verdade.
+  jest.useFakeTimers({
+    now: NOW,
+    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime'],
+  });
+  mockPicker = null;
+  add.mockReset().mockResolvedValue('novo');
+  await prepareDeviceOf('pessoa');
+});
+afterEach(() => jest.useRealTimers());
+
+async function open(url: string, list: MedicationsList | null = LIST) {
+  const result = await renderRouter('./app', { initialUrl: url });
+  await announceUser('pessoa');
+  if (list) await answer(list);
+  return result;
+}
+const answer = (list: MedicationsList) => act(async () => jest.mocked(listenToMedications).mock.calls.at(-1)?.[1](list));
+
+/** Escolhe na janela do Android. */
+async function choose(name: string, ...date: [number, number, number?]) {
+  await userEvent.press(button(name));
+  const [first, second, third] = date;
+  const chosen = third === undefined ? new Date(2026, 0, 15, first, second) : new Date(first, second - 1, third, 12);
+  const props = mockPicker;
+  await act(async () => props?.onValueChange?.({ nativeEvent: { timestamp: 0, utcOffset: 0 } }, chosen));
+}
+
+describe('lista', () => {
+  it('separa por situação, em ordem de nome, e diz tudo em texto', async () => {
+    const result = await open('/medications', {
+      ...LIST,
+      medications: [
+        medication('4', 'Terminado'), medication('2', 'Zinco'), medication('1', 'Água', { note: 'com comida' }),
+        medication('3', 'Futuro'), medication('5', 'Parado'), medication('6', 'Sem dados'), medication('7', 'Sumindo', { status: 'deleting' }),
+      ],
+      schedules: [
+        listed(version({ medicationId: '1', times: ['08:00', '20:00'], endDate: '2027-01-10' })),
+        listed(version({ medicationId: '2', kind: 'asNeeded', times: [] }), true),
+        listed(version({ medicationId: '3', effectiveFrom: '2027-01-02T00:00' })),
+        listed(version({ medicationId: '4', endDate: '2026-12-27' })),
+        listed(stopped('2026-12-20T00:00', '5')),
+      ],
+    });
+    const headers = screen.getAllByRole('header').map((header) => header.props.children);
+    expect(headers).toEqual([
+      'Remédios', 'Em uso', 'Água', 'Zinco', 'Começam depois', 'Futuro', 'Encerrados', 'Parado', 'Terminado', 'Sem agenda', 'Sem dados',
+    ]);
+    for (const text of [
+      'Todos os dias: 08:00 e 20:00', 'Em uso até 10/01/2027', 'Observação: com comida', 'Pendente de sincronização',
+      'Começa em 02/01/2027', 'Uso encerrado', 'Terminou em 27/12/2026', 'Não foi possível ler a agenda deste remédio.',
+    ]) {
+      expect(screen.getByText(text)).toBeOnTheScreen();
+    }
+    expect(auditAccessibility(result)).toEqual([]);
+  });
+
+  it('só diz que não há remédios quando o servidor confirmou', async () => {
+    await open('/medications', null);
+    expect(screen.getByText('Carregando…')).toBeOnTheScreen();
+    const none = () => screen.queryByText('Nenhum remédio cadastrado.');
+
+    await answer({ ...LIST, isConfirmed: false });
+    expect(none()).toBeNull();
+    expect(screen.getByText(/^O servidor ainda não respondeu\. Se você já cadastrou/)).toBeOnTheScreen();
+    await answer({ ...LIST, unreadableCount: 1 });
+    expect(none()).toBeNull();
+    expect(screen.getByText(/pode estar incompleta/)).toBeOnTheScreen();
+    await answer(LIST);
+    expect(none()).toBeOnTheScreen();
+  });
+
+  it('a leitura recusada não apaga o que já estava na tela', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await open('/medications', { ...LIST, medications: [medication('1', 'Remédio A')], schedules: [listed(version({ medicationId: '1' }))] });
+    await act(async () => jest.mocked(listenToMedications).mock.calls.at(-1)?.[2](new Error('texto interno')));
+    expect(screen.getByText(/^Não foi possível ler seus remédios\./)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Remédio A' })).toBeOnTheScreen();
+    expect(screen.queryByText(/texto interno/)).toBeNull();
+  });
+
+  it.each<[Refusal, RegExp]>([
+    ['medicationGone', /o remédio foi apagado em outro aparelho/],
+    ['kept', /continua guardada neste celular/],
+  ])('mudança recusada (%s): avisa até a pessoa fechar', async (refusal, text) => {
+    await open('/');
+    await act(async () => jest.mocked(watchRefusals).mock.calls.at(-1)?.[0](refusal));
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    await userEvent.press(button('Entendi'));
+    expect(screen.queryByText(text)).toBeNull();
+  });
+});
+
+describe('cadastro', () => {
+  it('abre vazio e, sem dados, diz o que falta e não grava', async () => {
+    const result = await open('/medications/new');
+    expect(auditAccessibility(result)).toEqual([]);
+    for (const label of ['Nome do remédio', 'Quantidade', 'Observação (opcional)']) {
+      expect(field(label)).toHaveDisplayValue('');
+      expect(field(label).props.placeholder).toBeUndefined();
+    }
+    for (const name of ['Em horários fixos', 'A cada tantas horas', 'Se necessário']) expect(radio(name)).not.toBeChecked();
+
+    await userEvent.press(button('Salvar'));
+    expect(screen.getByText('Nada foi salvo. Falta conferir: nome, quantidade e quando você toma.')).toBeOnTheScreen();
+    expect(add).not.toHaveBeenCalled();
+
+    // Corrigir um campo tira só o aviso dele.
+    await userEvent.type(field('Nome do remédio'), 'Remédio A');
+    expect(screen.queryByText('Informe o nome do remédio.')).toBeNull();
+    expect(screen.getByText('Informe a quantidade.')).toBeOnTheScreen();
+  });
+
+  it('horários fixos em alguns dias', async () => {
+    const result = await open('/');
+    await userEvent.press(button('Remédios'));
+    await userEvent.press(button('Cadastrar remédio'));
+    await userEvent.type(field('Nome do remédio'), 'Remédio A');
+    await userEvent.type(field('Quantidade'), '1 comprimido');
+    await userEvent.press(radio('Em horários fixos'));
+
+    // Fechar o relógio sem escolher deixa o horário vazio.
+    jest.mocked(applyWindowTheme).mockClear();
+    await userEvent.press(button('Horário 1, Escolher horário'));
+    expect(mockPicker).toMatchObject({ mode: 'time', is24Hour: true });
+    expect(jest.mocked(applyWindowTheme).mock.calls).toEqual([[false]]);
+    await act(async () => mockPicker?.onDismiss?.());
+    await choose('Horário 1, Escolher horário', 20, 5);
+    await userEvent.press(button('Adicionar horário'));
+    await userEvent.press(button('Adicionar horário'));
+    await choose('Horário 2, Escolher horário', 8, 0);
+    await userEvent.press(button('Remover horário 3'));
+    await userEvent.press(radio('Só em alguns dias'));
+    for (const name of ['segunda', 'sexta', 'terça', 'terça']) await userEvent.press(screen.getByRole('checkbox', { name }));
+    expect(auditAccessibility(result)).toEqual([]);
+
+    await userEvent.press(button('Salvar'));
+    expect(add.mock.calls).toEqual([[
+      'pessoa',
+      { name: 'Remédio A', note: null, status: 'active' },
+      { kind: 'fixed', doseLabel: '1 comprimido', times: ['08:00', '20:05'], weekdays: [2, 6], intervalHours: null, effectiveFrom: '2026-12-28T10:00', endDate: null },
+    ]]);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+
+    // Cada abertura começa do zero.
+    await userEvent.press(button('Cadastrar remédio'));
+    expect(field('Nome do remédio')).toHaveDisplayValue('');
+  });
+
+  it('a cada 8 horas, com começo e fim, mostra os horários antes de salvar', async () => {
+    const result = await open('/medications/new');
+    await userEvent.type(field('Nome do remédio'), 'Remédio B');
+    await userEvent.type(field('Quantidade'), '5 ml');
+    await userEvent.press(radio('A cada tantas horas'));
+    await userEvent.press(within(screen.getByLabelText('Intervalo')).getByRole('radio', { name: '8 horas' }));
+    await choose('Primeiro horário, Escolher horário', 6, 0);
+    expect(screen.getByText('Horários: 06:00, 14:00 e 22:00, todos os dias.')).toBeOnTheScreen();
+    await userEvent.press(radio('Em outro dia'));
+    await choose('Primeiro dia, Escolher dia', 2027, 1, 2);
+    expect(mockPicker?.minimumDate).toEqual(new Date(2026, 11, 28));
+    await userEvent.press(radio('Tem um último dia'));
+    await choose('Último dia, Escolher dia', 2027, 1, 9);
+    expect(mockPicker?.minimumDate).toEqual(new Date(2027, 0, 2));
+    expect(button('Último dia, 09/01/2027')).toBeOnTheScreen();
+    expect(auditAccessibility(result)).toEqual([]);
+
+    await userEvent.press(button('Salvar'));
+    expect(add.mock.calls[0]?.[2]).toMatchObject({ kind: 'interval', intervalHours: 8, effectiveFrom: '2027-01-02T00:00', endDate: '2027-01-09' });
+  });
+
+  it('no máximo 12 horários por remédio', async () => {
+    await open('/medications/new');
+    await userEvent.press(radio('Em horários fixos'));
+    for (let count = 1; count < 12; count += 1) await userEvent.press(button('Adicionar horário'));
+    expect(button('Horário 12, Escolher horário')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Adicionar horário' })).toBeNull();
+    expect(screen.getByText('Cada remédio pode ter até 12 horários.')).toBeOnTheScreen();
+  });
+
+  it('se não der para salvar, diz e mantém o que foi escrito; um segundo toque não duplica', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    let fail: (error: Error) => void = () => undefined;
+    add.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await open('/medications/new');
+    await userEvent.type(field('Nome do remédio'), 'Remédio C');
+    await userEvent.type(field('Quantidade'), '20 gotas');
+    await userEvent.press(radio('Se necessário'));
+    await userEvent.press(button('Salvar'));
+    expect(button('Cancelar')).toBeDisabled();
+    await userEvent.press(button('Salvar'));
+    expect(add).toHaveBeenCalledTimes(1);
+
+    await act(async () => fail(new Error('texto interno')));
+    expect(screen.getByText('Não foi possível salvar o remédio. Tente de novo.')).toBeOnTheScreen();
+    expect(field('Nome do remédio')).toHaveDisplayValue('Remédio C');
+    await userEvent.press(button('Salvar'));
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+});

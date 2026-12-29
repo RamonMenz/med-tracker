@@ -93,6 +93,30 @@ async function readCollection(collection) {
   return (await response.json()).documents ?? [];
 }
 
+const medications = (page) => page.getByRole('button', { name: 'Remédios' });
+const addNew = (page) => page.getByRole('button', { name: 'Cadastrar remédio' });
+const saveForm = (page) => page.getByRole('button', { name: 'Salvar' });
+const back = (page) => page.getByRole('button', { name: 'Voltar' });
+const option = (page, name, role = 'radio') => page.getByRole(role, { name, exact: true });
+const card = (page, name) => page.getByRole('heading', { name, exact: true }).locator('../..');
+
+async function fillBasics(page, name, doseLabel) {
+  await page.getByLabel('Nome do remédio').fill(name);
+  await page.getByLabel('Quantidade').fill(doseLabel);
+}
+
+/** Do início do app até a lista com o remédio, e de volta. */
+async function register(page, name) {
+  await medications(page).click();
+  await addNew(page).click();
+  await fillBasics(page, name, '1 comprimido');
+  await option(page, 'Se necessário').click();
+  await saveForm(page).click();
+  await card(page, name).waitFor();
+  await back(page).click();
+  await home(page).waitFor();
+}
+
 const readUserIds = async () => (await readCollection('users')).map(({ name }) => name.split('/').at(-1));
 const readMedications = async (uid) =>
   (await readCollection(`users/${uid}/medications`)).map(({ fields }) => fields.name.stringValue).sort().join();
@@ -294,8 +318,7 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await other.goto(origin);
     await home(other).waitFor();
 
-    const save = (name) => page.evaluate((medication) => globalThis.saveTestMedication(medication), name);
-    await save('Remédio enviado');
+    await register(page, 'Remédio enviado');
     await settings(page).click();
     const uid = (await readUserIds())[0];
     for (const text of ['Remédio enviado', uid, 'pessoa@example.com']) {
@@ -304,7 +327,9 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await waitUntil('o remédio no banco', async () => (await readMedications(uid)) === 'Remédio enviado');
 
     await context.setOffline(true);
-    await save('Remédio perdido');
+    await back(page).click();
+    await register(page, 'Remédio perdido');
+    await settings(page).click();
     await leave(page).click();
     await page.getByText(/^Ainda não chegaram ao servidor: remédios e horários\./).waitFor();
     await page.getByRole('button', { name: 'Continuar no app' }).click();
@@ -327,7 +352,7 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await signIn(other).click();
     await home(other).waitFor();
     await settings(page).waitFor();
-    await other.evaluate(() => globalThis.saveTestMedication('Remédio da volta'));
+    await register(other, 'Remédio da volta');
     await waitUntil('o banco responde à outra aba', async () => (await readMedications(uid)).includes('Remédio da volta'));
 
     // Com tudo enviado, sai direto.
@@ -339,11 +364,163 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     assert.equal(await readMedications(uid), 'Remédio da volta,Remédio enviado');
   }));
 
+/** Dia daqui a `offset` dias, no relógio do computador: `AAAA-MM-DD` e como aparece na tela. */
+function dayFromNow(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const [day, month, year] = [date.getDate(), date.getMonth() + 1, date.getFullYear()].map((part) => String(part).padStart(2, '0'));
+  return { iso: `${year}-${month}-${day}`, shown: `${day}/${month}/${year}` };
+}
+
+/** Agendas gravadas, sem a parte que muda a cada execução. */
+async function readSchedules(uid) {
+  const plain = ({ stringValue, integerValue, arrayValue }) =>
+    arrayValue ? (arrayValue.values ?? []).map(plain) : (stringValue ?? (integerValue === undefined ? null : Number(integerValue)));
+  return (await readCollection(`users/${uid}/schedules`)).map(({ fields }) =>
+    Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, plain(value)])),
+  );
+}
+
+test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se necessário', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const scheduleOf = async (doseLabel) => (await readSchedules(uid)).find((schedule) => schedule.doseLabel === doseLabel);
+    await medications(page).click();
+    await page.getByText('Nenhum remédio cadastrado.').waitFor();
+
+    // Vazio: nada vem preenchido, e nada é gravado.
+    await addNew(page).click();
+    for (const field of await page.getByRole('textbox').all()) assert.equal(await field.inputValue(), '');
+    assert.equal(await page.getByRole('radiogroup', { name: 'Quando você toma' }).getByRole('radio', { checked: true }).count(), 0);
+    await saveForm(page).click();
+    for (const text of ['Informe o nome do remédio.', 'Informe a quantidade.', 'Escolha quando você toma.']) {
+      await page.getByRole('alert').getByText(text, { exact: true }).waitFor();
+    }
+    await page.getByText('Nada foi salvo. Falta conferir: nome, quantidade e quando você toma.').waitFor();
+
+    // Horários fixos, só em alguns dias, com o teclado.
+    await fillBasics(page, 'Remédio A', '1 comprimido');
+    await option(page, 'Em horários fixos').click();
+    assert.equal(await page.getByLabel('Horário 1', { exact: true }).inputValue(), '');
+    await saveForm(page).click();
+    await page.getByText('Informe pelo menos um horário.').waitFor();
+    await page.getByLabel('Horário 1', { exact: true }).fill('20:00');
+    await page.getByRole('button', { name: 'Adicionar horário' }).click();
+    await page.getByLabel('Horário 2', { exact: true }).fill('20:00');
+    await option(page, 'Só em alguns dias').press('Space');
+    for (const day of ['segunda', 'quarta', 'sexta']) await option(page, day, 'checkbox').press('Space');
+    assert.equal(await option(page, 'quarta', 'checkbox').isChecked(), true);
+    await saveForm(page).click();
+    await page.getByText('Há dois horários iguais.').waitFor();
+    assert.equal(await readMedications(uid), '', 'nada é gravado enquanto falta algo');
+    await page.getByLabel('Horário 2', { exact: true }).fill('08:00');
+    await saveForm(page).click();
+    await card(page, 'Remédio A').getByText('Segunda, quarta e sexta: 08:00 e 20:00').waitFor();
+    await card(page, 'Remédio A').getByText('Em uso', { exact: true }).waitFor();
+    await waitUntil('a agenda no banco', async () => scheduleOf('1 comprimido'));
+    const { times, weekdays, effectiveFrom } = await scheduleOf('1 comprimido');
+    assert.deepEqual([times, weekdays], [['08:00', '20:00'], [2, 4, 6]]);
+    assert.equal(effectiveFrom.slice(0, 10), dayFromNow(0).iso);
+
+    // A cada 8 horas, começando depois e com fim. O formulário abre vazio de novo.
+    await addNew(page).click();
+    assert.equal(await page.getByLabel('Nome do remédio').inputValue(), '');
+    await fillBasics(page, 'Remédio B', '5 ml');
+    await option(page, 'A cada tantas horas').click();
+    await option(page, '8 horas').click();
+    await page.getByLabel('Primeiro horário').fill('06:00');
+    await page.getByText('Horários: 06:00, 14:00 e 22:00, todos os dias.').waitFor();
+    const [start, end] = [dayFromNow(3), dayFromNow(10)];
+    await option(page, 'Em outro dia').click();
+    await option(page, 'Tem um último dia').click();
+    await saveForm(page).click();
+    await page.getByText('Informe o dia em que começa.').waitFor();
+    await page.getByText('Informe o último dia.').waitFor();
+    await page.getByLabel('Primeiro dia', { exact: true }).fill(dayFromNow(-1).iso);
+    await page.getByLabel('Último dia', { exact: true }).fill(end.iso);
+    await saveForm(page).click();
+    await page.getByText(/^O início não pode ser antes de hoje\./).waitFor();
+    await page.getByLabel('Primeiro dia', { exact: true }).fill(start.iso);
+    await saveForm(page).click();
+    await card(page, 'Remédio B').getByText(`Começa em ${start.shown} e vai até ${end.shown}`).waitFor();
+    await waitUntil('a segunda agenda no banco', async () => scheduleOf('5 ml'));
+    const interval = await scheduleOf('5 ml');
+    assert.deepEqual(
+      [interval.kind, interval.times, interval.intervalHours, interval.effectiveFrom, interval.endDate],
+      ['interval', ['06:00', '14:00', '22:00'], 8, `${start.iso}T00:00`, end.iso],
+    );
+
+    // Se necessário, sem internet: aparece na hora como pendente e sobe quando ela volta.
+    await context.setOffline(true);
+    await addNew(page).click();
+    await fillBasics(page, 'Remédio C', '20 gotas');
+    await option(page, 'Se necessário').click();
+    await saveForm(page).click();
+    await card(page, 'Remédio C').getByText('Se necessário, sem horário e sem lembrete').waitFor();
+    await card(page, 'Remédio C').getByText('Pendente de sincronização').waitFor();
+    await context.setOffline(false);
+    await page.getByText('Pendente de sincronização').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.deepEqual((await scheduleOf('20 gotas')).times, []);
+    assert.equal(await readMedications(uid), 'Remédio A,Remédio B,Remédio C');
+  }));
+
+test('com zoom de 200% numa tela de 360 px, o cadastro inteiro cabe e se toca', () =>
+  withPage(async ({ page }) => {
+    await enter(page);
+    // O zoom de 200% deixa a página com metade da largura e da altura.
+    await page.setViewportSize({ width: 180, height: 370 });
+    await medications(page).click();
+    await addNew(page).click();
+    await fillBasics(page, 'Remédio com um nome comprido de verdade e sem abreviação', 'Metade de um comprimido');
+    await option(page, 'A cada tantas horas').click();
+    await option(page, '12 horas').click();
+    await page.getByLabel('Primeiro horário').fill('07:30');
+    await option(page, 'Em horários fixos').click();
+    await page.getByRole('button', { name: 'Adicionar horário' }).click();
+    await page.getByLabel('Horário 1', { exact: true }).fill('07:30');
+    await option(page, 'Só em alguns dias').click();
+    await option(page, 'Em outro dia').click();
+    await option(page, 'Tem um último dia').click();
+    await saveForm(page).click();
+    await page.getByText('Preencha ou remova o horário vazio.').waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+
+    await page.getByRole('button', { name: 'Remover horário 2' }).click();
+    await option(page, 'domingo', 'checkbox').click();
+    await option(page, 'Hoje').click();
+    await option(page, 'Sem data para terminar').click();
+    await saveForm(page).click();
+    await card(page, 'Remédio com um nome comprido de verdade e sem abreviação').getByText('Domingo: 07:30').waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+  }));
+
+/** O que passa da largura da tela, tem texto cortado ou é menor que 48 × 48. */
+const measureProblems = (page) =>
+  page.evaluate(() => {
+    const problems = [];
+    const width = document.documentElement.clientWidth;
+    const main = document.querySelector('[role="main"]');
+    for (const element of main.querySelectorAll('*')) {
+      const { left, right, width: own, height } = element.getBoundingClientRect();
+      if (element.tagName === 'svg' && Math.round(own) !== Number(element.getAttribute('width'))) problems.push(`ícone com ${own} de largura`);
+      if (own === 0 || element.closest('svg')) continue;
+      const name = (element.getAttribute('aria-label') ?? element.textContent).slice(0, 40);
+      if (left < -0.5 || right > width + 0.5) problems.push(`${name} sai da tela: ${left} a ${right}`);
+      if (element.scrollWidth > element.clientWidth + 1 && element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA' && element.clientWidth > 0) {
+        problems.push(`${name} não cabe: ${element.scrollWidth} em ${element.clientWidth}`);
+      }
+      const isTouchable = ['button', 'radio', 'checkbox'].includes(element.getAttribute('role')) || ['INPUT', 'TEXTAREA'].includes(element.tagName);
+      if (isTouchable && (own < 47.5 || height < 47.5)) problems.push(`${name} tem ${own} × ${height}`);
+    }
+    return [...new Set(problems)];
+  });
+
 test('excluir a conta: sem internet não apaga nada, interrompida continua, e no fim não sobra nada', () =>
   withPage(async ({ context, page }) => {
     await enter(page);
     const [uid] = await readUserIds();
-    await page.evaluate(() => globalThis.saveTestMedication('Remédio enviado'));
+    await register(page, 'Remédio enviado');
     await seedDose(uid);
     const everything = ['doses', 'schedules', 'medications', 'users'];
     await waitUntil('a conta com dados', async () => (await readAccount(uid)).join() === everything.join());
@@ -356,7 +533,7 @@ test('excluir a conta: sem internet não apaga nada, interrompida continua, e no
     await start(other).click();
     await home(other).waitFor();
     await otherDevice.setOffline(true);
-    await other.evaluate(() => globalThis.saveTestMedication('Remédio atrasado'));
+    await register(other, 'Remédio atrasado');
 
     const tab = await context.newPage();
     await tab.goto(origin);
