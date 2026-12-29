@@ -4,6 +4,7 @@ import {
   waitForPendingWrites,
 } from 'firebase/firestore';
 
+import { medicationUse } from '@/domain/medication-use';
 import { accountDeletionDocPath, medicationDocPath, medicationsCollectionPath, schedulesCollectionPath } from '@/lib/firestore-paths';
 import type { ScheduleInput } from '@/types/models';
 
@@ -118,22 +119,83 @@ test('gravado no servidor e fechado antes da resposta: não duplica, não reclam
   expect([names, schedules.length, phone.refusals]).toEqual([['Corrigido em outro'], 1, []]);
 });
 
+test('nome e agenda mudam juntos, e das versões gravadas juntas vale a última, também depois de confirmadas', async () => {
+  await phone.open({ online: true });
+  await phone.show();
+  // Repetir pega uma ordem errada que só apareceria às vezes.
+  for (let round = 0; round < 6; round += 1) {
+    const id = await phone.app.medications.addMedication(uid, text(`Remédio ${round}`), { ...SCHEDULE, effectiveFrom: '2027-01-05T00:00' });
+    await phone.app.medications.changeMedication(uid, id, {
+      text: text(`Mudado ${round}`),
+      schedules: [
+        { ...SCHEDULE, kind: 'stopped', times: [], weekdays: null, intervalHours: null, endDate: null, effectiveFrom: '2026-12-28T10:00' },
+        { ...SCHEDULE, effectiveFrom: '2027-01-10T00:00' },
+      ],
+    });
+    const versions = () => (phone.list?.schedules ?? []).filter(({ medicationId }) => medicationId === id);
+    const stageNow = () => medicationUse(versions(), '2026-12-28T10:00');
+    const expected = { stage: 'upcoming', schedule: { effectiveFrom: '2027-01-10T00:00' } };
+    await waitFor(() => versions().length === 3, 'as três versões');
+    expect(stageNow()).toMatchObject(expected);
+    await waitFor(() => versions().every(({ isPending }) => !isPending), 'confirmadas');
+    expect(stageNow()).toMatchObject(expected);
+    expect(new Set(versions().map(({ createdAt }) => createdAt.getTime())).size).toBe(2);
+    await shown(...Array.from({ length: round + 1 }, (_, index) => `Mudado ${index}`));
+  }
+  expect(phone.refusals).toEqual([]);
+});
+
+test.each([
+  ['com o relógio certo', 0],
+  ['com o relógio do celular uma hora atrasado', 3_600_000],
+])('encerrar e retomar sem internet vale na hora e ao reabrir, %s', async (_name, delay) => {
+  await phone.open({ online: true });
+  await phone.show();
+  const id = await phone.app.medications.addMedication(uid, text('Remédio A'), SCHEDULE);
+  await allSent();
+  await disableNetwork(phone.firestore);
+  const realNow = Date.now.bind(Date);
+  jest.spyOn(Date, 'now').mockImplementation(() => realNow() - delay);
+
+  const stop: Omit<ScheduleInput, 'medicationId'> = { ...SCHEDULE, kind: 'stopped', times: [], weekdays: null, intervalHours: null, endDate: null };
+  const stage = () => medicationUse(phone.list?.schedules ?? [], `${SCHEDULE.effectiveFrom.slice(0, 10)}T23:59`).stage;
+  const isShowing = (count: number, expected: string) =>
+    waitFor(() => phone.list?.schedules.length === count && stage() === expected, `${count} versões, ${expected}`);
+  await phone.app.medications.changeMedication(uid, id, { schedules: [stop] });
+  await isShowing(2, 'ended');
+  // Várias seguidas: ao reabrir, todas voltam à fila no mesmo instante.
+  for (let round = 0; round < 4; round += 1) {
+    await phone.app.medications.changeMedication(uid, id, { schedules: [SCHEDULE] });
+    await phone.app.medications.changeMedication(uid, id, { schedules: [stop] });
+  }
+  await isShowing(10, 'ended');
+  await phone.open({ online: false });
+  await phone.show();
+  await isShowing(10, 'ended');
+
+  jest.mocked(Date.now).mockRestore();
+  await enableNetwork(phone.firestore);
+  await allSent();
+  await waitFor(() => phone.list?.isConfirmed && phone.list.schedules.every(({ isPending }) => !isPending), 'tudo confirmado');
+  await isShowing(10, 'ended');
+});
+
 test('mudanças seguidas sobem na ordem, e a feita logo ao reabrir vence as que esperavam (E-202)', async () => {
   await phone.open({ online: false });
   const id = await phone.app.medications.addMedication(uid, text('Primeiro'), SCHEDULE);
-  await phone.app.medications.changeMedication(uid, id, text('Segundo'));
+  await phone.app.medications.changeMedication(uid, id, { text: text('Segundo') });
   // O relógio do aparelho volta: a ordem não depende dele.
   jest.spyOn(Date, 'now').mockReturnValue(1);
-  await phone.app.medications.changeMedication(uid, id, text('Terceiro'));
+  await phone.app.medications.changeMedication(uid, id, { text: text('Terceiro') });
   await phone.open({ online: false });
   await phone.show();
   await shown('Terceiro*');
 
   await phone.open({ online: true });
   // Sem esperar a retomada, como num toque rápido.
-  await phone.app.medications.changeMedication(uid, id, text('Quarto'));
+  await phone.app.medications.changeMedication(uid, id, { text: text('Quarto') });
   jest.mocked(Date.now).mockRestore();
-  await phone.app.medications.addSchedule(uid, { ...SCHEDULE, medicationId: id, times: ['09:00'] });
+  await phone.app.medications.changeMedication(uid, id, { schedules: [{ ...SCHEDULE, times: ['09:00'] }] });
   await phone.show();
   await allSent();
   await shown('Quarto');
@@ -148,8 +210,8 @@ describe('recusa do servidor', () => {
     const id = await phone.app.medications.addMedication(uid, text('Remédio A'), SCHEDULE);
     await allSent();
     await disableNetwork(phone.firestore);
-    await phone.app.medications.changeMedication(uid, id, text('Mudança atrasada'));
-    await phone.app.medications.addSchedule(uid, { ...SCHEDULE, medicationId: id });
+    await phone.app.medications.changeMedication(uid, id, { text: text('Mudança atrasada') });
+    await phone.app.medications.changeMedication(uid, id, { schedules: [SCHEDULE] });
     await asAdmin((firestore) => {
       const reference = doc(firestore, medicationDocPath(uid, id));
       return state === 'apagado' ? deleteDoc(reference) : updateDoc(reference, { status: 'deleting' });
@@ -204,7 +266,7 @@ describe('cópia do que o servidor confirmou', () => {
     expect(byId(phone.list?.medications)).toEqual(byId(list?.medications));
     expect(byId(phone.list?.schedules)).toEqual(byId(list?.schedules));
 
-    await phone.app.medications.changeMedication(uid, ids[0] ?? '', text('Remédio A novo'));
+    await phone.app.medications.changeMedication(uid, ids[0] ?? '', { text: text('Remédio A novo') });
     await phone.app.medications.addMedication(uid, text('Remédio C'), SCHEDULE);
     await shown('Remédio A novo*', 'Remédio B', 'Remédio C*');
     await phone.open({ online: false });
@@ -238,7 +300,7 @@ describe('cópia do que o servidor confirmou', () => {
   it('só guarda na cópia o que o servidor confirmou', async () => {
     const { ids } = await useOnline('Remédio A');
     const store = jest.spyOn(disk.items, 'set');
-    await phone.app.medications.changeMedication(uid, ids[0] ?? '', text('Remédio B'));
+    await phone.app.medications.changeMedication(uid, ids[0] ?? '', { text: text('Remédio B') });
     await allSent();
     await waitFor(() => disk.items.get(`account/${uid}/confirmed/medications`)?.includes('Remédio B'), 'a cópia');
     const copies = store.mock.calls.filter(([key]) => key.includes('/confirmed/')).map(([, content]) => content);
@@ -326,10 +388,10 @@ test('uso ao acaso: abrir, fechar, perder a rede e mudar, em qualquer ordem, ter
       else if (action === 3 || id === undefined || known === undefined) {
         expected.set(await phone.app.medications.addMedication(uid, text(name), SCHEDULE), { name, schedules: 1 });
       } else if (action === 4) {
-        await phone.app.medications.addSchedule(uid, { ...SCHEDULE, medicationId: id });
+        await phone.app.medications.changeMedication(uid, id, { schedules: [SCHEDULE] });
         known.schedules += 1;
       } else {
-        await phone.app.medications.changeMedication(uid, id, text(name));
+        await phone.app.medications.changeMedication(uid, id, { text: text(name) });
         known.name = name;
       }
       if (random(3) === 0) await new Promise((resolve) => setTimeout(resolve, random(15)));

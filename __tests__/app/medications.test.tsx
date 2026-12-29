@@ -1,10 +1,12 @@
 import type DateTimePicker from '@react-native-community/datetimepicker';
 import { act, userEvent } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ComponentProps } from 'react';
 
 import { applyWindowTheme } from '@/components/ui/window-theme';
-import { addMedication, listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
+import { stopVersion } from '@/domain/schedule-change';
+import { addMedication, changeMedication, listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
 import { type Refusal, watchRefusals } from '@/features/offline/unsent-writes';
 import type { Medication, Schedule } from '@/types/models';
 
@@ -26,6 +28,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 
 const add = jest.mocked(addMedication);
+const save = jest.mocked(changeMedication);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
 const field = (label: string) => screen.getByLabelText(label);
@@ -46,6 +49,7 @@ beforeEach(async () => {
   });
   mockPicker = null;
   add.mockReset().mockResolvedValue('novo');
+  save.mockReset().mockResolvedValue(undefined);
   await prepareDeviceOf('pessoa');
 });
 afterEach(() => jest.useRealTimers());
@@ -232,10 +236,131 @@ describe('cadastro', () => {
     expect(add).toHaveBeenCalledTimes(1);
 
     await act(async () => fail(new Error('texto interno')));
-    expect(screen.getByText('Não foi possível salvar o remédio. Tente de novo.')).toBeOnTheScreen();
+    expect(screen.getByText('Não foi possível salvar. Tente de novo.')).toBeOnTheScreen();
     expect(field('Nome do remédio')).toHaveDisplayValue('Remédio C');
     await userEvent.press(button('Salvar'));
     expect(add).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+});
+
+describe('mudança', () => {
+  const TWO: MedicationsList = {
+    ...LIST,
+    medications: [medication('A', 'Remédio A', { note: 'com água' }), medication('B', 'Remédio B')],
+    schedules: [
+      listed(version({ medicationId: 'A', doseLabel: '1 comprimido', times: ['08:00', '20:00'] })),
+      listed(version({ medicationId: 'B', doseLabel: '5 ml', kind: 'interval', times: ['10:30', '22:30'], intervalHours: 12 })),
+    ],
+  };
+
+  it('abrir o A e depois o B mostra os dados do B, e salvar não altera o A (RF-16)', async () => {
+    const result = await open('/medications', TWO);
+    await userEvent.press(button('Mudar, Remédio A'));
+    expect(field('Observação (opcional)')).toHaveDisplayValue('com água');
+    await userEvent.type(field('Nome do remédio'), ' mexido');
+    await userEvent.press(button('Cancelar'));
+
+    await userEvent.press(button('Mudar, Remédio B'));
+    expect(field('Nome do remédio')).toHaveDisplayValue('Remédio B');
+    expect(field('Quantidade')).toHaveDisplayValue('5 ml');
+    expect(field('Observação (opcional)')).toHaveDisplayValue('');
+    expect(radio('A cada tantas horas')).toBeChecked();
+    expect(button('Primeiro horário, 10:30')).toBeOnTheScreen();
+    expect(auditAccessibility(result)).toEqual([]);
+    await userEvent.type(field('Nome do remédio'), ' novo');
+    await userEvent.press(button('Salvar'));
+    expect(save.mock.calls).toEqual([['pessoa', 'B', { text: { name: 'Remédio B novo', note: null } }]]);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+
+  it('trocar de remédio na mesma tela, pelo endereço, também começa do zero', async () => {
+    await open('/medications/A', TWO);
+    await userEvent.type(field('Nome do remédio'), ' mexido');
+    await act(async () => router.setParams({ id: 'B' }));
+    expect(field('Nome do remédio')).toHaveDisplayValue('Remédio B');
+    expect(field('Quantidade')).toHaveDisplayValue('5 ml');
+  });
+
+  it('com mais uma dose hoje, pergunta quando começa, sem opção marcada (RF-15)', async () => {
+    const result = await open('/medications/A', TWO);
+    expect(screen.queryByRole('radio', { name: 'Hoje' })).toBeNull();
+    await choose('Horário 1, 08:00', 14, 0);
+    await userEvent.press(button('Salvar'));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText('Nada foi salvo. Falta conferir: quando a mudança começa.')).toBeOnTheScreen();
+    const now = () => radio('A partir de agora. Hoje ainda: 14:00 e 20:00');
+    const tomorrow = () => radio('A partir de amanhã. Hoje ainda: 20:00');
+    expect(now()).not.toBeChecked();
+    expect(tomorrow()).not.toBeChecked();
+    expect(auditAccessibility(result)).toEqual([]);
+
+    // Mexer de novo na agenda tira a pergunta, com ou sem escolha; corrigir o nome, não.
+    await userEvent.type(field('Quantidade'), 's');
+    expect(screen.queryByText('Quando a mudança começa')).toBeNull();
+    await userEvent.press(button('Salvar'));
+    await userEvent.press(now());
+    await userEvent.type(field('Nome do remédio'), 'a');
+    expect(now()).toBeChecked();
+    await choose('Horário 2, 20:00', 21, 0);
+    expect(screen.queryByText('Quando a mudança começa')).toBeNull();
+    await userEvent.press(button('Salvar'));
+    await userEvent.press(radio('A partir de amanhã. Hoje ainda: 20:00'));
+    await userEvent.press(button('Salvar'));
+    expect(save.mock.calls).toMatchObject([['pessoa', 'A', { text: { name: 'Remédio Aa' }, schedules: [{ times: ['14:00', '21:00'], effectiveFrom: '2026-12-29T00:00' }] }]]);
+  });
+
+  it('a lista mostra a mudança que ainda vai começar', async () => {
+    await open('/medications', {
+      ...TWO,
+      schedules: [...TWO.schedules, listed(version({ medicationId: 'A', doseLabel: '2 comprimidos', times: ['09:00'], effectiveFrom: '2026-12-29T00:00' }))],
+    });
+    expect(screen.getByText('Todos os dias: 08:00 e 20:00')).toBeOnTheScreen();
+    expect(screen.getByText('A partir de 29/12/2026: 2 comprimidos. Todos os dias: 09:00')).toBeOnTheScreen();
+  });
+
+  it('encerrar pede confirmação e guarda só o encerramento (RF-17)', async () => {
+    await open('/medications/A', TWO);
+    await userEvent.type(field('Nome do remédio'), ' mexido');
+    await userEvent.press(button('Encerrar uso'));
+    expect(screen.getByRole('header', { name: 'Encerrar o uso de Remédio A?' })).toBeOnTheScreen();
+    await userEvent.press(within(screen.getByLabelText('Encerrar o uso de Remédio A?')).getByRole('button', { name: 'Cancelar' }));
+    expect(save).not.toHaveBeenCalled();
+
+    await userEvent.press(button('Encerrar uso'));
+    await userEvent.press(within(screen.getByLabelText('Encerrar o uso de Remédio A?')).getByRole('button', { name: 'Encerrar uso' }));
+    expect(save.mock.calls).toEqual([['pessoa', 'A', { schedules: [stopVersion({ medicationId: 'A', doseLabel: '1 comprimido' }, '2026-12-28T10:00')] }]]);
+    expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
+  });
+
+  it('se não der para encerrar, diz e continua na tela', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    save.mockRejectedValueOnce(new Error('texto interno'));
+    await open('/medications/A', TWO);
+    await userEvent.press(button('Encerrar uso'));
+    await userEvent.press(within(screen.getByLabelText('Encerrar o uso de Remédio A?')).getByRole('button', { name: 'Encerrar uso' }));
+    expect(screen.getByText('Não foi possível salvar. Tente de novo.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Mudar remédio' })).toBeOnTheScreen();
+  });
+
+  it('encerrado mostra só o nome e a observação até a pessoa retomar', async () => {
+    const result = await open('/medications/A', { ...TWO, schedules: [...TWO.schedules, listed(stopped('2026-12-18T00:00'))] });
+    expect(screen.queryByLabelText('Quantidade')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Encerrar uso' })).toBeNull();
+    await userEvent.press(button('Retomar uso'));
+    expect(field('Quantidade')).toHaveDisplayValue('1 comprimido');
+    expect(radio('Hoje')).toBeChecked();
+    expect(auditAccessibility(result)).toEqual([]);
+    await userEvent.press(button('Salvar'));
+    expect(save.mock.calls).toMatchObject([['pessoa', 'A', { schedules: [{ kind: 'fixed', times: ['08:00', '20:00'], effectiveFrom: '2026-12-28T10:00' }] }]]);
+  });
+
+  it('remédio que não existe mais: diz, sem afirmar isso antes de o servidor responder', async () => {
+    await open('/medications/Z', { ...TWO, isConfirmed: false });
+    expect(screen.getByText('Carregando…')).toBeOnTheScreen();
+    await answer({ ...TWO, medications: [medication('Z', 'Sumindo', { status: 'deleting' })] });
+    expect(screen.getByText(/^Este remédio não está disponível\./)).toBeOnTheScreen();
+    await userEvent.press(button('Voltar'));
     expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
   });
 });

@@ -17,6 +17,8 @@ export interface ScheduleFieldsProps {
   errors: DraftErrors;
   /** Hoje, `AAAA-MM-DD`. */
   today: string;
+  /** `false` na agenda já em uso: o começo dela não muda mais. */
+  hasStart?: boolean;
   onChange: (changes: Partial<MedicationDraft>) => void;
 }
 
@@ -27,7 +29,7 @@ const USES = [
 ] as const;
 
 /** Quando a pessoa toma o remédio: horários, dias e período. */
-export function ScheduleFields({ draft, errors, today, onChange }: ScheduleFieldsProps) {
+export function ScheduleFields({ draft, errors, today, hasStart = true, onChange }: ScheduleFieldsProps) {
   return (
     <>
       <Card>
@@ -41,22 +43,7 @@ export function ScheduleFields({ draft, errors, today, onChange }: ScheduleField
         {draft.use === 'asNeeded' ? <Text>Sem horário e sem lembrete. Você registra quando tomar.</Text> : null}
       </Card>
       <Card>
-        <OptionGroup label="Começa" role="radiogroup">
-          <Option role="radio" label="Hoje" isSelected={draft.startsToday} onPress={() => onChange({ startsToday: true })} />
-          <Option role="radio" label="Em outro dia" isSelected={!draft.startsToday} onPress={() => onChange({ startsToday: false })} />
-        </OptionGroup>
-        {draft.startsToday ? (
-          draft.use === 'asNeeded' ? null : <Text variant="caption">Hoje, só valem os horários que ainda não passaram.</Text>
-        ) : (
-          <DateTimeField
-            label="Primeiro dia"
-            mode="date"
-            value={draft.startDay}
-            minimumDay={today}
-            error={errors.startDay}
-            onChange={(startDay) => onChange({ startDay })}
-          />
-        )}
+        {hasStart ? <StartFields draft={draft} errors={errors} today={today} onChange={onChange} /> : null}
         <OptionGroup label="Termina" role="radiogroup">
           <Option role="radio" label="Sem data para terminar" isSelected={!draft.hasEnd} onPress={() => onChange({ hasEnd: false })} />
           <Option role="radio" label="Tem um último dia" isSelected={draft.hasEnd} onPress={() => onChange({ hasEnd: true })} />
@@ -76,7 +63,30 @@ export function ScheduleFields({ draft, errors, today, onChange }: ScheduleField
   );
 }
 
-type PartProps = Omit<ScheduleFieldsProps, 'today'>;
+type PartProps = Omit<ScheduleFieldsProps, 'today' | 'hasStart'>;
+
+function StartFields({ draft, errors, today, onChange }: Omit<ScheduleFieldsProps, 'hasStart'>) {
+  return (
+    <>
+      <OptionGroup label="Começa" role="radiogroup">
+        <Option role="radio" label="Hoje" isSelected={draft.startsToday} onPress={() => onChange({ startsToday: true })} />
+        <Option role="radio" label="Em outro dia" isSelected={!draft.startsToday} onPress={() => onChange({ startsToday: false })} />
+      </OptionGroup>
+      {draft.startsToday ? (
+        draft.use === 'asNeeded' ? null : <Text variant="caption">Hoje, só valem os horários que ainda não passaram.</Text>
+      ) : (
+        <DateTimeField
+          label="Primeiro dia"
+          mode="date"
+          value={draft.startDay}
+          minimumDay={today}
+          error={errors.startDay}
+          onChange={(startDay) => onChange({ startDay })}
+        />
+      )}
+    </>
+  );
+}
 
 function FixedFields({ draft, errors, onChange }: PartProps) {
   const { times, isEveryDay, weekdays } = draft;

@@ -1,7 +1,7 @@
 import { collection, doc, onSnapshot, type QuerySnapshot, type Unsubscribe } from 'firebase/firestore';
 
 import { type CopiedDocument, readConfirmedCopy, writeConfirmedCopy } from '@/features/offline/confirmed-copy';
-import { saveWrites } from '@/features/offline/unsent-writes';
+import { type DocumentWrite, saveWrites } from '@/features/offline/unsent-writes';
 import { medicationsCollectionPath, schedulesCollectionPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import { currentFirestore } from '@/services/firebase';
@@ -27,6 +27,16 @@ type MedicationText = Pick<Medication, 'name' | 'note'>;
 
 const newId = (path: string) => doc(collection(currentFirestore(), path)).id;
 
+let lastSequence = 0;
+/**
+ * Em ordem de decisão: é o identificador que desempata versões com a mesma hora. Isso acontece com as gravadas juntas
+ * e com as da fila, refeitas todas no mesmo instante quando o app reabre sem internet.
+ */
+function newScheduleId(uid: string): string {
+  lastSequence = Math.max(Date.now(), lastSequence + 1);
+  return `${lastSequence.toString(36).padStart(9, '0')}-${newId(schedulesCollectionPath(uid))}`;
+}
+
 /** O remédio e a primeira agenda entram juntos: um nunca existe sem a outra. Devolve o identificador do remédio. */
 export async function addMedication(
   uid: string,
@@ -38,7 +48,7 @@ export async function addMedication(
     { collection: 'medications', id, kind: 'create', data: parseMedicationInput({ ...medication, status: 'active' }) },
     {
       collection: 'schedules',
-      id: newId(schedulesCollectionPath(uid)),
+      id: newScheduleId(uid),
       kind: 'create',
       data: parseScheduleInput({ ...schedule, medicationId: id }),
     },
@@ -46,15 +56,25 @@ export async function addMedication(
   return id;
 }
 
-export async function changeMedication(uid: string, id: string, medication: MedicationText): Promise<void> {
-  const data = parseMedicationInput({ ...medication, status: 'active' });
-  await saveWrites(uid, [{ collection: 'medications', id, kind: 'change', data }]);
+export interface MedicationChanges {
+  /** Nome e observação, se mudaram. */
+  text?: MedicationText;
+  /** Mudar, encerrar ou retomar o uso é criar outra versão da agenda. Havendo mais de uma, a última é a que vale. */
+  schedules?: Omit<ScheduleInput, 'medicationId'>[];
 }
 
-/** Mudar, encerrar ou retomar o uso é criar outra versão da agenda. */
-export async function addSchedule(uid: string, schedule: ScheduleInput): Promise<void> {
-  const data = parseScheduleInput(schedule);
-  await saveWrites(uid, [{ collection: 'schedules', id: newId(schedulesCollectionPath(uid)), kind: 'create', data }]);
+/** Tudo entra junto ou nada entra. */
+export async function changeMedication(uid: string, medicationId: string, { text, schedules = [] }: MedicationChanges): Promise<void> {
+  const writes: DocumentWrite[] = schedules.map((schedule) => ({
+    collection: 'schedules',
+    id: newScheduleId(uid),
+    kind: 'create',
+    data: parseScheduleInput({ ...schedule, medicationId }),
+  }));
+  if (text) {
+    writes.push({ collection: 'medications', id: medicationId, kind: 'change', data: parseMedicationInput({ ...text, status: 'active' }) });
+  }
+  if (writes.length > 0) await saveWrites(uid, writes);
 }
 
 interface CollectionList<Item> {
@@ -129,6 +149,18 @@ function listenToCollection<Item extends { id: string }>(
   };
 }
 
+/**
+ * Até o servidor confirmar, a hora de uma versão é a do celular, que pode estar atrasado. Sem isto, encerrar o uso sem
+ * internet poderia não ter efeito, porque a agenda anterior, com a hora do servidor, pareceria mais nova.
+ */
+function putPendingLast(schedules: Listed<Schedule>[]): Listed<Schedule>[] {
+  const timesOf = (isPending: boolean) => schedules.filter((item) => item.isPending === isPending).map(({ createdAt }) => createdAt.getTime());
+  const delay = Math.max(...timesOf(false)) + 1 - Math.min(...timesOf(true));
+  // Sem um dos dois grupos, a conta dá menos infinito.
+  if (delay <= 0) return schedules;
+  return schedules.map((item) => (item.isPending ? { ...item, createdAt: new Date(item.createdAt.getTime() + delay) } : item));
+}
+
 /** Todos os remédios e agendas da conta: primeiro o que o aparelho tem guardado, depois o que o servidor disser. */
 export function listenToMedications(
   uid: string,
@@ -142,7 +174,7 @@ export function listenToMedications(
     if (medications === null || schedules === null) return;
     onList({
       medications: medications.items,
-      schedules: schedules.items,
+      schedules: putPendingLast(schedules.items),
       isConfirmed: medications.isConfirmed && schedules.isConfirmed,
       unreadableCount: medications.unreadableCount + schedules.unreadableCount,
     });

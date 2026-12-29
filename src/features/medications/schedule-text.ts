@@ -14,6 +14,12 @@ export function describeSchedule({ kind, times, weekdays, intervalHours }: Pick<
   return `${days.charAt(0).toUpperCase()}${days.slice(1)}: ${hours}`;
 }
 
+/** Mudança já salva que ainda não começou a valer. */
+export function describeNextChange(use: MedicationUse): string | null {
+  if (use.stage !== 'inUse' || use.next === null) return null;
+  return `A partir de ${formatDay(use.next.effectiveFrom.slice(0, 10))}: ${use.next.doseLabel}. ${describeSchedule(use.next)}`;
+}
+
 /** Situação em texto. A data de fim também aparece em quem ainda está em uso. */
 export function describeUse(use: MedicationUse): string {
   if (use.stage === 'unknown') return 'Não foi possível ler a agenda deste remédio.';

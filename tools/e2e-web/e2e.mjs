@@ -143,14 +143,29 @@ async function readSignInIds() {
   return ((await response.json()).userInfo ?? []).map(({ localId }) => localId);
 }
 
-/** O app ainda não registra doses: esta entra por fora das rules, para haver o que apagar. */
-async function seedDose(uid) {
-  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/doses`, {
+/** Grava por fora das rules. */
+async function seed(uid, collection, id, fields) {
+  const response = await fetch(`${DATABASE}/v1/projects/${PROJECT}/databases/(default)/documents/users/${uid}/${collection}?documentId=${id}`, {
     method: 'POST',
     headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: { teste: { booleanValue: true } } }),
+    body: JSON.stringify({ fields }),
   });
   assert.ok(response.ok);
+}
+
+/** O app ainda não registra doses: esta existe para haver o que apagar. */
+const seedDose = (uid) => seed(uid, 'doses', 'dose', { teste: { booleanValue: true } });
+
+/** Remédio em uso há dez dias, todos os dias. */
+async function seedMedication(uid, id, name, doseLabel, times) {
+  const longAgo = { timestampValue: new Date(Date.now() - 10 * 86_400_000).toISOString() };
+  const text = (value) => ({ stringValue: value });
+  const none = { nullValue: null };
+  await seed(uid, 'medications', id, { name: text(name), note: none, status: text('active'), createdAt: longAgo, updatedAt: longAgo });
+  await seed(uid, 'schedules', `agenda-${id}`, {
+    medicationId: text(id), kind: text('fixed'), doseLabel: text(doseLabel), times: { arrayValue: { values: times.map(text) } }, weekdays: none,
+    intervalHours: none, effectiveFrom: text(`${dayFromNow(-10).iso}T00:00`), endDate: none, createdAt: longAgo,
+  });
 }
 
 /** Perfil gravado para a conta de teste. */
@@ -214,9 +229,9 @@ const savedFiles = (page) =>
   });
 
 /** Navegador novo, sem nada guardado. No fim, nenhum erro e nenhum pedido para fora do computador. */
-async function withPage(run) {
+async function withPage(run, options = {}) {
   await clearDatabase();
-  const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'pt-BR' });
+  const context = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'pt-BR', ...options });
   const problems = [];
   context.on('request', (request) => {
     const { protocol, hostname, origin: address, pathname } = new URL(request.url());
@@ -468,6 +483,114 @@ test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se n
     assert.deepEqual((await scheduleOf('20 gotas')).times, []);
     assert.equal(await readMedications(uid), 'Remédio A,Remédio B,Remédio C');
   }));
+
+/** Um fuso em que agora é por volta do meio-dia: há doses que já passaram e doses que faltam, e o dia não vira no teste. */
+function middayZone() {
+  const offset = 12 - new Date().getUTCHours();
+  // Nestes nomes o sinal é ao contrário.
+  return `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+}
+
+test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios seguidos, sem internet e com zoom', () =>
+  withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['08:00', '20:00']);
+    await seedMedication(uid, 'B', 'Remédio B', '5 ml', ['07:00']);
+    const versionsOf = async (id) => (await readSchedules(uid)).filter(({ medicationId }) => medicationId === id);
+    const changing = (name) => page.getByRole('button', { name: `Mudar, ${name}` });
+    const name = page.getByLabel('Nome do remédio');
+    const time = (number) => page.getByLabel(`Horário ${number}`, { exact: true });
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+    const tomorrow = new Date(new Date(`${today}T00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+    const inBrazil = (day) => day.split('-').reverse().join('/');
+    await medications(page).click();
+
+    // Abrir o A, mexer, desistir pelo Voltar do navegador e abrir o B.
+    await changing('Remédio A').click();
+    assert.deepEqual([await name.inputValue(), await time(1).inputValue(), await time(2).inputValue()], ['Remédio A', '08:00', '20:00']);
+    await name.fill('Trocado sem salvar');
+    await page.goBack();
+    await changing('Remédio B').click();
+    assert.deepEqual([await name.inputValue(), await time(1).inputValue(), await time(2).count()], ['Remédio B', '07:00', 0]);
+    await name.fill('Remédio B corrigido');
+    await saveForm(page).click();
+    await card(page, 'Remédio B corrigido').getByText('Todos os dias: 07:00').waitFor();
+    await waitUntil('só o B muda', async () => (await readMedications(uid)) === 'Remédio A,Remédio B corrigido');
+    assert.equal((await versionsOf('B')).length, 1, 'corrigir o nome não cria outra agenda');
+
+    // Mais uma dose hoje: o app pergunta, com zoom de 200% também.
+    await changing('Remédio A').click();
+    await time(1).fill('22:00');
+    await saveForm(page).click();
+    const choices = page.getByRole('radiogroup', { name: 'Quando a mudança começa' });
+    await choices.waitFor();
+    assert.equal(await choices.getByRole('radio', { checked: true }).count(), 0);
+    const [now, later] = [/^A partir de agora\. Hoje ainda: 20:00 e 22:00$/, /^A partir de amanhã\. Hoje ainda: 20:00$/].map((label) =>
+      page.getByRole('radio', { name: label }),
+    );
+    await now.waitFor();
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/escolha-200.png`, fullPage: true });
+    await page.setViewportSize({ width: 360, height: 740 });
+    if (process.env.E2E_CAPTURES) {
+      await choices.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.E2E_CAPTURES}/escolha.png` });
+    }
+    assert.equal((await versionsOf('A')).length, 1);
+    await later.press('Space');
+    await saveForm(page).click();
+    await card(page, 'Remédio A').getByText('Todos os dias: 08:00 e 20:00', { exact: true }).waitFor();
+    await card(page, 'Remédio A').getByText(`A partir de ${inBrazil(tomorrow)}: 1 comprimido. Todos os dias: 20:00 e 22:00`).waitFor();
+    await waitUntil('a mudança de amanhã no banco', async () =>
+      (await versionsOf('A')).some(({ effectiveFrom, times }) => effectiveFrom === `${tomorrow}T00:00` && times.join() === '20:00,22:00'),
+    );
+    const allSent = () => waitUntil('nada pendente', async () => (await page.getByText('Pendente de sincronização').count()) === 0, 60_000);
+    await allSent();
+
+    // Encerrar sem internet vale na hora, e o que estava marcado para amanhã cai junto.
+    await context.setOffline(true);
+    await changing('Remédio A').click();
+    await page.getByRole('button', { name: 'Encerrar uso' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Encerrar o uso de Remédio A?' });
+    if (process.env.E2E_CAPTURES) await page.waitForTimeout(500).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/encerrar.png` }));
+    await dialog.getByRole('button', { name: 'Encerrar uso' }).click();
+    await card(page, 'Remédio A').getByText('Uso encerrado').waitFor();
+    await card(page, 'Remédio A').getByText('Pendente de sincronização').waitFor();
+    assert.equal(await card(page, 'Remédio A').getByText(/^A partir de/).count(), 0);
+    await context.setOffline(false);
+    await allSent();
+    await waitUntil('o encerramento no banco', async () => (await versionsOf('A')).some(({ kind }) => kind === 'stopped'));
+    await card(page, 'Remédio A').getByText('Uso encerrado').waitFor();
+    if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/lista.png`, fullPage: true });
+
+    // Retomar, com a página aberta direto no endereço.
+    await changing('Remédio A').click();
+    await page.reload();
+    await page.getByText('O uso deste remédio está encerrado.').waitFor();
+    assert.equal(await page.getByLabel('Quantidade').count(), 0);
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await page.getByRole('button', { name: 'Retomar uso' }).click();
+    assert.deepEqual([await time(1).inputValue(), await time(2).inputValue()], ['20:00', '22:00']);
+    assert.deepEqual(await measureProblems(page), []);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await option(page, 'Em outro dia').click();
+    await page.getByLabel('Primeiro dia', { exact: true }).fill(tomorrow);
+    await saveForm(page).click();
+    await card(page, 'Remédio A').getByText(`Começa em ${inBrazil(tomorrow)}`).waitFor();
+    await allSent();
+    await waitUntil('quatro versões no banco', async () => (await versionsOf('A')).length === 4);
+    const first = (await versionsOf('A')).find(({ effectiveFrom }) => effectiveFrom === `${dayFromNow(-10).iso}T00:00`);
+    assert.deepEqual(first.times, ['08:00', '20:00'], 'a agenda antiga continua como era');
+
+    // Apagado em outro aparelho: a tela diz.
+    await page.goto(`${origin}/medications/nao-existe`);
+    await page.getByText(/^Este remédio não está disponível\./).waitFor();
+    await back(page).click();
+    await card(page, 'Remédio A').waitFor();
+  }, { timezoneId: middayZone() }));
 
 test('com zoom de 200% numa tela de 360 px, o cadastro inteiro cabe e se toca', () =>
   withPage(async ({ page }) => {

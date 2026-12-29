@@ -11,6 +11,7 @@ Gera a versão Web, abre no Chromium e confere, contra os emuladores de login e 
 - sem resposta do banco ao entrar, o app diz isso e segue quando ele volta;
 - sair avisa do que não foi enviado e não deixa dado da conta no navegador, nem com duas abas abertas;
 - o cadastro de remédios: horários e dias, a cada 8 horas, começo, fim e "se necessário", pelo teclado, sem internet e com zoom de 200% numa tela de 360 px;
+- mudar, encerrar e retomar um remédio, também sem internet: abrir dois seguidos não mistura os dados, a escolha entre agora e amanhã não vem marcada, e a agenda antiga fica como era;
 - excluir a conta não apaga nada sem internet, continua depois de interrompida e não deixa nada no banco, no login nem no navegador; o registro atrasado de outro aparelho é recusado;
 - quem entrou há mais tempo confirma a identidade antes, e quem não autoriza também pode excluir;
 - com os servidores fora do ar ou mudos, o app abre em até 10 s, na mesma conta;
