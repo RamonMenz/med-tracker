@@ -12,10 +12,10 @@ const snapshot = (ids: string[], fromCache: boolean) => ({
   metadata: { fromCache, hasPendingWrites: false },
 });
 
-async function listen(copy: { id: string }[] | null) {
+async function listen(copy: { id: string }[] | null, hasCopy?: boolean) {
   jest.mocked(readConfirmedCopy).mockResolvedValue(copy as never);
   const lists: CollectionList<{ id: string }>[] = [];
-  listenToCollection({ uid: 'pessoa', name: 'doses', source: {} as Query, parse: (id) => ({ id }) }, (list) => lists.push(list), jest.fn());
+  listenToCollection({ uid: 'pessoa', name: 'doses', source: {} as Query, hasCopy, parse: (id) => ({ id }) }, (list) => lists.push(list), jest.fn());
   await Promise.resolve();
   const announce = jest.mocked(onSnapshot).mock.calls.at(-1)?.[2] as unknown as (next: ReturnType<typeof snapshot>) => void;
   const last = () => {
@@ -46,4 +46,15 @@ it('depois da primeira resposta, o que foi apagado não volta da cópia do apare
   announce(snapshot(['a'], true));
   expect(last()).toEqual({ ids: ['a'], isConfirmed: false });
   expect(jest.mocked(writeConfirmedCopy).mock.calls).toEqual([['pessoa', 'doses', [expect.objectContaining({ id: 'a' })]]]);
+});
+
+it('sem cópia no aparelho: não mistura a dos dados recentes nem grava por cima dela', async () => {
+  const { announce, last } = await listen([{ id: 'recente' }], false);
+  expect(last()).toBeUndefined();
+  announce(snapshot(['antigo'], true));
+  expect(last()).toEqual({ ids: ['antigo'], isConfirmed: false });
+  announce(snapshot(['antigo'], false));
+  expect(last()).toEqual({ ids: ['antigo'], isConfirmed: true });
+  expect(readConfirmedCopy).not.toHaveBeenCalled();
+  expect(writeConfirmedCopy).not.toHaveBeenCalled();
 });

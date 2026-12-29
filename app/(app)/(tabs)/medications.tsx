@@ -27,7 +27,7 @@ export default function MedicationsRoute() {
   const isEmpty = groups !== null && SECTIONS.every(({ stage }) => groups[stage].length === 0);
 
   return (
-    <Screen>
+    <Screen isTab>
       <Text variant="title">Remédios</Text>
       <RefusalNotice />
       {hasFailed ? (
@@ -68,7 +68,6 @@ export default function MedicationsRoute() {
           </View>
         ),
       )}
-      <Button label="Voltar" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </Screen>
   );
 }

@@ -17,7 +17,7 @@ import { groupMedications } from '@/features/medications/medication-groups';
 import { useMedications } from '@/features/medications/MedicationsProvider';
 import { describeDay } from '@/lib/calendar';
 
-/** A tela inicial. Nada de menu antes das doses. */
+/** A tela inicial. */
 export default function TodayRoute() {
   const router = useRouter();
   const now = useLocalNow();
@@ -35,14 +35,7 @@ export default function TodayRoute() {
   const isSure = list !== null && list.isConfirmed && list.unreadableCount === 0;
 
   return (
-    <Screen
-      footer={
-        <>
-          <Button label="Remédios" variant="ghost" className="grow" onPress={() => router.push('/medications')} />
-          <Button label="Ajustes" variant="ghost" className="grow" onPress={() => router.push('/settings')} />
-        </>
-      }
-    >
+    <Screen isTab>
       <View className="gap-1">
         <Text variant="title">Hoje</Text>
         <Text>{describeDay(today)}</Text>

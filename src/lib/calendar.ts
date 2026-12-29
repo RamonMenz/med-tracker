@@ -17,3 +17,9 @@ export const formatDay = (day: LocalDay): string => day.split('-').reverse().joi
 
 /** 2026-12-28 → segunda, 28/12/2026. */
 export const describeDay = (day: LocalDay): string => `${WEEKDAYS[weekdayOf(day) - 1]?.name}, ${formatDay(day)}`;
+
+/** 2026-12-28 → segunda, 28/12; o ano só aparece quando não é o de hoje (RF-40). */
+export const describeRecentDay = (day: LocalDay, today: LocalDay): string => {
+  const text = describeDay(day);
+  return day.slice(0, 4) === today.slice(0, 4) ? text.slice(0, -5) : text;
+};

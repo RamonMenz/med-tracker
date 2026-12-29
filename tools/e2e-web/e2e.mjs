@@ -77,7 +77,8 @@ const signIn = (page) => page.getByRole('button', { name: 'Entrar com o Google' 
 const consent = (page) => page.getByRole('checkbox', { name: /^Autorizo/ });
 const next = (page) => page.getByRole('button', { name: 'Continuar' });
 const start = (page) => page.getByRole('button', { name: 'Começar' });
-const settings = (page) => page.getByRole('button', { name: 'Ajustes' });
+const tab = (page, name) => page.getByRole('tab', { name });
+const settings = (page) => tab(page, 'Ajustes');
 const leave = (page) => page.getByRole('button', { name: 'Sair da conta' });
 const erase = (page) => page.getByRole('button', { name: 'Excluir minha conta' });
 const eraseForever = (page) => page.getByRole('button', { name: 'Excluir para sempre' });
@@ -93,7 +94,7 @@ async function readCollection(collection) {
   return (await response.json()).documents ?? [];
 }
 
-const medications = (page) => page.getByRole('button', { name: 'Remédios' });
+const medications = (page) => tab(page, 'Remédios');
 const addNew = (page) => page.getByRole('button', { name: 'Cadastrar remédio' });
 const saveForm = (page) => page.getByRole('button', { name: 'Salvar' });
 const back = (page) => page.getByRole('button', { name: 'Voltar' });
@@ -113,7 +114,7 @@ async function register(page, name) {
   await option(page, 'Se necessário').click();
   await saveForm(page).click();
   await card(page, name).waitFor();
-  await back(page).click();
+  await tab(page, 'Hoje').click();
   await home(page).waitFor();
 }
 
@@ -172,15 +173,15 @@ async function seedDoses(uid, medicationId, count) {
   }
 }
 
-/** Remédio em uso há dez dias, todos os dias. */
-async function seedMedication(uid, id, name, doseLabel, times, kind = 'fixed') {
-  const longAgo = { timestampValue: new Date(Date.now() - 10 * 86_400_000).toISOString() };
+/** Remédio em uso há `daysAgo` dias, todos os dias. */
+async function seedMedication(uid, id, name, doseLabel, times, kind = 'fixed', daysAgo = 10) {
+  const longAgo = { timestampValue: new Date(Date.now() - daysAgo * 86_400_000).toISOString() };
   const text = (value) => ({ stringValue: value });
   const none = { nullValue: null };
   await seed(uid, 'medications', id, { name: text(name), note: none, status: text('active'), createdAt: longAgo, updatedAt: longAgo });
   await seed(uid, 'schedules', `agenda-${id}`, {
     medicationId: text(id), kind: text(kind), doseLabel: text(doseLabel), times: { arrayValue: { values: times.map(text) } }, weekdays: none,
-    intervalHours: none, effectiveFrom: text(`${dayFromNow(-10).iso}T00:00`), endDate: none, createdAt: longAgo,
+    intervalHours: none, effectiveFrom: text(`${dayFromNow(-daysAgo).iso}T00:00`), endDate: none, createdAt: longAgo,
   });
 }
 
@@ -358,7 +359,6 @@ test('sair avisa do que não foi enviado e não deixa dado da conta no navegador
     await waitUntil('o remédio no banco', async () => (await readMedications(uid)) === 'Remédio enviado');
 
     await context.setOffline(true);
-    await back(page).click();
     await register(page, 'Remédio perdido');
     await settings(page).click();
     await leave(page).click();
@@ -669,7 +669,11 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     await waitUntil('duas sem registro', async () => (await page.getByText('Sem registro', { exact: true }).count()) === 2);
     assert.deepEqual(await measureProblems(page), []);
     await capture('ontem');
+    // Recarregada a página, "Voltar" leva ao Histórico, de onde os dias se abrem.
     await back(page).click();
+    await page.getByRole('heading', { name: 'Histórico' }).waitFor();
+    // A aba escondida continua na página, com os mesmos textos: daqui em diante, só Hoje.
+    await page.goto(origin);
     await home(page).waitFor();
 
     // Meia-noite com o app aberto: só o relógio anda. A tela o consulta a cada 10 s.
@@ -708,6 +712,113 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     assert.equal(await reopened.getByText('Sem registro', { exact: true }).count(), 0);
     assert.equal(await reopened.getByText(/^Ontem/).count(), 0);
     if (process.env.E2E_CAPTURES) await reopened.screenshot({ path: `${process.env.E2E_CAPTURES}/hoje-sem-rede.png`, fullPage: true });
+  }, { timezoneId });
+});
+
+test('Histórico: os dias em partes até o começo, um registro antigo corrigido, sem internet e com zoom', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const days = await page.evaluate(() =>
+      Array.from({ length: 120 }, (_, offset) => {
+        const date = new Date();
+        date.setDate(date.getDate() - offset);
+        return date.toLocaleDateString('sv');
+      }),
+    );
+    const inBrazil = (day) => day.split('-').reverse().join('/');
+    const text = (value) => ({ stringValue: value });
+    async function seedRecord(id, medicationId, medicationName, daysAgo, slotTime, takenTime) {
+      const at = async (time) => ({ timestampValue: await page.evaluate((moment) => new Date(moment).toISOString(), `${days[daysAgo]}T${time}:00`) });
+      const taken = await at(takenTime);
+      await seed(uid, 'doses', id, {
+        medicationId: text(medicationId), medicationName: text(medicationName), doseLabel: text('1 comprimido'), day: text(days[daysAgo]),
+        slotTime: slotTime ? text(slotTime) : { nullValue: null }, scheduledFor: slotTime ? await at(slotTime) : { nullValue: null },
+        status: text('taken'), takenAt: taken, timeZone: text(timezoneId), note: { nullValue: null }, createdAt: taken, updatedAt: taken,
+      });
+    }
+    await seedRecord(`A_${days[1]}_08:00`, 'A', 'Remédio de nome bem comprido 0,5 mg/mL', 1, '08:00', '08:40');
+    await seedRecord('extra', 'C', 'Remédio C', 40, null, '15:05');
+    // O dia corrigido pode ficar antes da primeira agenda.
+    await seedRecord('antigo', 'C', 'Remédio C', 110, null, '07:15');
+    await seedMedication(uid, 'A', 'Remédio de nome bem comprido 0,5 mg/mL', '1 comprimido', ['08:00'], 'fixed', 75);
+    await seedMedication(uid, 'C', 'Remédio C', '1 comprimido', [], 'asNeeded', 75);
+
+    const day = (daysAgo, target = page) => target.getByRole('button', { name: new RegExp(`^Abrir .*${inBrazil(days[daysAgo])}$`) });
+    const card = (daysAgo, target = page) => day(daysAgo, target).locator('../..');
+    const capture = async (name, target = page) => {
+      if (process.env.E2E_CAPTURES) await target.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png` });
+    };
+    /** Rola como quem lê, até aparecer. */
+    async function scrollTo(target) {
+      await page.mouse.move(180, 300);
+      await waitUntil('rolar até lá', async () => {
+        if (await target.isVisible()) return true;
+        await page.mouse.wheel(0, 600);
+        return false;
+      }, 40_000);
+    }
+
+    await tab(page, 'Histórico').click();
+    await card(1).getByText('Tomada às 08:40', { exact: true }).waitFor();
+    await card(1).getByText('40 min depois do horário', { exact: true }).waitFor();
+    await card(2).getByText('Sem registro', { exact: true }).waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('historico');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('historico-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+
+    // Quem usa o teclado não passa pelos botões das abas escondidas.
+    for (let count = 0; count < 12; count += 1) {
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => document.activeElement.checkVisibility({ visibilityProperty: true })));
+    }
+
+    await scrollTo(day(40));
+    await card(40).getByText('Se necessário: Remédio C, 1 comprimido', { exact: true }).waitFor();
+    await day(40).click();
+    await page.getByText(inBrazil(days[40])).filter({ visible: true }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Corrigir, Remédio C, Tomada às 15:05' }).click();
+    await page.reload();
+    await page.getByLabel('Observação (opcional)').fill('com enjoo');
+    assert.deepEqual(await measureProblems(page), []);
+    await saveForm(page).click();
+    // Recarregada a página, não há para onde voltar: o app abre em Hoje.
+    await home(page).waitFor();
+    await tab(page, 'Histórico').click();
+    await scrollTo(day(40));
+    await card(40).getByText('Observação: com enjoo').waitFor();
+    await day(40).click();
+    await page.getByRole('heading', { name: 'Doses do dia' }).waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('dia-antigo');
+    await back(page).click();
+    // A lista continua onde estava.
+    assert.ok(await day(40).isVisible());
+
+    const end = page.getByText('Não há dias mais antigos.');
+    await scrollTo(end);
+    await card(110).getByText('Tomada às 07:15', { exact: true }).waitFor();
+    assert.equal(await page.getByText(/incompleta/).count(), 0);
+    await capture('historico-fim');
+
+    await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
+    await page.close();
+    await context.setOffline(true);
+    const reopened = await context.newPage();
+    await reopened.goto(origin);
+    await tab(reopened, 'Histórico').click();
+    await reopened.getByText('O servidor ainda não respondeu. Esta lista pode estar incompleta.').waitFor();
+    await card(1, reopened).getByText('Tomada às 08:40', { exact: true }).waitFor();
+    await card(2, reopened).getByText('Sem registro neste aparelho', { exact: true }).waitFor();
+    assert.equal(await reopened.getByText('Sem registro', { exact: true }).count(), 0);
+    await capture('historico-sem-rede', reopened);
+    await context.setOffline(false);
+    await waitUntil('o aviso some', async () => (await reopened.getByText(/incompleta/).count()) === 0, 60_000);
   }, { timezoneId });
 });
 
@@ -1056,9 +1167,11 @@ const measureProblems = (page, area = '[role="main"]') =>
     const problems = [];
     const width = document.documentElement.clientWidth;
     // A tela anterior continua na página, escondida.
-    const [main, ...others] = [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility());
+    const visible = (wanted) => [...document.querySelectorAll(wanted)].filter((element) => element.checkVisibility({ visibilityProperty: true }));
+    const [main, ...others] = visible(selector);
     if (!main || others.length > 0) return [`${others.length + (main ? 1 : 0)} telas à vista`];
-    for (const element of main.querySelectorAll('*')) {
+    const bar = selector.includes('main') ? visible('[role="tablist"]') : [];
+    for (const element of [main, ...bar].flatMap((part) => [...part.querySelectorAll('*')])) {
       const { left, right, width: own, height } = element.getBoundingClientRect();
       if (element.tagName === 'svg' && Math.round(own) !== Number(element.getAttribute('width'))) problems.push(`ícone com ${own} de largura`);
       if (own === 0 || element.closest('svg')) continue;
@@ -1067,7 +1180,7 @@ const measureProblems = (page, area = '[role="main"]') =>
       if (element.scrollWidth > element.clientWidth + 1 && element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA' && element.clientWidth > 0) {
         problems.push(`${name} não cabe: ${element.scrollWidth} em ${element.clientWidth}`);
       }
-      const isTouchable = ['button', 'radio', 'checkbox'].includes(element.getAttribute('role')) || ['INPUT', 'TEXTAREA'].includes(element.tagName);
+      const isTouchable = ['button', 'radio', 'checkbox', 'tab'].includes(element.getAttribute('role')) || ['INPUT', 'TEXTAREA'].includes(element.tagName);
       if (isTouchable && (own < 47.5 || height < 47.5)) problems.push(`${name} tem ${own} × ${height}`);
     }
     return [...new Set(problems)];

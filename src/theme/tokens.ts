@@ -5,4 +5,5 @@ export const tokens = {
   pressedOpacity: 0.95,
   /** Em telas largas, o conteúdo fica numa coluna no centro em vez de se esticar. */
   page: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+  screen: { flexGrow: 1, padding: 16, gap: 16 },
 } as const;

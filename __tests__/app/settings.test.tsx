@@ -21,7 +21,7 @@ jest.mock('@/features/auth/unsent.repo', () => ({ findUnsent: jest.fn() }));
 jest.mock('@/features/privacy/consent.repo', () => ({ readAcceptedVersion: jest.fn() }));
 
 const button = (name: string) => screen.getByRole('button', { name });
-const home = { name: 'Hoje' };
+const tab = (name: string) => screen.getByRole('tab', { name });
 const entrance = { name: APP_NAME };
 
 beforeEach(async () => {
@@ -115,11 +115,16 @@ test('a conta que perde o acesso sem sair não perde os dados do aparelho', asyn
   expect(await AsyncStorage.getItem(ACCEPTED_CONSENT_KEY)).toContain('pessoa');
 });
 
-test('Ajustes abre pelo início, e Voltar devolve', async () => {
+test('a barra leva a cada aba, e o leitor de tela diz qual está aberta', async () => {
   await renderRouter('./app');
   await announceUser('pessoa');
-  await userEvent.press(button('Ajustes'));
+  await userEvent.press(tab('Ajustes'));
   expect(screen.getByRole('header', { name: 'Ajustes' })).toBeOnTheScreen();
-  await userEvent.press(button('Voltar'));
-  expect(screen.getByRole('header', home)).toBeOnTheScreen();
+  expect(tab('Ajustes')).toBeSelected();
+  expect(tab('Hoje')).not.toBeSelected();
+  for (const name of ['Histórico', 'Remédios', 'Hoje']) {
+    await userEvent.press(tab(name));
+    expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+    expect(tab(name)).toBeSelected();
+  }
 });

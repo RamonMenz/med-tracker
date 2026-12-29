@@ -26,7 +26,7 @@ As versões partem do `package.json` do Aferi, já provadas juntas. Atualizaçõ
 ```
 app/                      rotas: só composição
   (auth)/sign-in  consent  onboarding  privacy
-  (app)/                  Hoje | Remédios | Histórico | Ajustes; viram abas na T-701 (DEC-52)
+  (app)/                  (tabs)/ com Hoje | Remédios | Histórico | Ajustes (DEC-63); as outras telas abrem por cima
   slot/[day]/[time]       destino da notificação
 src/
   components/ui/          peças sem domínio
@@ -212,7 +212,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | **Horário** (notificação) | Só as doses daquele dia e horário | Data visível; botões no alto, sem rolagem no caso comum |
 | **Remédios** | Em uso, começam depois, encerrados | Estado em texto |
 | **Editar** | Nome, quantidade, horários, dias, início (só antes de começar) e fim; encerrar, retomar e apagar | Começa do zero a cada abertura (E-151). Encerrado, mostra só nome e observação até tocar em "Retomar uso" |
-| **Histórico** | Por dia, com filtro por remédio | Partes de 30 dias |
+| **Histórico** | Por dia, com filtro por remédio; "Abrir" leva à tela do dia, para registrar e corrigir | Partes de 30 dias. O aviso de lista incompleta fica no alto, porque a lista não tem um fim à vista (DEC-64 a DEC-66) |
 | **Ajustes** | RF-50 | — |
 
 - Visual "Medical Clean" do Aferi: primária `#2563EB`, fundo claro, cantos suaves. **Vermelho só para apagar:** erro de campo e avisos usam âmbar, com ícone e texto. "Sem registro" usa cor neutra.

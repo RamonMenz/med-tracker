@@ -2,11 +2,11 @@ import { act, userEvent } from '@testing-library/react-native';
 import { screen } from 'expo-router/testing-library';
 
 import { acceptTap } from '@/features/doses/accept-tap';
-import { correctDose, type DosesList, eraseDose } from '@/features/doses/doses.repo';
+import { correctDose, type DosesList, eraseDose, listenToOlderDoses } from '@/features/doses/doses.repo';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 import { version } from '../../test-utils/schedules';
-import { answerDoses, button, doses, LIST, listOf, medication, open, record, startDay, taken, YESTERDAY } from '../../test-utils/today';
+import { answerDoses, answerOlder, button, doses, LIST, listOf, medication, open, record, startDay, taken, YESTERDAY } from '../../test-utils/today';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 // Os testes tocam mais depressa do que uma pessoa. O toque repetido é conferido em record-doses.test.tsx.
@@ -126,7 +126,30 @@ it('registro que não está aqui: diz isso, sem afirmar antes de o servidor resp
   await answerDoses({ ...doses(), isConfirmed: false });
   expect(screen.getByText('Carregando…')).toBeOnTheScreen();
   await answerDoses(doses());
+  expect(screen.getByText('Carregando…')).toBeOnTheScreen();
+  await answerOlder({ id: 'nada' }, { ...doses(), isConfirmed: false });
+  expect(screen.getByText('Carregando…')).toBeOnTheScreen();
+  await answerOlder({ id: 'nada' }, doses());
   expect(screen.getByText(/^Este registro não está disponível aqui\./)).toBeOnTheScreen();
   await press('Voltar');
   atHome();
+});
+
+it('registro antigo: procura só ele, corrige, e apagado não diz que foi em outro aparelho', async () => {
+  const old = record('2026-12-05', 0, taken(2026, 11, 5, 8, 0));
+  await open(`/dose/${encodeURIComponent(old.id)}`, LIST, doses());
+  await answerOlder({ id: old.id }, doses(old));
+  expect(screen.getByText('Horário previsto: sábado, 05/12/2026, às 08:00')).toBeOnTheScreen();
+  jest.mocked(eraseDose).mockImplementation(async () => answerOlder({ id: old.id }, doses()));
+  await press('Apagar registro');
+  await userEvent.press(screen.getAllByRole('button', { name: 'Apagar registro' }).at(-1) as never);
+  expect(jest.mocked(eraseDose).mock.calls).toEqual([['pessoa', old.id]]);
+  expect(screen.queryByText(/outro aparelho/)).toBeNull();
+  atHome();
+});
+
+it('identificador que apontaria para outro lugar do banco não vira consulta', async () => {
+  await open(`/dose/${encodeURIComponent('a/b/c')}`, LIST, doses());
+  expect(screen.getByText(/^Este registro não está disponível aqui\./)).toBeOnTheScreen();
+  expect(listenToOlderDoses).not.toHaveBeenCalled();
 });

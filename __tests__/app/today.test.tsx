@@ -5,7 +5,7 @@ import { listenToDoses } from '@/features/doses/doses.repo';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 import { version } from '../../test-utils/schedules';
-import { A, answer, answerDoses, button, doses, LIST, listOf, medication, moveClock, open, record, startDay, taken, textsInOrder, YESTERDAY } from '../../test-utils/today';
+import { A, answer, answerDoses, button, doses, LIST, listOf, medication, moveClock, open, record, startDay, tab, taken, textsInOrder, YESTERDAY } from '../../test-utils/today';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 
@@ -71,7 +71,7 @@ describe('Hoje', () => {
     expect(screen.getByText('Nenhum remédio cadastrado.')).toBeOnTheScreen();
     await answer(listOf([medication('A', 'Remédio A')], [version({ medicationId: 'A', effectiveFrom: '2027-01-02T00:00' })]));
     expect(screen.getByText('Nenhuma dose prevista para hoje.')).toBeOnTheScreen();
-    await userEvent.press(button('Remédios'));
+    await userEvent.press(tab('Remédios'));
     expect(screen.getByRole('header', { name: 'Remédios' })).toBeOnTheScreen();
   });
 
@@ -128,9 +128,9 @@ describe('Hoje', () => {
   });
 });
 
-it.each(['2026-12-25', '2026-12-29', 'nada', '2026-13-45'])('dia que o app não tem carregado (%s): diz isso, sem quebrar', async (day) => {
+it.each(['2026-12-29', 'nada', '2026-13-45', '2026-02-30'])('dia que ainda não chegou ou não existe (%s): diz isso, sem quebrar', async (day) => {
   await open(`/history/${day}`, LIST, doses());
   expect(screen.getByText('Este dia não está disponível aqui.')).toBeOnTheScreen();
   await userEvent.press(button('Voltar'));
-  expect(screen.getByRole('header', { name: 'Hoje' })).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Histórico' })).toBeOnTheScreen();
 });
