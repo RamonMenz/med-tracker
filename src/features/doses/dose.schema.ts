@@ -52,10 +52,11 @@ export const parseDose = (id: string, value: unknown): Dose =>
 
 /**
  * Antes de gravar. O limite de tempo só vale aqui: com o relógio deste aparelho atrasado, ele
- * esconderia uma dose registrada em outro.
+ * esconderia uma dose registrada em outro. Sem `now`, para reler o que já passou por aqui.
  */
-export function parseDoseInput(value: unknown, now: Date): DoseInput {
-  const isWithin = (date: Date | null, limit: number) => date === null || date.getTime() <= now.getTime() + limit;
+export function parseDoseInput(value: unknown, now: Date | null): DoseInput {
+  const isWithin = (date: Date | null, limit: number) =>
+    date === null || now === null || date.getTime() <= now.getTime() + limit;
   return doseInputSchema
     .refine(({ takenAt }) => isWithin(takenAt, TAKEN_AT_TOLERANCE_MS), {
       path: ['takenAt'],

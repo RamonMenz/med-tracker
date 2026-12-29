@@ -5,11 +5,14 @@ import { renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ComponentProps } from 'react';
 
 import { applyWindowTheme } from '@/components/ui/window-theme';
+import { recordOf } from '@/domain/dose-record';
+import { expectedDoses } from '@/domain/schedule';
 import { stopVersion } from '@/domain/schedule-change';
+import { listenToDoses } from '@/features/doses/doses.repo';
 import { canMarkForDeletion, countDoses, eraseMarkedMedication, markForDeletion } from '@/features/medications/medication-deletion.repo';
 import { addMedication, changeMedication, listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
 import { type Refusal, watchRefusals } from '@/features/offline/unsent-writes';
-import type { Medication, Schedule } from '@/types/models';
+import type { ExpectedDose, Medication, Schedule } from '@/types/models';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 import { stopped, version } from '../../test-utils/schedules';
@@ -125,15 +128,15 @@ describe('lista', () => {
     expect(screen.queryByText(/texto interno/)).toBeNull();
   });
 
-  it.each<[Refusal, RegExp]>([
-    ['medicationGone', /o remédio foi apagado em outro aparelho/],
-    ['kept', /continua guardada neste celular/],
-  ])('mudança recusada (%s): avisa até a pessoa fechar', async (refusal, text) => {
-    await open('/');
-    await act(async () => jest.mocked(watchRefusals).mock.calls.at(-1)?.[0](refusal));
-    expect(screen.getByText(text)).toBeOnTheScreen();
+  it('gravações recusadas: avisa cada uma, sem repetir, até a pessoa fechar', async () => {
+    const result = await open('/');
+    const refusals: Refusal[] = [{ reason: 'medicationGone', dose: null }, { reason: 'medicationGone', dose: null }, { reason: 'kept', dose: null }];
+    await act(async () => refusals.forEach((refusal) => jest.mocked(watchRefusals).mock.calls.at(-1)?.[0](refusal)));
+    const texts = [/o remédio foi apagado em outro aparelho/, /continua guardado neste celular/];
+    for (const text of texts) expect(screen.getByText(text)).toBeOnTheScreen();
+    expect(auditAccessibility(result)).toEqual([]);
     await userEvent.press(button('Entendi'));
-    expect(screen.queryByText(text)).toBeNull();
+    for (const text of texts) expect(screen.queryByText(text)).toBeNull();
   });
 });
 
@@ -309,6 +312,26 @@ describe('mudança', () => {
     await userEvent.press(radio('A partir de amanhã. Hoje ainda: 20:00'));
     await userEvent.press(button('Salvar'));
     expect(save.mock.calls).toMatchObject([['pessoa', 'A', { text: { name: 'Remédio Aa' }, schedules: [{ times: ['14:00', '21:00'], effectiveFrom: '2026-12-29T00:00' }] }]]);
+  });
+
+  it.each([
+    ['a dose de hoje, tomada antes da hora', {}, true],
+    ['a de ontem', { day: '2026-12-27' }, false],
+    ['a de outro remédio', { medicationId: 'B' }, false],
+  ])('já registrada %s: conta para a pergunta só se for deste remédio e de hoje', async (_name, change, isAsking) => {
+    const night = version({ medicationId: 'A', times: ['20:00'] });
+    await open('/medications/A', { ...TWO, schedules: [listed(night)] });
+    const [expected] = expectedDoses([night], '2026-12-28', 'America/Sao_Paulo');
+    const dose = recordOf({ ...(expected as ExpectedDose), ...change }, 'Remédio A', 'America/Sao_Paulo', { status: 'taken', takenAt: NOW, note: null });
+    await act(async () =>
+      jest.mocked(listenToDoses).mock.calls.at(-1)?.[2]({
+        items: [{ ...dose, createdAt: NOW, updatedAt: NOW, isPending: false }], isConfirmed: true, unreadableCount: 0,
+      }),
+    );
+    await choose('Horário 1, 20:00', 14, 0);
+    await userEvent.press(button('Salvar'));
+    expect(screen.queryByText('Quando a mudança começa') !== null).toBe(isAsking);
+    expect(save).toHaveBeenCalledTimes(isAsking ? 0 : 1);
   });
 
   it('a lista mostra a mudança que ainda vai começar', async () => {

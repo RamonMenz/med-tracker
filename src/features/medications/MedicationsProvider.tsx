@@ -12,9 +12,9 @@ interface Medications extends ReturnType<typeof useMedicationDeletion> {
   list: MedicationsList | null;
   /** O servidor recusou a leitura. O que já estava na tela continua. */
   hasFailed: boolean;
-  /** A última gravação recusada, até a pessoa ver o aviso. */
-  refusal: Refusal | null;
-  dismissRefusal: () => void;
+  /** Gravações recusadas, até a pessoa ver o aviso. */
+  refusals: Refusal[];
+  dismissRefusals: () => void;
 }
 
 const MedicationsContext = createContext<Medications | null>(null);
@@ -27,9 +27,9 @@ export function MedicationsProvider({ children }: { children: ReactNode }) {
   const uid = useSession().user?.uid ?? null;
   const [received, setReceived] = useState<MedicationsList | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [refusals, setRefusals] = useState<Refusal[]>([]);
 
-  useEffect(() => watchRefusals(setRefusal), []);
+  useEffect(() => watchRefusals((refusal) => setRefusals((last) => [...last, refusal])), []);
 
   useEffect(() => {
     if (uid === null) return;
@@ -53,8 +53,8 @@ export function MedicationsProvider({ children }: { children: ReactNode }) {
 
   const { list, isErasing, requestedId, deleteMedication } = useMedicationDeletion(uid, received);
   const medications = useMemo(
-    () => ({ list, isErasing, requestedId, deleteMedication, hasFailed, refusal, dismissRefusal: () => setRefusal(null) }),
-    [list, isErasing, requestedId, deleteMedication, hasFailed, refusal],
+    () => ({ list, isErasing, requestedId, deleteMedication, hasFailed, refusals, dismissRefusals: () => setRefusals([]) }),
+    [list, isErasing, requestedId, deleteMedication, hasFailed, refusals],
   );
   return <MedicationsContext value={medications}>{children}</MedicationsContext>;
 }

@@ -12,6 +12,7 @@ on:
       - src/services/firebase/**
       - src/features/account-deletion/**
       - src/features/auth/**
+      - src/features/doses/**
       - src/features/medications/**
       - src/features/offline/**
       - src/features/privacy/**

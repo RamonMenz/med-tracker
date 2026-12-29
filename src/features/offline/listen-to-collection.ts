@@ -1,0 +1,88 @@
+import { onSnapshot, type Query, type QuerySnapshot, type Unsubscribe } from 'firebase/firestore';
+
+import { logError } from '@/lib/logger';
+
+import { type CopiedDocument, readConfirmedCopy, writeConfirmedCopy } from './confirmed-copy';
+
+/** `isPending`: ainda não chegou ao servidor. */
+export type Listed<Item> = Item & { isPending: boolean };
+
+export interface CollectionList<Item> {
+  items: Listed<Item>[];
+  /** `false`: é o que este aparelho tem guardado; o servidor ainda não respondeu. */
+  isConfirmed: boolean;
+  /** Documentos que esta versão do app não sabe ler. */
+  unreadableCount: number;
+}
+
+interface CollectionToListen<Item> {
+  uid: string;
+  /** Nome da cópia no aparelho. */
+  name: 'medications' | 'schedules' | 'doses';
+  source: Query;
+  parse: (id: string, value: unknown) => Item;
+}
+
+/** Os documentos de uma consulta: primeiro o que o aparelho tem guardado, depois o que o servidor disser. */
+export function listenToCollection<Item extends { id: string }>(
+  { uid, name, source, parse }: CollectionToListen<Item>,
+  onList: (list: CollectionList<Item>) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  /** `undefined` enquanto o aparelho não responde. */
+  let copy: CopiedDocument[] | null | undefined;
+  let snapshot: QuerySnapshot | null = null;
+  let isConfirmed = false;
+  let isActive = true;
+  let lastSaved = '';
+
+  const publish = () => {
+    // Sem cópia e sem nada do SDK, não dá para dizer que a lista está vazia.
+    if (!isConfirmed && (copy === undefined || (copy === null && snapshot === null))) return;
+    const documents = new Map<string, { fields: object; isPending: boolean }>();
+    // Depois da primeira resposta do servidor, o SDK tem tudo na memória, e a cópia não vale mais.
+    if (!isConfirmed) for (const fields of copy ?? []) documents.set(fields.id, { fields, isPending: false });
+    for (const document of snapshot?.docs ?? []) {
+      // Sem a estimativa, a data do servidor seria `null` até a confirmação, e o registro sumiria da tela.
+      const fields = { ...documents.get(document.id)?.fields, ...document.data({ serverTimestamps: 'estimate' }) };
+      documents.set(document.id, { fields, isPending: document.metadata.hasPendingWrites });
+    }
+
+    let unreadableCount = 0;
+    const items = [...documents].flatMap(([id, { fields, isPending }]) => {
+      try {
+        return [{ ...parse(id, fields), isPending }];
+      } catch (error) {
+        logError(`offline.parse.${name}`, error);
+        unreadableCount += 1;
+        return [];
+      }
+    });
+    onList({ items, isConfirmed, unreadableCount });
+
+    if (snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    const content = JSON.stringify(items);
+    if (content === lastSaved) return;
+    lastSaved = content;
+    void writeConfirmedCopy(uid, name, items);
+  };
+
+  const unsubscribe = onSnapshot(
+    source,
+    { includeMetadataChanges: true },
+    (next) => {
+      snapshot = next;
+      isConfirmed ||= !next.metadata.fromCache;
+      publish();
+    },
+    onError,
+  );
+  void readConfirmedCopy(uid, name).then((stored) => {
+    copy = stored;
+    if (isActive && !isConfirmed) publish();
+  });
+  return () => {
+    isActive = false;
+    unsubscribe();
+  };
+}

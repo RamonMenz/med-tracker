@@ -70,8 +70,9 @@ Ordem herdada de `bp-tracker/app/_layout.tsx`: tema → sessão → retomada de 
 3. Se o app fechar antes, ou a pessoa perder o acesso e voltar à conta, tudo é reenviado **na ordem em que foi feito** e com o **mesmo identificador** (DEC-36). As rules exigem o remédio antes da agenda e da dose, e essa já é a ordem natural.
 4. Se o servidor recusar, o app lê o que há lá antes de dizer que falhou (E-203, DEC-37).
 5. O que o servidor confirmou também fica copiado no Android, para a agenda aparecer ao abrir sem internet. Quando o servidor responde, vale só o que ele disser.
+6. As gravações da mesma dose vão uma por vez (DEC-47). Enquanto uma espera, o SDK não sabe dela: quem a mostra na tela é `pendingDoses`.
 
-Está em `src/features/offline/` (`unsent-writes.ts`, `confirmed-copy.ts`). Na Web, o próprio SDK guarda tudo no navegador.
+Está em `src/features/offline/` (`unsent-writes.ts`, `confirmed-copy.ts`, `listen-to-collection.ts`). Na Web, o próprio SDK guarda tudo no navegador.
 
 Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `useResumeInterruptedWrites.ts` e `history-copy.repo.ts`. Além da fila por gravação, muda a cópia: o Aferi a devolve ao SDK com `loadBundle`; aqui, o repositório a junta ao que o SDK tem, porque são poucos documentos. Os testes simulam o app fechando em qualquer ponto, como `bp-tracker/tests/offline-resume.rules.test.ts` e `random-use.rules.test.ts`.
 
@@ -80,7 +81,11 @@ Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `useResumeInterrupte
 - Uma mudança enviada com atraso vale sobre outra feita nesse meio-tempo em outro aparelho, como no Aferi (Q-069).
 - Se o app fechar depois de o servidor gravar um cadastro e antes de a resposta chegar, e outro aparelho apagar esse remédio antes da próxima abertura, o reenvio o cria de novo.
 - Se o app Android fechar logo depois de o servidor aceitar a marca, antes de a lista do aparelho saber, e abrir sem internet, o remédio ainda aparece até a conexão voltar.
+- Se o app Android fechar depois de o servidor aceitar uma correção ou um "Desfazer" e antes de a resposta chegar, e outro aparelho registrar a mesma dose antes da próxima abertura, o reenvio vale sobre esse registro.
+- Na Web, a DEC-47 não vale: o que esperasse se perderia ao fechar a página. Corrigir ou desfazer sem internet vale sobre o registro que outro aparelho fez nesse meio-tempo.
 - Na Web, uma gravação recusada depois de recarregar a página some sem aviso: o SDK não informa.
+
+**A conferir no Firebase real (T-704):** quando duas criações da mesma dose chegam ao mesmo tempo, o emulador às vezes aceita as duas, e fica a última (17 de 300 tentativas em 29/12/2026). As rules proíbem isso. O teste ao acaso evita esse caso fazendo um aparelho enviar por vez.
 
 Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa do servidor para achar todos os registros. Sem ela, o app diz isso e não começa.
 
@@ -232,7 +237,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `src/features/auth/*` | Mesma pasta | Quase igual; exclusão com três coleções |
 | `src/features/auth/ensureUserProfile.ts` | Mesmo nome | Reduzido: sem nome, e-mail, foto e fuso |
 | `src/features/privacy/*`, `onboarding/*`, `theme/*` | Mesmas pastas | Quase igual |
-| `src/features/readings/reading-outbox.ts`, `useResumeInterruptedWrites.ts` | `src/features/offline/unsent-writes.ts` | Refeito (T-401): uma entrada por gravação (DEC-36). As doses entram na T-501 |
+| `src/features/readings/reading-outbox.ts`, `useResumeInterruptedWrites.ts` | `src/features/offline/unsent-writes.ts` | Refeito (T-401): uma entrada por gravação (DEC-36); nas doses, uma por vez (DEC-47) |
 | `src/features/readings/history-copy.repo.ts` | `src/features/offline/confirmed-copy.ts` | Refeito (T-401), sem `loadBundle` |
 | `src/features/readings/history-windows.ts` | `src/features/doses/` | Adaptar para dia em texto |
 | `src/features/readings/readings.repo.ts`, `reading.schema.ts` | `doses.repo.ts`, `dose.schema.ts` e pares em `medications/` | Refeitos no mesmo padrão |

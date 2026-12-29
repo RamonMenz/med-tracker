@@ -1,17 +1,13 @@
-import { collection, doc, onSnapshot, type QuerySnapshot, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, type Unsubscribe } from 'firebase/firestore';
 
-import { type CopiedDocument, readConfirmedCopy, writeConfirmedCopy } from '@/features/offline/confirmed-copy';
-import { type DocumentWrite, saveWrites } from '@/features/offline/unsent-writes';
+import { type CollectionList, type Listed, listenToCollection } from '@/features/offline/listen-to-collection';
+import { type MedicationWrite, saveWrites } from '@/features/offline/unsent-writes';
 import { medicationsCollectionPath, schedulesCollectionPath } from '@/lib/firestore-paths';
-import { logError } from '@/lib/logger';
 import { currentFirestore } from '@/services/firebase';
 import type { Medication, Schedule, ScheduleInput } from '@/types/models';
 
 import { parseMedication, parseMedicationInput } from './medication.schema';
 import { parseSchedule, parseScheduleInput } from './schedule.schema';
-
-/** `isPending`: ainda não chegou ao servidor. */
-export type Listed<Item> = Item & { isPending: boolean };
 
 export interface MedicationsList {
   medications: Listed<Medication>[];
@@ -65,7 +61,7 @@ export interface MedicationChanges {
 
 /** Tudo entra junto ou nada entra. */
 export async function changeMedication(uid: string, medicationId: string, { text, schedules = [] }: MedicationChanges): Promise<void> {
-  const writes: DocumentWrite[] = schedules.map((schedule) => ({
+  const writes: MedicationWrite[] = schedules.map((schedule) => ({
     collection: 'schedules',
     id: newScheduleId(uid),
     kind: 'create',
@@ -75,78 +71,6 @@ export async function changeMedication(uid: string, medicationId: string, { text
     writes.push({ collection: 'medications', id: medicationId, kind: 'change', data: parseMedicationInput({ ...text, status: 'active' }) });
   }
   if (writes.length > 0) await saveWrites(uid, writes);
-}
-
-interface CollectionList<Item> {
-  items: Listed<Item>[];
-  isConfirmed: boolean;
-  unreadableCount: number;
-}
-
-function listenToCollection<Item extends { id: string }>(
-  uid: string,
-  name: 'medications' | 'schedules',
-  parse: (id: string, value: unknown) => Item,
-  onList: (list: CollectionList<Item>) => void,
-  onError: (error: unknown) => void,
-): Unsubscribe {
-  const path = name === 'medications' ? medicationsCollectionPath(uid) : schedulesCollectionPath(uid);
-  /** `undefined` enquanto o aparelho não responde. */
-  let copy: CopiedDocument[] | null | undefined;
-  let snapshot: QuerySnapshot | null = null;
-  let isConfirmed = false;
-  let isActive = true;
-  let lastSaved = '';
-
-  const publish = () => {
-    // Sem cópia e sem nada do SDK, não dá para dizer que a lista está vazia.
-    if (!isConfirmed && (copy === undefined || (copy === null && snapshot === null))) return;
-    const documents = new Map<string, { fields: object; isPending: boolean }>();
-    // Depois da primeira resposta do servidor, o SDK tem tudo na memória, e a cópia não vale mais.
-    if (!isConfirmed) for (const fields of copy ?? []) documents.set(fields.id, { fields, isPending: false });
-    for (const document of snapshot?.docs ?? []) {
-      // Sem a estimativa, a data do servidor seria `null` até a confirmação, e o registro sumiria da tela.
-      const fields = { ...documents.get(document.id)?.fields, ...document.data({ serverTimestamps: 'estimate' }) };
-      documents.set(document.id, { fields, isPending: document.metadata.hasPendingWrites });
-    }
-
-    let unreadableCount = 0;
-    const items = [...documents].flatMap(([id, { fields, isPending }]) => {
-      try {
-        return [{ ...parse(id, fields), isPending }];
-      } catch (error) {
-        logError(`medications.parse.${name}`, error);
-        unreadableCount += 1;
-        return [];
-      }
-    });
-    onList({ items, isConfirmed, unreadableCount });
-
-    if (snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
-    const content = JSON.stringify(items);
-    if (content === lastSaved) return;
-    lastSaved = content;
-    void writeConfirmedCopy(uid, name, items);
-  };
-
-  const unsubscribe = onSnapshot(
-    collection(currentFirestore(), path),
-    { includeMetadataChanges: true },
-    (next) => {
-      snapshot = next;
-      isConfirmed ||= !next.metadata.fromCache;
-      publish();
-    },
-    onError,
-  );
-  void readConfirmedCopy(uid, name).then((stored) => {
-    copy = stored;
-    if (isActive && !isConfirmed) publish();
-  });
-  return () => {
-    isActive = false;
-    unsubscribe();
-  };
 }
 
 /**
@@ -167,6 +91,7 @@ export function listenToMedications(
   onList: (list: MedicationsList) => void,
   onError: (error: unknown) => void,
 ): Unsubscribe {
+  const firestore = currentFirestore();
   let medications: CollectionList<Medication> | null = null;
   let schedules: CollectionList<Schedule> | null = null;
 
@@ -180,8 +105,16 @@ export function listenToMedications(
     });
   };
   const stops = [
-    listenToCollection(uid, 'medications', parseMedication, (list) => { medications = list; publish(); }, onError),
-    listenToCollection(uid, 'schedules', parseSchedule, (list) => { schedules = list; publish(); }, onError),
+    listenToCollection(
+      { uid, name: 'medications', source: collection(firestore, medicationsCollectionPath(uid)), parse: parseMedication },
+      (list) => { medications = list; publish(); },
+      onError,
+    ),
+    listenToCollection(
+      { uid, name: 'schedules', source: collection(firestore, schedulesCollectionPath(uid)), parse: parseSchedule },
+      (list) => { schedules = list; publish(); },
+      onError,
+    ),
   ];
   return () => {
     for (const stop of stops) stop();

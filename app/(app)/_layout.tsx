@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { DosesProvider } from '@/features/doses/DosesProvider';
 import { MedicationsProvider } from '@/features/medications/MedicationsProvider';
 import { usePalette } from '@/theme/useColorScheme';
 
@@ -7,7 +8,9 @@ import { usePalette } from '@/theme/useColorScheme';
 export default function AppLayout() {
   return (
     <MedicationsProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: usePalette().bg } }} />
+      <DosesProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: usePalette().bg } }} />
+      </DosesProvider>
     </MedicationsProvider>
   );
 }

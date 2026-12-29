@@ -57,8 +57,9 @@ test('leitura recusada: avisa e mantém o que já estava na tela', async () => {
 test('gravação recusada fica à mostra até ser dispensada', async () => {
   const { result } = await renderHook(() => useMedications(), { wrapper });
   const refuse = jest.mocked(watchRefusals).mock.calls[0]?.[0] as (refusal: Refusal) => void;
-  await act(async () => refuse('medicationGone'));
-  expect(result.current.refusal).toBe('medicationGone');
-  await act(async () => result.current.dismissRefusal());
-  expect(result.current.refusal).toBeNull();
+  const [first, second]: Refusal[] = [{ reason: 'medicationGone', dose: null }, { reason: 'kept', dose: null }];
+  await act(async () => { refuse(first as Refusal); refuse(second as Refusal); });
+  expect(result.current.refusals).toEqual([first, second]);
+  await act(async () => result.current.dismissRefusals());
+  expect(result.current.refusals).toEqual([]);
 });

@@ -13,9 +13,6 @@ import { disk } from './support/device-storage';
 import { newUid, startEnvironment } from './support/environment';
 import { Phone, waitFor } from './support/phone';
 
-jest.mock('@/services/firebase', () => ({
-  currentFirestore: () => (globalThis as { mockFirestore?: unknown }).mockFirestore,
-}));
 // Recarregar os módulos do app não pode trocar o SDK: as instâncias do banco são dele.
 jest.mock('firebase/firestore', () => {
   const shared = globalThis as { mockSdk?: unknown };
@@ -218,7 +215,7 @@ describe('recusa do servidor', () => {
     });
     await enableNetwork(phone.firestore);
     await waitFor(() => phone.refusals.length === 2, 'os avisos');
-    expect(phone.refusals).toEqual(['medicationGone', 'medicationGone']);
+    expect(phone.refusals).toEqual([{ reason: 'medicationGone', dose: null }, { reason: 'medicationGone', dose: null }]);
     expect(unsentKeys()).toEqual([]);
     expect((await onServer()).names).toEqual(state === 'apagado' ? [] : ['Remédio A']);
   });
@@ -229,7 +226,7 @@ describe('recusa do servidor', () => {
     await phone.open({ online: true });
     await phone.app.medications.addMedication(uid, text('Remédio A'), SCHEDULE);
     await waitFor(() => phone.refusals.length === 1, 'o aviso');
-    expect(phone.refusals).toEqual(['kept']);
+    expect(phone.refusals).toEqual([{ reason: 'kept', dose: null }]);
     expect(await phone.app.unsentRepo.findUnsent(uid)).toEqual(['remédios', 'horários']);
 
     await asAdmin((firestore) => deleteDoc(doc(firestore, marker)));
