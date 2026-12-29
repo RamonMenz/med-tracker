@@ -35,7 +35,12 @@ jest.mock('./src/features/offline/unsent-writes', () => ({
   settleAnsweredWrites: jest.fn(async () => undefined),
   readUnsentCollections: jest.fn(async () => null),
 }));
-jest.mock('./src/features/doses/doses.repo', () => ({ listenToDoses: jest.fn(() => () => undefined) }));
+jest.mock('./src/features/doses/doses.repo', () => ({
+  listenToDoses: jest.fn(() => () => undefined),
+  newDoseId: jest.fn(() => 'nova'),
+  recordDose: jest.fn(async () => undefined),
+  eraseDose: jest.fn(async () => undefined),
+}));
 jest.mock('./src/features/medications/medication-deletion.repo', () => ({
   countDoses: jest.fn(async () => 0),
   canMarkForDeletion: jest.fn(async () => true),

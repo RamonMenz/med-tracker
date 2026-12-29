@@ -696,6 +696,117 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
   }, { timezoneId });
 });
 
+test('registrar: um toque perto do horário, pergunta longe dele, todos de uma vez, sem internet, e o registro de outro aparelho vale', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const [today, nearNow] = await page.evaluate(() => [new Date().toLocaleDateString('sv'), new Date().toTimeString().slice(0, 5)]);
+    const longName = 'Remédio de nome bem comprido 0,5 mg/mL';
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['06:00', nearNow, '23:50']);
+    await seedMedication(uid, 'B', longName, '20 gotas em meio copo de água', ['06:00', nearNow]);
+    await seedMedication(uid, 'C', 'Remédio C', '1 sachê', ['06:00']);
+    await seedMedication(uid, 'D', 'Remédio D', '10 gotas', [], 'asNeeded');
+    const act = (label) => page.getByRole('button', { name: label, exact: true });
+    const slot = (time) => page.getByRole('heading', { name: time, exact: true }).locator('..');
+    /** O que há no servidor: situação e hora, por dose. */
+    const readDoses = async () =>
+      Object.fromEntries(
+        (await readCollection(`users/${uid}/doses`)).map(({ name, fields }) => [name.split('/').at(-1), [fields.status.stringValue, fields.takenAt.timestampValue ?? null]]),
+      );
+    const doseCount = async () => Object.keys(await readDoses()).length;
+    const allSent = () => waitUntil('nada pendente', async () => (await page.getByText('Pendente de sincronização').count()) === 0, 60_000);
+    const capture = async (name) => {
+      if (process.env.E2E_CAPTURES) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png` }));
+    };
+
+    // META-2: um toque. O segundo, logo em seguida, não registra o remédio de baixo.
+    await act(`Tomei, Remédio A, ${nearNow}`).waitFor();
+    const { x, y, width, height } = await act(`Tomei, Remédio A, ${nearNow}`).boundingBox();
+    await act(`Tomei, Remédio A, ${nearNow}`).scrollIntoViewIfNeeded();
+    assert.ok(width >= 48 && height >= 48 && x >= 0 && y >= 0);
+    await act(`Tomei, Remédio A, ${nearNow}`).dblclick();
+    await slot(nearNow).getByText(/^Tomada às \d\d:\d\d$/).waitFor();
+    await waitUntil('a dose no servidor', async () => (await doseCount()) === 1);
+    assert.deepEqual(Object.keys(await readDoses()), [`A_${today}_${nearNow}`]);
+    await capture('registrar');
+    assert.deepEqual(await measureProblems(page), []);
+
+    // Pular uma e "Tomei todos" nas outras duas, com uma pergunta só.
+    await page.waitForTimeout(1000);
+    await act('Pular, Remédio A, 06:00').click();
+    await slot('06:00').getByText('Pulada', { exact: true }).waitFor();
+    await page.waitForTimeout(1000);
+    await act('Tomei todos, 06:00').click();
+    const question = page.getByRole('dialog', { name: 'Quando você tomou?' });
+    await question.getByText(`Remédio C, 1 sachê ${longName}, 20 gotas em meio copo de água`).waitFor();
+    await capture('quando');
+    await question.getByRole('button', { name: 'Outro horário' }).click();
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
+    await capture('quando-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await question.getByLabel('A que horas').fill('23:59');
+    await question.getByRole('button', { name: 'Registrar' }).click();
+    await question.getByText('Essa hora ainda não chegou.').waitFor();
+    await question.getByLabel('A que horas').fill('06:40');
+    await capture('quando-outro');
+    await question.getByRole('button', { name: 'Registrar' }).click();
+    await waitUntil('duas tomadas', async () => (await slot('06:00').getByText('Tomada às 06:40', { exact: true }).count()) === 2);
+    assert.equal(await slot('06:00').getByText('40 min depois do horário').count(), 2);
+    await waitUntil('quatro no servidor', async () => (await doseCount()) === 4);
+    const sixFortyUtc = await page.evaluate((moment) => new Date(moment).toISOString(), `${today}T06:40:00`);
+    const stored = await readDoses();
+    assert.deepEqual(stored[`A_${today}_06:00`], ['skipped', null]);
+    for (const id of ['B', 'C']) assert.equal(new Date(stored[`${id}_${today}_06:00`][1]).toISOString(), sixFortyUtc);
+
+    // Antes do horário, confirma; Esc desiste.
+    await page.waitForTimeout(1000);
+    await act('Tomei, Remédio A, 23:50').click();
+    const early = page.getByRole('dialog', { name: 'Registrar antes do horário?' });
+    await early.getByText(/^Remédio A, 1 comprimido\s+O horário previsto é 23:50\./).waitFor();
+    await page.keyboard.press('Escape');
+    await early.waitFor({ state: 'detached' });
+    assert.equal(await doseCount(), 4);
+    await allSent();
+
+    // Sem internet: vale na hora, sobrevive à página fechada e sobe uma vez. O "se necessário" pode ser desfeito.
+    await waitUntil('o app guardado no navegador', async () => (await savedFiles(page)).includes('/'), 30_000);
+    await context.setOffline(true);
+    await page.waitForTimeout(1000);
+    await act(`Tomei, ${longName}, ${nearNow}`).click();
+    await slot(nearNow).getByText('Pendente de sincronização').waitFor();
+    await page.waitForTimeout(1000);
+    await act('Registrar, Remédio D').click();
+    await page.getByText(/^Último registro.*: hoje às /).waitFor();
+    await page.waitForTimeout(1000);
+    await act('Desfazer, Remédio D').click();
+    await waitUntil('desfeito', async () => (await page.getByText(/^Último registro/).count()) === 0);
+    await page.waitForTimeout(1000);
+    await act('Registrar, Remédio D').click();
+    await page.getByText(/^Último registro.*: hoje às /).waitFor();
+    await capture('se-necessario');
+    await page.close();
+    // Enquanto isso, outro aparelho registra a mesma dose.
+    const text = (value) => ({ stringValue: value });
+    const instant = { timestampValue: sixFortyUtc };
+    await seed(uid, 'doses', `B_${today}_${nearNow}`, {
+      medicationId: text('B'), medicationName: text(longName), doseLabel: text('20 gotas em meio copo de água'), day: text(today), slotTime: text(nearNow),
+      scheduledFor: { timestampValue: (await readCollection(`users/${uid}/doses`)).find(({ name }) => name.endsWith(`A_${today}_${nearNow}`)).fields.scheduledFor.timestampValue },
+      status: text('skipped'), takenAt: { nullValue: null }, timeZone: text(timezoneId), note: { nullValue: null }, createdAt: instant, updatedAt: instant,
+    });
+    const reopened = await context.newPage();
+    await reopened.goto(origin);
+    await reopened.getByText('Remédio D', { exact: true }).waitFor();
+    await waitUntil('as duas pendentes ao reabrir', async () => (await reopened.getByText('Pendente de sincronização').count()) === 2);
+    await context.setOffline(false);
+    await waitUntil('nada pendente', async () => (await reopened.getByText('Pendente de sincronização').count()) === 0, 60_000);
+    assert.equal((await readDoses())[`B_${today}_${nearNow}`][0], 'skipped', 'vale o que já estava no servidor');
+    await reopened.getByRole('heading', { name: nearNow }).locator('..').getByText('Pulada', { exact: true }).waitFor();
+    assert.equal(await doseCount(), 6, 'cada dose uma vez, e a desfeita não sobe');
+  }, { timezoneId });
+});
+
 test('apagar um remédio: sem internet não apaga nada, interrompido continua ao abrir, e a mudança atrasada é recusada', () =>
   withPage(async ({ context, page }) => {
     await enter(page);

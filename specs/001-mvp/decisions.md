@@ -62,6 +62,10 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-50 | A linha das doses de ontem fica **abaixo** das de hoje, só aparece com tudo confirmado e abre a tela do dia (`/history/[day]`), que a T-701 liga ao Histórico. Até lá, essa tela só abre hoje e os dois dias anteriores | Pôr a linha no topo: ela surge depois, quando o servidor responde, e empurraria os botões na hora do toque |
 | DEC-51 | A dose tomada mostra a hora do relógio de quando foi registrada, mesmo depois de uma viagem. Tomada em outro dia, mostra também a data: "Tomada em 29/12/2026 às 00:10" | Converter para o fuso atual: a dose das 08:10 apareceria com outra hora ao lado do horário das 08:00 |
 | DEC-52 | As abas entram com o Histórico (T-701). Por enquanto, "Remédios" e "Ajustes" são botões fixos embaixo de Hoje, fora da rolagem: no fim da lista, o que chegava depois os empurrava na hora do toque | Criar agora uma barra com uma aba vazia, ou refazê-la depois com quatro |
+| DEC-53 | Um toque a menos de 1 segundo de outro não registra nada, em qualquer botão de registro | Aceitar todos: registrada a dose, os botões dela somem, e um toque duplo cairia no remédio que subiu para o lugar |
+| DEC-54 | Em "Outro horário", a dose de um dia que passou pede também o dia: o previsto ou o seguinte. Nada vem marcado | Supor o dia previsto: a dose das 23:50 tomada à 00:10 ficaria com quase 24 horas de erro |
+| DEC-55 | Enquanto os registros carregam, não há botões. Sem internet ou com registro ilegível, há: se a dose já tinha registro no servidor, vale o de lá (DEC-48) | Botões desde o começo: sumiriam na hora do toque |
+| DEC-56 | "Último registro", nos remédios "se necessário", olha os dois dias anteriores, que são os que o app carrega. Sem a resposta do servidor, diz "neste aparelho" | Buscar o último de qualquer data: mais leituras a cada abertura, para uma informação que o Histórico dá |
 
 ## 2. Decisões em aberto
 

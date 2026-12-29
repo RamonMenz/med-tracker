@@ -1,70 +1,16 @@
 import { act, userEvent } from '@testing-library/react-native';
-import { renderRouter, screen } from 'expo-router/testing-library';
-import { AppState } from 'react-native';
+import { screen } from 'expo-router/testing-library';
 
-import { type DoseOutcome, recordOf } from '@/domain/dose-record';
-import { expectedDoses } from '@/domain/schedule';
-import { type DosesList, listenToDoses } from '@/features/doses/doses.repo';
-import { listenToMedications, type MedicationsList } from '@/features/medications/medications.repo';
-import type { ExpectedDose, Schedule } from '@/types/models';
+import { listenToDoses } from '@/features/doses/doses.repo';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 import { version } from '../../test-utils/schedules';
-import { announceUser, prepareDeviceOf } from '../../test-utils/session';
+import { A, answer, answerDoses, button, doses, LIST, listOf, medication, moveClock, open, record, startDay, taken, textsInOrder, YESTERDAY } from '../../test-utils/today';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 
-const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const button = (name: string) => screen.getByRole('button', { name });
-const NOW = new Date(2026, 11, 28, 10, 0);
-
-const medication = (id: string, name: string): MedicationsList['medications'][number] => ({
-  id, name, note: null, status: 'active', createdAt: NOW, updatedAt: NOW, isPending: false,
-});
-const A = version({ medicationId: 'A', times: ['08:00', '23:50'] });
-const listOf = (medications: MedicationsList['medications'], schedules: Schedule[]): MedicationsList => ({
-  medications, schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed: true, unreadableCount: 0,
-});
-const LIST = listOf([medication('A', 'Remédio A')], [A]);
-const doses = (...items: DosesList['items']): DosesList => ({ items, isConfirmed: true, unreadableCount: 0 });
-
-function record(day: string, index: number, outcome: DoseOutcome): DosesList['items'][number] {
-  const expected = expectedDoses([A], day, ZONE)[index] as ExpectedDose;
-  return { ...recordOf(expected, 'Remédio A', ZONE, outcome), createdAt: NOW, updatedAt: NOW, isPending: false };
-}
-const taken = (...date: [number, number, number, number, number]): DoseOutcome => ({ status: 'taken', takenAt: new Date(...date), note: null });
-const YESTERDAY = [record('2026-12-27', 0, taken(2026, 11, 27, 8, 0)), record('2026-12-27', 1, { status: 'skipped', note: null })];
-
-beforeEach(async () => {
-  jest.clearAllMocks();
-  // Só a data: os temporizadores continuam de verdade.
-  jest.useFakeTimers({
-    now: NOW,
-    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime'],
-  });
-  await prepareDeviceOf('pessoa');
-});
+beforeEach(startDay);
 afterEach(() => jest.useRealTimers());
-
-async function open(url: string, medications: MedicationsList | null, records: DosesList | null) {
-  const result = await renderRouter('./app', { initialUrl: url });
-  await announceUser('pessoa');
-  if (medications) await answer(medications);
-  if (records) await answerDoses(records);
-  return result;
-}
-const answer = (list: MedicationsList) => act(async () => jest.mocked(listenToMedications).mock.calls.at(-1)?.[1](list));
-const answerDoses = (list: DosesList) => act(async () => jest.mocked(listenToDoses).mock.calls.at(-1)?.[2](list));
-/** O relógio anda, e o app volta a ser usado. */
-async function moveClock(...date: [number, number, number, number, number]) {
-  jest.setSystemTime(new Date(...date));
-  const listeners = jest.mocked(AppState.addEventListener).mock.calls.filter(([name]) => name === 'change');
-  await act(async () => listeners.forEach(([, listener]) => listener('active')));
-}
-const textsInOrder = (...texts: string[]) => {
-  const all = screen.getAllByText(/./).map((element) => element.props.children);
-  return texts.map((text) => all.indexOf(text));
-};
 
 describe('Hoje', () => {
   it('mostra as doses por horário, com a situação em texto, e os "se necessário" num grupo próprio', async () => {
