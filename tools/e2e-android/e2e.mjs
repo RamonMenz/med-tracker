@@ -852,7 +852,8 @@ test('exportar: o Android recebe o arquivo pronto, e a cópia do app é apagada;
   setAirplaneMode(true);
   try {
     await openExport();
-    await tap('Exportar', shows('O servidor não respondeu. O arquivo terá só o que está neste aparelho e pode ficar incompleto.'));
+    // O app espera 10 s pelo servidor. Repetido nessa hora, o toque cairia em "Exportar mesmo assim", que aparece no lugar.
+    await tap('Exportar', shows('O servidor não respondeu. O arquivo terá só o que está neste aparelho e pode ficar incompleto.'), { repeatAfter: 30_000 });
     capture('exportar-incompleto');
     assert.deepEqual(copies(), []);
     await tap('Cancelar', isGone('Exportar mesmo assim'));
