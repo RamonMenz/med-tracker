@@ -13,7 +13,7 @@ import type { Dose, LocalDateTime, LocalDay } from '@/types/models';
 
 const COLUMNS = ['data', 'horario_previsto', 'remedio', 'quantidade', 'situacao', 'hora_registrada', 'observacao', 'enviada_em'];
 
-const NOTHING: DosesList = { items: [], isConfirmed: false, unreadableCount: 0 };
+const NOTHING: DosesList = { items: [], isConfirmed: false, unreadableCount: 0, isPartial: true };
 
 const describeMoment = (moment: LocalDateTime) => `${formatDay(moment.slice(0, 10))} ${moment.slice(11)}`;
 

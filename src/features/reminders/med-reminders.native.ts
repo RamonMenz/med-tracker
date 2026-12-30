@@ -1,20 +1,12 @@
 import { requireNativeModule } from 'expo';
 
-import type { LocalDay, LocalTime } from '@/types/models';
+import type { Slot } from './reminder-sync';
 
 interface MedRemindersModule {
   canScheduleExactAlarms: () => boolean;
   setDoneSlots: (slots: string[]) => Promise<void>;
+  rebuild: () => Promise<void>;
 }
-
-/** O que cada aviso leva nos dados. A parte nativa lê `day` e `slotTime` com o app fechado; nunca há nome de remédio aqui. */
-export type ReminderData = {
-  /** Dono do aviso: o de outra conta não abre nada. */
-  uid: string;
-  slotTime: LocalTime;
-  /** Só no aviso com data e no adiado. O repetido não sabe o dia. */
-  day?: LocalDay;
-};
 
 // Os mesmos valores da parte nativa (`native-modules/med-reminders`).
 export const SNOOZE_ACTION = 'snooze';
@@ -26,5 +18,11 @@ const nativeModule = () => requireNativeModule<MedRemindersModule>('MedReminders
 export const canScheduleExactAlarms = () => nativeModule().canScheduleExactAlarms();
 
 /** Horários com todas as doses registradas: o aviso deles não aparece, nem com o app fechado. Troca a lista inteira. */
-export const setDoneSlots = (slots: { day: LocalDay; slotTime: LocalTime }[]) =>
+export const setDoneSlots = (slots: Slot[]) =>
   nativeModule().setDoneSlots(slots.map(({ day, slotTime }) => `${day}T${slotTime}`));
+
+/**
+ * Entrega de novo ao Android tudo o que a biblioteca tem guardado, em menos de um segundo. Ele apaga os alarmes, e a
+ * biblioteca não percebe, quando alguém força a parada do app ou retira a permissão de alarmes.
+ */
+export const rebuildAlarms = () => nativeModule().rebuild();

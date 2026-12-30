@@ -10,7 +10,7 @@ import { announceUser } from '../../../test-utils/session';
 
 jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => undefined) }));
 
-const LIST: MedicationsList = { medications: [], schedules: [], isConfirmed: false, unreadableCount: 0 };
+const LIST: MedicationsList = { medications: [], schedules: [], isConfirmed: false, unreadableCount: 0, isPartial: false };
 const wrapper = ({ children }: { children: ReactNode }) => (
   <SessionProvider>
     <MedicationsProvider>{children}</MedicationsProvider>

@@ -43,7 +43,7 @@ const medication = (id: string, name: string, change: Partial<Medication> = {}):
   id, name, note: null, status: 'active', createdAt: NOW, updatedAt: NOW, isPending: false, ...change,
 });
 const listed = (schedule: Schedule, isPending = false) => ({ ...schedule, isPending });
-const LIST: MedicationsList = { medications: [], schedules: [], isConfirmed: true, unreadableCount: 0 };
+const LIST: MedicationsList = { medications: [], schedules: [], isConfirmed: true, unreadableCount: 0, isPartial: false };
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -326,7 +326,7 @@ describe('mudança', () => {
     const dose = recordOf({ ...(expected as ExpectedDose), ...change }, 'Remédio A', 'America/Sao_Paulo', { status: 'taken', takenAt: NOW, note: null });
     await act(async () =>
       jest.mocked(listenToDoses).mock.calls.at(-1)?.[2]({
-        items: [{ ...dose, createdAt: NOW, updatedAt: NOW, isPending: false }], isConfirmed: true, unreadableCount: 0,
+        items: [{ ...dose, createdAt: NOW, updatedAt: NOW, isPending: false }], isConfirmed: true, unreadableCount: 0, isPartial: false,
       }),
     );
     await choose('Horário 1, 20:00', 14, 0);

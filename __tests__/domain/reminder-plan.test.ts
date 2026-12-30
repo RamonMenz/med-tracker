@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 
-import { MAX_REMINDERS, planReminders, type PlannedReminder } from '@/domain/reminder-plan';
+import { MAX_REMINDERS, planReminders, type PlannedReminder, slotDayOf } from '@/domain/reminder-plan';
 import { expectedDoses, instantOf } from '@/domain/schedule';
 import type { Schedule } from '@/types/models';
 
@@ -22,6 +22,12 @@ const daysFrom = (first: string, count: number) =>
   Array.from({ length: count }, (_, index) => DateTime.fromISO(first, { zone: 'utc' }).plus({ days: index }).toFormat('yyyy-MM-dd'));
 const timesOfDay = (count: number) =>
   Array.from({ length: count }, (_, index) => `${String(Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`);
+
+it('o dia de um aviso repetido é o da última vez que o relógio marcou o horário', () => {
+  expect(slotDayOf('08:00', at('08:00'), SAO_PAULO)).toBe('2026-12-28');
+  expect(slotDayOf('08:00', at('21:00'), SAO_PAULO)).toBe('2026-12-28');
+  expect(slotDayOf('23:50', at('00:02'), SAO_PAULO)).toBe('2026-12-27');
+});
 
 describe('aviso repetido', () => {
   it('uso contínuo: um diário por horário, com todos os remédios', () => {

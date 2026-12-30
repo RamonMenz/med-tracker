@@ -309,7 +309,7 @@ describe('cópia do que o servidor confirmou', () => {
     await phone.open({ online: false });
     await phone.show();
     await waitFor(() => phone.list, 'a lista do aparelho');
-    expect(phone.list).toEqual({ medications: [], schedules: [], isConfirmed: false, unreadableCount: 0 });
+    expect(phone.list).toEqual({ medications: [], schedules: [], isConfirmed: false, unreadableCount: 0, isPartial: true });
   });
 
   it('apagar os dados da conta tira tudo, e só o que é da conta', async () => {

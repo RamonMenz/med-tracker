@@ -12,7 +12,7 @@
 - Só entra o que a tarefa em curso usa. Firebase, Zod e os demais entram com a tarefa que precisar deles.
 - **Tema e peças de tela (T-104):** as mesmas bibliotecas do Aferi.
   - `nativewind` 4.2.6 e `tailwindcss` 3.4: classes iguais no Android e na Web. O NativeWind 4 não aceita o Tailwind 4, e o NativeWind 5 ainda não saiu como versão final.
-  - `lucide-react-native` e `react-native-svg`: ícones. Cada ícone é importado do próprio arquivo, para não trazer a biblioteca inteira.
+  - `lucide-react-native` e `react-native-svg`: ícones. Cada ícone é importado do próprio arquivo, para não trazer a biblioteca inteira. O da notificação (`assets/notification-icon.png`) é o `pill` da mesma biblioteca, em branco sobre fundo transparente, como o Android pede.
   - `@react-native-async-storage/async-storage`: guarda o tema escolhido, e a sessão do Firebase na T-301.
 
 - **Banco (T-201):**

@@ -56,3 +56,10 @@ jest.mock('./src/features/medications/medication-deletion.repo', () => ({
   markForDeletion: jest.fn(async () => undefined),
   eraseMarkedMedication: jest.fn(async () => undefined),
 }));
+
+// Os avisos do Android. A versão de verdade é testada em __tests__/features/reminders e, no emulador, em tools/e2e-android.
+jest.mock('./src/features/reminders/device-reminders', () => ({
+  HAS_REMINDERS: true,
+  syncDeviceReminders: jest.fn(async () => undefined),
+  clearDeviceReminders: jest.fn(async () => undefined),
+}));

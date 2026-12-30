@@ -1,4 +1,6 @@
-import { expectedDoses, instantOf, intervalTimes, scheduleInForce } from '@/domain/schedule';
+import { DateTime } from 'luxon';
+
+import { addDays, clockShows, expectedDoses, instantOf, intervalTimes, scheduleInForce } from '@/domain/schedule';
 import type { Schedule } from '@/types/models';
 
 import { randomFrom, stopped, version } from '../../test-utils/schedules';
@@ -116,6 +118,25 @@ describe('caso 3: relógio que muda', () => {
     expect(instants(daily('08:00'), '2026-12-28', SAO_PAULO)).toEqual(['2026-12-28T11:00']);
     expect(instants(daily('00:00', '08:00'), '2018-11-04', SAO_PAULO)).toEqual(['2018-11-04T03:00', '2018-11-04T10:00']);
   });
+});
+
+it('num ano inteiro, os instantes são os do Luxon, também nos fusos em que o relógio muda', () => {
+  const zones = [SAO_PAULO, NEW_YORK, 'America/Santiago', 'Australia/Lord_Howe', 'Africa/Casablanca'];
+  const missing = new Set<string>();
+  for (const zone of zones) {
+    for (let day = '2026-01-01'; day < '2027-01-01'; day = addDays(day, 1)) {
+      for (const time of ['00:00', '01:30', '02:30', '12:00', '23:59']) {
+        const expected = DateTime.fromISO(`${day}T${time}`, { zone });
+        if (instantOf(day, time, zone).getTime() !== expected.toMillis()) throw new Error(`${zone} ${day} ${time}`);
+        if (clockShows(day, time, zone) !== (expected.toFormat('HH:mm') === time)) throw new Error(`${zone} ${day} ${time}`);
+        if (!clockShows(day, time, zone)) missing.add(`${zone} ${day} ${time}`);
+      }
+    }
+  }
+  expect([...missing]).toContain('America/New_York 2026-03-08 02:30');
+  // O dia que Samoa pulou inteiro ao mudar de lado na linha da data.
+  expect(instantOf('2011-12-30', '08:00', 'Pacific/Apia')).toEqual(DateTime.fromISO('2011-12-30T08:00', { zone: 'Pacific/Apia' }).toJSDate());
+  expect(clockShows('2011-12-30', '08:00', 'Pacific/Apia')).toBe(false);
 });
 
 describe('caso 4: viagem', () => {

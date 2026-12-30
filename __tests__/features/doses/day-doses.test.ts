@@ -19,7 +19,7 @@ function record(schedule: Schedule, outcome: DoseOutcome, change: Partial<Dose &
 
 function show(schedules: Schedule[], records: ReturnType<typeof record>[] | null, change: { knowledge?: RecordsKnowledge; now?: string; day?: string; medications?: typeof MEDICATIONS } = {}) {
   const { knowledge = 'complete', now = `${DAY}T10:00`, day = DAY, medications = MEDICATIONS } = change;
-  const list = { medications, schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed: true, unreadableCount: 0 };
+  const list = { medications, schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed: true, unreadableCount: 0, isPartial: false };
   return dayDoses({ medications: list, records, knowledge, day, now, timeZone: ZONE });
 }
 const lines = (slots: ReturnType<typeof show>) =>
@@ -64,7 +64,7 @@ test.each<[RecordsKnowledge, string, string]>([
 });
 
 test('o que se sabe dos registros', () => {
-  const list = { items: [], isConfirmed: true, unreadableCount: 0 };
+  const list = { items: [], isConfirmed: true, unreadableCount: 0, isPartial: false };
   expect(knowledgeOf({ list: null, hasFailed: false })).toBe('loading');
   expect(knowledgeOf({ list, hasFailed: false })).toBe('complete');
   expect(knowledgeOf({ list: { ...list, isConfirmed: false }, hasFailed: false })).toBe('device');
@@ -93,7 +93,7 @@ test('fica de fora: "se necessário", outro dia e remédio que está sendo apaga
 test('ao viajar, a hora mostrada é a de quando a dose foi registrada; fuso desconhecido não quebra a tela', () => {
   const slots = (timeZone: string) =>
     dayDoses({
-      medications: { medications: MEDICATIONS, schedules: [], isConfirmed: true, unreadableCount: 0 },
+      medications: { medications: MEDICATIONS, schedules: [], isConfirmed: true, unreadableCount: 0, isPartial: false },
       records: [record(EIGHT, taken(`${DAY}T08:10`), { timeZone })], knowledge: 'complete', day: DAY, now: `${DAY}T12:00`, timeZone: 'Asia/Tokyo',
     });
   expect(slots(ZONE)[0]?.doses[0]?.description).toBe('Tomada às 08:10');

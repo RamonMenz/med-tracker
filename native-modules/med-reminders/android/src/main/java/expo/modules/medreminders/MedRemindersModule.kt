@@ -21,5 +21,7 @@ class MedRemindersModule : Module() {
     }
 
     AsyncFunction("setDoneSlots") { slots: List<String> -> Reminders.setDoneSlots(context, slots.toSet()) }
+
+    AsyncFunction("rebuild") { Reminders.rebuild(context) }
   }
 }

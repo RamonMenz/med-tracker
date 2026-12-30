@@ -40,6 +40,17 @@ it('se o servidor deixa de responder com o app aberto, a lista deixa de ser conf
   expect(last()).toEqual({ ids: ['a', 'b'], isConfirmed: true });
 });
 
+it('sem cópia no aparelho, a lista é parcial até o servidor responder; com cópia, mesmo vazia, não é', async () => {
+  const without = await listen(null);
+  without.announce(snapshot([], true));
+  without.announce(snapshot(['a'], false));
+  without.announce(snapshot(['a'], true));
+  expect(without.lists.map(({ isPartial }) => isPartial)).toEqual([true, false, false]);
+  const { announce, lists } = await listen([]);
+  announce(snapshot([], true));
+  expect(lists.map(({ isPartial }) => isPartial)).toEqual([false, false]);
+});
+
 it('depois da primeira resposta, o que foi apagado não volta da cópia do aparelho', async () => {
   const { announce, last } = await listen([{ id: 'apagado' }, { id: 'a' }]);
   expect(last()).toEqual({ ids: ['apagado', 'a'], isConfirmed: false });

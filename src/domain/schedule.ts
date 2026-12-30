@@ -33,12 +33,17 @@ export function scheduleInForce(versions: Schedule[], day: LocalDay, time: Local
   return lastDecided(versions.filter(({ effectiveFrom }) => effectiveFrom <= moment));
 }
 
-/** O Luxon conta a partir de segunda-feira; aqui, 1 é domingo. */
-export const weekdayOf = (day: LocalDay) => (DateTime.fromISO(day, { zone: 'utc' }).weekday % 7) + 1;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+/** Como se o dia e o horário fossem em UTC. O plano de avisos passa por milhares de doses, e o Luxon pesaria no celular. */
+const utcOf = (day: LocalDay, time: LocalTime = '00:00') => Date.parse(`${day}T${time}:00Z`);
+
+/** 1 é domingo. */
+export const weekdayOf = (day: LocalDay) => new Date(utcOf(day)).getUTCDay() + 1;
 
 /** `days` negativo volta no calendário. */
-export const addDays = (day: LocalDay, days: number): LocalDay =>
-  DateTime.fromISO(day, { zone: 'utc' }).plus({ days }).toFormat('yyyy-MM-dd');
+export const addDays = (day: LocalDay, days: number): LocalDay => new Date(utcOf(day) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** `false` para o que não é um dia do calendário, como 31 de fevereiro. O texto pode vir de um endereço digitado. */
 export const isCalendarDay = (text: string): boolean =>
@@ -62,12 +67,40 @@ export function scheduleWithDose(versions: Schedule[], day: LocalDay, time: Loca
   return version && hasSlot(version, day, time) ? version : null;
 }
 
-/** Instante de um horário local. O que não existe, porque o relógio adiantou, vai para depois do salto: 02:30 → 03:30. */
-export function instantOf(day: LocalDay, time: LocalTime, timeZone: string): Date {
+function momentOf(day: LocalDay, time: LocalTime, timeZone: string): DateTime {
   const moment = DateTime.fromISO(`${day}T${time}`, { zone: timeZone });
   if (!moment.isValid) throw new RangeError('Dia, horário ou fuso inválido.');
-  return moment.toJSDate();
+  return moment;
 }
+
+const hasExactly = (moment: DateTime, day: LocalDay, time: LocalTime) => moment.toFormat("yyyy-MM-dd'T'HH:mm") === `${day}T${time}`;
+
+const MAX_KNOWN_OFFSETS = 1000;
+const knownOffsets = new Map<string, number | null>();
+/** Diferença para o UTC, em minutos, num dia em que ela não muda; `null` no dia em que o relógio adianta ou atrasa. */
+function offsetOn(day: LocalDay, timeZone: string): number | null {
+  const key = `${day} ${timeZone}`;
+  let offset = knownOffsets.get(key);
+  if (offset === undefined) {
+    const start = momentOf(day, '00:00', timeZone);
+    // A meia-noite, ou o dia inteiro, pode ter sido pulada.
+    offset = hasExactly(start, day, '00:00') && start.offset === start.plus({ days: 1 }).offset ? start.offset : null;
+    if (knownOffsets.size >= MAX_KNOWN_OFFSETS) knownOffsets.clear();
+    knownOffsets.set(key, offset);
+  }
+  return offset;
+}
+
+/** Instante de um horário local. O que não existe, porque o relógio adiantou, vai para depois do salto: 02:30 → 03:30. */
+export function instantOf(day: LocalDay, time: LocalTime, timeZone: string): Date {
+  const offset = offsetOn(day, timeZone);
+  const instant = offset === null ? NaN : utcOf(day, time) - offset * MINUTE_MS;
+  return Number.isNaN(instant) ? momentOf(day, time, timeZone).toJSDate() : new Date(instant);
+}
+
+/** `false` para o horário que o relógio pula ao adiantar. */
+export const clockShows = (day: LocalDay, time: LocalTime, timeZone: string): boolean =>
+  offsetOn(day, timeZone) !== null || hasExactly(momentOf(day, time, timeZone), day, time);
 
 export function groupBy<Key, Item>(items: Item[], keyOf: (item: Item) => Key): Map<Key, Item[]> {
   const groups = new Map<Key, Item[]>();

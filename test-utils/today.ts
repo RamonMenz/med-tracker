@@ -23,10 +23,10 @@ export const medication = (id: string, name: string): MedicationsList['medicatio
 });
 export const A = version({ medicationId: 'A', times: ['08:00', '23:50'] });
 export const listOf = (medications: MedicationsList['medications'], schedules: Schedule[]): MedicationsList => ({
-  medications, schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed: true, unreadableCount: 0,
+  medications, schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed: true, unreadableCount: 0, isPartial: false,
 });
 export const LIST = listOf([medication('A', 'Remédio A')], [A]);
-export const doses = (...items: DosesList['items']): DosesList => ({ items, isConfirmed: true, unreadableCount: 0 });
+export const doses = (...items: DosesList['items']): DosesList => ({ items, isConfirmed: true, unreadableCount: 0, isPartial: false });
 
 export function record(day: string, index: number, outcome: DoseOutcome): DosesList['items'][number] {
   const expected = expectedDoses([A], day, ZONE)[index] as ExpectedDose;

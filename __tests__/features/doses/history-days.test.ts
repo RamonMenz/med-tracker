@@ -13,7 +13,7 @@ const A = version({ medicationId: 'A', times: ['08:00', '20:00'], effectiveFrom:
 
 const medications = (schedules: Schedule[], isConfirmed = true): MedicationsList => ({
   medications: [{ id: 'A', name: 'Zinco', note: null, status: 'active', createdAt: STAMP, updatedAt: STAMP, isPending: false }],
-  schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed, unreadableCount: 0,
+  schedules: schedules.map((item) => ({ ...item, isPending: false })), isConfirmed, unreadableCount: 0, isPartial: false,
 });
 const listed = (dose: Omit<Dose, 'createdAt' | 'updatedAt'>) => ({ ...dose, createdAt: STAMP, updatedAt: STAMP, isPending: false });
 const record = (day: string, index = 0) => listed(recordOf(expectedDoses([A], day, ZONE)[index] as ExpectedDose, 'Zinco', ZONE, SKIPPED));
@@ -21,7 +21,7 @@ const asNeeded = (id: string, moment: string) =>
   listed({ ...record('2026-10-01'), id, day: moment.slice(0, 10), slotTime: null, scheduledFor: null, status: 'taken', takenAt: new Date(`${moment}:00-03:00`) });
 
 const show = (part: HistoryPart, items: ReturnType<typeof listed>[], schedules = [A], now = '2026-12-28T10:00', change = {}) =>
-  daysOfPart({ part, list: { items, isConfirmed: true, unreadableCount: 0, ...change }, hasFailed: false, medications: medications(schedules), now, timeZone: ZONE });
+  daysOfPart({ part, list: { items, isConfirmed: true, unreadableCount: 0, isPartial: false, ...change }, hasFailed: false, medications: medications(schedules), now, timeZone: ZONE });
 const lines = (days: ReturnType<typeof show>) =>
   days.map(({ day, slots, asNeeded: others }) => [
     day, ...slots.flatMap(({ slotTime, doses }) => doses.map(({ description }) => `${slotTime} ${description}`)), ...others.map(({ description }) => description),
@@ -54,7 +54,7 @@ it('com um remédio só, as partes vão até o começo da agenda dele, e as dose
   both.medications.push({ ...both.medications[0], id: 'B', name: 'Água' } as (typeof both.medications)[number]);
   const only = onlyMedication(both, 'B');
   expect(partBefore({ from: '2026-11-29', to: null }, only)).toEqual({ from: null, to: '2026-11-28' });
-  const days = daysOfPart({ part: newestPart('2026-12-28'), list: { items: [], isConfirmed: true, unreadableCount: 0 }, hasFailed: false, medications: only, now: '2026-12-28T10:00', timeZone: ZONE });
+  const days = daysOfPart({ part: newestPart('2026-12-28'), list: { items: [], isConfirmed: true, unreadableCount: 0, isPartial: false }, hasFailed: false, medications: only, now: '2026-12-28T10:00', timeZone: ZONE });
   expect(days.map(({ day, slots }) => [day, ...slots.flatMap(({ doses }) => doses.map(({ medicationName }) => medicationName))])).toEqual([['2026-12-27', 'Água']]);
 });
 
@@ -111,7 +111,7 @@ describe('dias que não mudaram são os mesmos objetos', () => {
   const before = [record('2026-12-26'), record('2026-12-27')];
   const shownDays: ShownDays = new Map();
   const again = (items: ReturnType<typeof listed>[], change: { now?: string; medications?: MedicationsList; isConfirmed?: boolean } = {}) => {
-    const input = { part: newestPart('2026-12-28'), list: { items, isConfirmed: change.isConfirmed ?? true, unreadableCount: 0 }, hasFailed: false, medications: change.medications ?? all, now: change.now ?? '2026-12-28T10:00', timeZone: ZONE };
+    const input = { part: newestPart('2026-12-28'), list: { items, isConfirmed: change.isConfirmed ?? true, unreadableCount: 0, isPartial: false }, hasFailed: false, medications: change.medications ?? all, now: change.now ?? '2026-12-28T10:00', timeZone: ZONE };
     const days = daysOfPart(input, shownDays);
     // O reaproveitado é igual ao que seria refeito.
     expect(days).toEqual(daysOfPart(input));
@@ -140,7 +140,7 @@ describe('dias que não mudaram são os mesmos objetos', () => {
 });
 
 it('sem o servidor, os últimos dias vêm da cópia do aparelho; confirmada, a parte vale sozinha', () => {
-  const list = (isConfirmed: boolean, ...items: ReturnType<typeof listed>[]) => ({ items, isConfirmed, unreadableCount: 0 });
+  const list = (isConfirmed: boolean, ...items: ReturnType<typeof listed>[]) => ({ items, isConfirmed, unreadableCount: 0, isPartial: false });
   const [kept, changed, copied] = [record('2026-12-27'), { ...record('2026-12-26'), note: 'daqui' }, record('2026-12-26')];
   expect(withRecent(list(false, changed), list(false, kept, copied))).toEqual(list(false, changed, kept));
   expect(withRecent(list(true), list(true, kept))).toEqual(list(true));

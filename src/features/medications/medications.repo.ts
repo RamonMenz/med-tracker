@@ -17,6 +17,8 @@ export interface MedicationsList {
   isConfirmed: boolean;
   /** Documentos que esta versão do app não sabe ler. */
   unreadableCount: number;
+  /** Sem cópia no aparelho nem resposta do servidor: faltam remédios ou agendas. */
+  isPartial: boolean;
 }
 
 type MedicationText = Pick<Medication, 'name' | 'note'>;
@@ -102,6 +104,7 @@ export function listenToMedications(
       schedules: putPendingLast(schedules.items),
       isConfirmed: medications.isConfirmed && schedules.isConfirmed,
       unreadableCount: medications.unreadableCount + schedules.unreadableCount,
+      isPartial: medications.isPartial || schedules.isPartial,
     });
   };
   const stops = [

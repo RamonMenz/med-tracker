@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { eraseLocalAccountData } from '@/features/auth/eraseLocalAccountData';
+import { clearDeviceReminders } from '@/features/reminders/device-reminders';
 import { clearSavedCsv } from '@/lib/file';
 import { replaceFirestore } from '@/services/firebase';
 
@@ -24,4 +25,6 @@ test('apaga a fila e a cópia da conta, só depois de encerrar o banco, e deixa 
   expect(await storedKeys()).toEqual(['tema-de-teste']);
   // Os arquivos exportados também têm dados da conta.
   expect(clearSavedCsv).toHaveBeenCalled();
+  // Os avisos citam os remédios.
+  expect(clearDeviceReminders).toHaveBeenCalled();
 });
