@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
+  advanceTo, alarms, APP_NAME, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
   waitUntil,
 } from './alarms.mjs';
 import { adb, becomeRoot, pick, press, quote, report, shell, sleep, until } from './device.mjs';
@@ -37,12 +37,19 @@ function resetClock() {
   setClock(NOON);
 }
 
+/** Com mais de um aviso, o Android pode mostrar o grupo do app fechado, sem os botões. */
+function expandGroup(screen) {
+  const [title] = pick(screen, APP_NAME);
+  const arrow = title && pick(screen, 'Expand').find(({ top, bottom }) => top < title.bottom && bottom > title.top);
+  if (arrow) press(arrow);
+}
+
 /** Toca em "Lembrar em 15 min" no primeiro aviso da barra que o mostrar. */
 async function snooze() {
   const waiting = tray().length;
   const pending = alarms().length;
   shell('cmd', 'statusbar', 'expand-notifications');
-  const screen = await until('o botão de adiar aparece', (elements) => pick(elements, SNOOZE).length > 0);
+  const screen = await until('o botão de adiar aparece', (elements) => pick(elements, SNOOZE).length > 0, { act: expandGroup });
   press(pick(screen, SNOOZE)[0]);
   await waitUntil('o aviso saiu da barra e voltou à agenda', () => tray().length === waiting - 1 && alarms().length === pending + 1, 15_000);
   shell('cmd', 'statusbar', 'collapse');

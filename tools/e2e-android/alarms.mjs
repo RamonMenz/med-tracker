@@ -5,9 +5,10 @@ import path from 'node:path';
 
 import { adb, becomeRoot, readBytes, report, shell, sleep } from './device.mjs';
 
-const { android, scheme } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+const { android, name, scheme } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
 export const PACKAGE = android.package;
 export const SCHEME = scheme;
+export const APP_NAME = name;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-lembretes-evidence';
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;

@@ -104,6 +104,8 @@ test('entrar e ligar os lembretes', async () => {
   const response = await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } });
   uid = (await response.json()).documents[0].name.split('/').at(-1);
 
+  // Com o processo vivo e a tela recriada, o link não chegaria ao app.
+  await closeApp();
   const order = encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }));
   shell('am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.VIEW', '-d', quote(`${SCHEME}:///avisos?order=${order}`), PACKAGE);
   await until('os lembretes ligados', shows(/^Pronto ligar, alarmes exatos: sim/));
