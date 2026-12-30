@@ -674,6 +674,18 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     // Recarregada a página, "Voltar" leva ao Histórico, de onde os dias se abrem.
     await back(page).click();
     await page.getByRole('heading', { name: 'Histórico' }).waitFor();
+    // A tela que a notificação abre no Android, aqui só pelo endereço.
+    await page.goto(`${origin}/slot/${yesterday}/0800`);
+    await page.getByRole('heading', { name: 'Doses do horário' }).waitFor();
+    await page.getByText(`${inBrazil(yesterday)}, 08:00`).waitFor();
+    await page.getByRole('button', { name: 'Tomei todos, 08:00' }).waitFor();
+    assert.equal(await page.getByRole('heading', { name: '23:50' }).count(), 0);
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('horario');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('horario-200');
+    await page.setViewportSize({ width: 360, height: 740 });
     // A aba escondida continua na página, com os mesmos textos: daqui em diante, só Hoje.
     await page.goto(origin);
     await home(page).waitFor();

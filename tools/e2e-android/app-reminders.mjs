@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
+  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
@@ -115,7 +115,8 @@ test('entrar e ligar os lembretes', async () => {
 });
 
 test('RF-34: a dose já registrada não avisa; de duas, só a que falta; sem o registro, volta a avisar', async () => {
-  const [alone, shared, erased] = [12, 13, 14].map(slotIn);
+  // Longe dos horários dos testes seguintes, que não podem cair numa dose já registrada.
+  const [alone, shared, erased] = [20, 21, 22].map(slotIn);
   await seedSchedule('A', [shared]);
   await seedSchedule('B', [shared]);
   await seedSchedule('C', [alone]);
@@ -170,6 +171,99 @@ test('o aviso aparece com o app aberto; e o Android apagar os alarmes, com uma p
   assert.deepEqual(alarms(), [], 'a parada forçada apaga os alarmes');
   await openToday();
   await waitUntil('os alarmes voltaram', () => todayAlarms().join() === [slot, '23:00'].join());
+});
+
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+/** A tela do horário, com o dia escrito. */
+const showsSlot = (day, time) => shows(`${WEEKDAYS[new Date(`${day}T12:00Z`).getUTCDay()]}, ${day.split('-').reverse().join('/')}, ${time}`);
+const expandTray = () => shell('cmd', 'statusbar', 'expand-notifications');
+async function tapReminder(time) {
+  const title = `Hora do remédio: ${time}`;
+  expandTray();
+  const screen = await until(`o aviso das ${time} na barra`, shows(title), { act: expandTray });
+  press(pick(screen, title)[0]);
+}
+const goHome = async () => {
+  shell('input', 'keyevent', '3');
+  await sleep(2500);
+};
+const processId = () => shell(`pidof ${PACKAGE} || true`).trim();
+
+test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque registra, esteja o app como estiver', async () => {
+  const [open, behind, closed, linked, recreated] = [4, 5, 6, 7, 8].map(slotIn);
+  await seedSchedule('C', ['23:00']);
+  for (const id of ['E', 'F', 'G']) await seedMedication(id);
+  await seedSchedule('E', [open]);
+  await seedSchedule('F', [open]);
+  await seedSchedule('G', [behind, closed, linked, recreated]);
+  await waitUntil('os horários do teste', () => todayAlarms().join() === [open, behind, closed, linked, recreated, '23:00'].join());
+
+  /** O aviso toca com o app no estado pedido. Dois toques: no aviso e no botão. */
+  async function recordFromReminder(state, time, prepare, button, id) {
+    await waitUntil(`o próximo aviso é o das ${time}`, () => todayAlarms()[0] === time);
+    // O que mudou por último ainda pode estar sendo agendado.
+    await sleep(3000);
+    await prepare();
+    await advanceTo(alarms()[0]);
+    await tapReminder(time);
+    await until(`${state}: as doses das ${time}`, showsSlot(today(), time), { timeout: 90_000 });
+    capture(`toque-${state}`);
+    realTime();
+    await tap(button, shows(`Corrigir, Remedio${id}, ${time}`));
+    await waitUntil('a barra fica vazia', () => tray().length === 0);
+  }
+  const takeG = (time) => `Tomei, RemedioG, ${time}`;
+
+  await tap('Remédios', shows('Mudar, RemedioA'));
+  await recordFromReminder('aberto', open, async () => {}, `Tomei todos, ${open}`, 'F');
+  await tap('Voltar', shows('Mudar, RemedioA'));
+
+  await recordFromReminder('em-segundo-plano', behind, goHome, takeG(behind), 'G');
+  await recordFromReminder('encerrado', closed, closeApp, takeG(closed), 'G');
+
+  // Encerrado pelo Android, mas nos recentes, com uma tela que um link abriu.
+  await recordFromReminder('encerrado-depois-de-um-link', linked, async () => {
+    await closeApp();
+    shell('am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.VIEW', '-d', quote(`${SCHEME}:///medications`), PACKAGE);
+    await until('a tela do link', shows('Mudar, RemedioA'), { timeout: 90_000 });
+    await closeApp();
+  }, takeG(linked), 'G');
+
+  // Mudar o tamanho da tela do Android refaz a do app, no mesmo processo.
+  const before = processId();
+  const density = Math.round(pixelsPerDp() * 160);
+  try {
+    await recordFromReminder('tela-recriada', recreated, async () => {
+      await goHome();
+      shell('wm', 'density', String(density - 40));
+      await sleep(3000);
+    }, takeG(recreated), 'G');
+    assert.equal(processId(), before, 'o app continuou no mesmo processo');
+    report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch/.test(line) && line.includes(PACKAGE)).slice(-3).join('\n# '));
+  } finally {
+    shell('wm', 'density', 'reset');
+  }
+});
+
+test('RF-32: tocar no dia seguinte mostra as doses de ontem, com a data', async () => {
+  await waitUntil('o próximo é o das 23:00', () => todayAlarms().join() === '23:00');
+  await sleep(3000);
+  await closeApp();
+  const day = today();
+  const [night] = alarms();
+  await advanceTo(night);
+  await waitUntil('tocou', () => tray().join() === 'daily-23:00');
+  setClock(night + 9 * HOUR);
+  assert.notEqual(local(now()).split('T')[0], day, 'no aparelho, já é o dia seguinte');
+  await tapReminder('23:00');
+  await until('as doses de ontem', showsSlot(day, '23:00'), { timeout: 90_000 });
+  await until('dá para registrar', shows('Tomei, RemedioA, 23:00'));
+  capture('toque-aviso-de-ontem');
+  await closeApp();
+  realTime();
+  await openToday();
+  assert.deepEqual(tray(), []);
+  for (const id of ['E', 'F', 'G']) await seedSchedule(id, ['23:00'], { endDate: local(Date.now() - DAY).split('T')[0] });
 });
 
 /** Apaga do aparelho a cópia do que o servidor confirmou. Exige o app fechado. */
