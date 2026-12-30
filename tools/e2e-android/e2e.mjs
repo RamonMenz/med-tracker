@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, becomeRoot, displayWidth, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
+  adb, becomeRoot, displayWidth, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
   pixelsPerDp, press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
   until,
 } from './device.mjs';
@@ -872,6 +872,96 @@ test('exportar: o Android recebe o arquivo pronto, e a cópia do app é apagada;
     fitsWidth();
     await tap('Cancelar', isGone('Período'));
   });
+});
+
+/** Um ano com cinco remédios e oito doses por dia. As de hoje ficam por registrar. */
+const YEAR_DAYS = 365;
+const YEAR_MEDICATIONS = { P: ['06:00', '14:00', '22:00'], Q: ['08:00', '20:00'], R: ['08:00'], S: ['12:00'], T: ['21:00'] };
+async function seedYear() {
+  const parent = `users/${await readUid()}/doses`;
+  const writes = [];
+  for (const [id, times] of Object.entries(YEAR_MEDICATIONS)) {
+    await seedMedication(id, `Remedio${id}`);
+    await seedSchedule(id, YEAR_DAYS - 1, times);
+    for (let days = 1; days < YEAR_DAYS; days += 1) {
+      const day = daysAgo(days).slice(0, 10);
+      for (const time of times) {
+        const moment = { timestampValue: `${day}T${time}:00Z` };
+        writes.push({
+          update: {
+            name: `${DATABASE.slice(DATABASE.indexOf('projects/'))}/${parent}/${id}_${day}_${time}`,
+            fields: {
+              medicationId: text(id), medicationName: text(`Remedio${id}`), doseLabel: text('1comprimido'), day: text(day), slotTime: text(time),
+              scheduledFor: moment, status: text('taken'), takenAt: moment, timeZone: text('Etc/UTC'), note: none, createdAt: moment, updatedAt: moment,
+            },
+          },
+        });
+      }
+    }
+  }
+  for (let start = 0; start < writes.length; start += 500) {
+    const response = await fetch(`${DATABASE}:commit`, {
+      method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: writes.slice(start, start + 500) }),
+    });
+    assert.ok(response.ok);
+  }
+  report(`${writes.length} doses gravadas`);
+}
+
+/** Quanto tempo, de cada vez, o app ficou sem atender toques durante `action` (tools/emulators/pulse.ts). */
+async function stallsDuring(description, action) {
+  const start = shell('date', '+%s').trim();
+  await action();
+  const log = shell('logcat', '-d', '-s', 'ReactNativeJS', '-T', `${start}.000`);
+  const stalls = [...log.matchAll(/travada de (\d+) ms/g)].map(([, ms]) => Number(ms));
+  const longest = Math.max(0, ...stalls);
+  report(`${description}: a maior travada foi de ${longest} ms (${stalls.join(', ') || 'nenhuma acima de 100'})`);
+  return longest;
+}
+
+test('com um ano de histórico, salvar uma dose não trava a tela', async () => {
+  closeApp();
+  await seedYear();
+  const opening = await stallsDuring('abrir', async () => {
+    openApp();
+    await until('as doses de hoje', shows('RemedioP'), { timeout: 90_000 });
+    await sleep(5000);
+  });
+  // Abrir sempre para o app por um instante: sem nada aqui, quem parou foi o medidor.
+  assert.ok(opening > 0, 'o medidor não mediu nada');
+
+  const saving = {};
+  async function save(state, medication, time) {
+    const label = `Pular, Remedio${medication}, ${time}`;
+    // Inteiro à vista: tocar numa beirada só rolaria a tela.
+    const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
+    const screen = await until(`o botão de ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
+    await sleep(3000);
+    saving[state] = await stallsDuring(`salvar ${state}`, async () => {
+      // Sem ler a tela enquanto mede: a leitura também ocupa o aparelho.
+      press(pick(screen, label)[0]);
+      await sleep(6000);
+    });
+    await until('a dose salva', isGone(label));
+  }
+  // Hoje continua rolada até onde estava. Só ela tem estes botões.
+  const openToday = () => tap('Hoje', shows(/^(Tomei|Pular|Corrigir|Desfazer), /));
+  await save('sem ter aberto o Histórico', 'P', '06:00');
+  await tap('Histórico', shows(/^Abrir /));
+  await openToday();
+  await save('com 30 dias abertos no Histórico', 'Q', '08:00');
+
+  await tap('Histórico', shows(/^Abrir /));
+  await stallsDuring('carregar o ano no Histórico', () =>
+    until('o começo do ano', shows('Não há dias mais antigos.'), {
+      timeout: 600_000,
+      act: () => { for (let count = 0; count < 6; count += 1) fling(); },
+    }));
+  capture('historico-um-ano');
+  await openToday();
+  await save('com o ano aberto no Histórico', 'S', '12:00');
+
+  for (const [state, longest] of Object.entries(saving)) assert.ok(longest <= 500, `${longest} ms ao salvar ${state}`);
 });
 
 test('a cópia de um celular para outro não leva nada do app', () => {

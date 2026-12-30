@@ -114,6 +114,12 @@ function drag(from, to) {
 }
 export const scrollDown = () => drag(0.6, 0.35);
 export const scrollUp = () => drag(0.35, 0.6);
+/** Um arremesso, para atravessar uma lista longa. */
+export function fling() {
+  const { width, height } = displaySize();
+  const x = String(Math.round(width / 2));
+  shell('input', 'swipe', x, String(Math.round(0.8 * height)), x, String(Math.round(0.2 * height)), '60');
+}
 
 /** Procura rolando para baixo e, se não achar, para cima; repete o toque se nada mudar em 10 s. */
 export function tap(target, isDone, { timeout = 90_000 } = {}) {
