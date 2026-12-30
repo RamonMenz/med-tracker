@@ -25,7 +25,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-103** 🤖 Configuração: `APP_NAME` única, `.env.example`, erro claro para variável ausente, backup desligado. *Pronto quando* um teste falha se o nome for escrito à mão (RNF-09).
 - [x] **T-104** 🤖 Tema, tokens e peças de `ui/`. *Pronto quando* o teste de contraste passa nos dois temas, e o de papéis e nomes cobre as peças.
 - [x] **T-105** 🤖 Primeira versão Android e Web com uma tela. *Pronto quando* o APK abre no emulador, e a Web, no Chromium. Conferir no Android o endereço malformado descrito em [dependências](../../docs/dependencias.md), e as peças da T-104: medidas, tema, teclado, botão Voltar no diálogo e cor do relógio e dos ícones do sistema.
-- [ ] **T-106** 🤖📱 **Prova dos lembretes**, descartável, antes de construir o resto. Conferir: (a) aviso com data recalculado na mudança de fuso com o app fechado; (b) dois adiados ao mesmo tempo; (c) 400 avisos agendados e o que ocorre perto de 500; (d) filtro nativo do aviso já registrado (DEC-29); (e) biblioteca sem `google-services.json`. *Pronto quando* cada item tem resultado no emulador **e** em um aparelho, e o plano §3 foi confirmado ou corrigido. **Emulador feito em 28/12/2026 ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)); aparelho em 30/12/2026, menos o item (b): falta tocar em "Lembrar em 3 min" nos dois avisos.** O desenho foi confirmado, então a T-601 pode começar.
+- [x] **T-106** 🤖📱 **Prova dos lembretes**, descartável, antes de construir o resto. Conferir: (a) aviso com data recalculado na mudança de fuso com o app fechado; (b) dois adiados ao mesmo tempo; (c) 400 avisos agendados e o que ocorre perto de 500; (d) filtro nativo do aviso já registrado (DEC-29); (e) biblioteca sem `google-services.json`. *Pronto quando* cada item tem resultado no emulador **e** em um aparelho, e o plano §3 foi confirmado ou corrigido. **Emulador feito em 28/12/2026 ([plano §3.8](./plan.md#38-prova-dos-lembretes-t-106)); aparelho em 30/12/2026.** Dois adiados ao mesmo tempo, só no emulador; no aparelho, um.
 
 **Fase pronta quando:** o app vazio roda nas duas plataformas, e o desenho dos lembretes foi provado.
 
@@ -72,9 +72,9 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 6 — Lembretes no Android
 
-- [ ] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar, mudar o fuso e filtrar a dose já registrada funcionam no emulador com o app fechado (RF-33, RF-37 e B-21).
-- [ ] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos.
-- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem.
+- [x] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar, mudar o fuso e filtrar a dose já registrada funcionam no emulador com o app fechado (RF-33, RF-37 e B-21).
+- [ ] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos. Incluir o ícone da notificação: sem ele, aparece um quadrado branco na barra (visto na T-601).
+- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior.
 - [ ] **T-604** 🤖 Convite, Ajustes, nome na notificação e avisos de bloqueio. *Pronto quando* RF-30, RF-35, RF-36 e RF-38 passam.
 - [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes.
 

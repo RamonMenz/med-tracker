@@ -1,6 +1,6 @@
 name: Android
 
-# Compila o APK e o abre num emulador (tools/e2e-android/README.md). Leva mais de 20 minutos: só roda
+# Compila o APK e o abre em dois emuladores (tools/e2e-android/README.md). Leva mais de 20 minutos: só roda
 # quando muda a parte nativa ou o próprio teste, ou à mão, pela aba Actions. Sem segredos e sem a EAS.
 on:
   workflow_dispatch:
@@ -17,6 +17,7 @@ on:
       - src/features/medications/**
       - src/features/offline/**
       - src/features/privacy/**
+      - src/features/reminders/**
       - src/lib/file.native.ts
       - native-modules/**
       - src/components/ui/*.native.*
@@ -33,10 +34,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  emulador:
-    name: APK no emulador
+  apk:
+    name: APK de teste
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.apk.outputs.cache-primary-key }}
     env:
       EXPO_NO_TELEMETRY: '1'
       # Este APK fala só com os emuladores do Firebase (tools/emulators/README.md). Os valores são de mentira.
@@ -82,10 +85,10 @@ jobs:
           key: gradle-${{ hashFiles('package-lock.json') }}
           restore-keys: gradle-
 
-      - name: Gerar o projeto Android, com a tela de teste
+      - name: Gerar o projeto Android, com as telas de teste
         if: steps.apk.outputs.cache-hit != 'true'
         run: |
-          cp tools/e2e-android/mostruario.tsx app/
+          cp tools/e2e-android/*.tsx app/
           npx expo prebuild --platform android --no-install
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml || { echo "::error::A cópia de segurança do Android deveria estar desligada"; exit 1; }
           grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' android/app/src/main/AndroidManifest.xml || { echo "::error::Faltam as regras de extração de dados"; exit 1; }
@@ -108,6 +111,42 @@ jobs:
           path: ${{ runner.temp }}/apk
           key: ${{ steps.apk.outputs.cache-primary-key }}
 
+  emulador:
+    name: ${{ matrix.name }}
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      # Um não depende do outro: os lembretes mudam o relógio e reiniciam o aparelho.
+      fail-fast: false
+      matrix:
+        include:
+          - name: App no emulador
+            evidence: e2e-android
+            script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test tools/e2e-android/e2e.mjs"
+          - name: Lembretes no emulador
+            evidence: e2e-lembretes
+            script: node --test tools/e2e-android/reminders.mjs
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Buscar o APK
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/apk
+          key: ${{ needs.apk.outputs.key }}
+          fail-on-cache-miss: true
+
       - name: Permitir aceleração por hardware (KVM)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -124,7 +163,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_APK: ${{ runner.temp }}/apk/app-release.apk
-          E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
+          E2E_EVIDENCE: ${{ runner.temp }}/${{ matrix.evidence }}
         with:
           api-level: 34
           # Sem os serviços do Google, que travavam num emulador recém-criado (visto no Aferi).
@@ -135,14 +174,14 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test tools/e2e-android/e2e.mjs"
+          script: ${{ matrix.script }}
 
       - name: Guardar capturas e log
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: e2e-android
-          path: ${{ runner.temp }}/e2e-android
+          name: ${{ matrix.evidence }}
+          path: ${{ runner.temp }}/${{ matrix.evidence }}
           retention-days: 7
           if-no-files-found: ignore
 
@@ -151,7 +190,7 @@ jobs:
       - name: Capturas no log
         if: always()
         run: |
-          cd "$RUNNER_TEMP/e2e-android" || exit 0
+          cd "$RUNNER_TEMP/${{ matrix.evidence }}" || exit 0
           echo "::group::capturas.tar.gz em base64"
           tar cz *.png | base64 -w 20000
           echo "::endgroup::"

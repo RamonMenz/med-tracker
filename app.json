@@ -10,7 +10,8 @@
     "plugins": ["expo-router", "./tools/with-private-data.js", "./tools/with-picker-colors.js"],
     "android": {
       "package": "com.ramonmenz.medtracker",
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
     },
     "web": {
       "output": "single",
