@@ -7,6 +7,7 @@ import { SystemBars } from '@/components/ui/SystemBars';
 import { AccountDeletionProvider } from '@/features/account-deletion/AccountDeletionProvider';
 import { SessionProvider } from '@/features/auth/SessionProvider';
 import { useEntry } from '@/features/entry/useEntry';
+import { useClearSavedExports } from '@/features/export/useClearSavedExports';
 import { useOfflineApp } from '@/features/offline/useOfflineApp';
 import { OnboardingProvider } from '@/features/onboarding/OnboardingProvider';
 import { ConsentProvider } from '@/features/privacy/ConsentProvider';
@@ -15,6 +16,7 @@ import { usePalette } from '@/theme/useColorScheme';
 
 export default function RootLayout() {
   useOfflineApp();
+  useClearSavedExports();
 
   return (
     <ThemePreferenceProvider>

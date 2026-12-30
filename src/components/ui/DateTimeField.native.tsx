@@ -17,6 +17,8 @@ export interface DateTimeFieldProps {
   onChange: (value: string | null) => void;
   /** Primeiro dia que se pode escolher. */
   minimumDay?: string;
+  /** Último dia que se pode escolher. */
+  maximumDay?: string;
   error?: string;
 }
 
@@ -37,7 +39,7 @@ const toValue = (mode: DateTimeFieldProps['mode'], date: Date) =>
     : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /** Horário ou data, no relógio e no calendário do Android. */
-export function DateTimeField({ label, mode, value, onChange, minimumDay, error }: DateTimeFieldProps) {
+export function DateTimeField({ label, mode, value, onChange, minimumDay, maximumDay, error }: DateTimeFieldProps) {
   const palette = usePalette();
   const isDark = useColorScheme() === 'dark';
   const [isOpen, setIsOpen] = useState(false);
@@ -70,6 +72,7 @@ export function DateTimeField({ label, mode, value, onChange, minimumDay, error 
           // Sem valor, o Android precisa mostrar algum: o de agora. Só vale se a pessoa confirmar.
           value={value === null ? new Date() : toDate(mode, value)}
           minimumDate={minimumDay === undefined ? undefined : startOf(minimumDay)}
+          maximumDate={maximumDay === undefined ? undefined : toDate('date', maximumDay)}
           is24Hour
           onValueChange={(_event, date) => {
             setIsOpen(false);

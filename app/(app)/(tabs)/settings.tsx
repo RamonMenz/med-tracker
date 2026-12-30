@@ -1,4 +1,5 @@
 import { DeleteAccountButton } from '@/components/account/DeleteAccountButton';
+import { ExportHistory } from '@/components/med/ExportHistory';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -8,7 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useSignOut } from '@/features/auth/useSignOut';
 
-/** Por enquanto, só a conta. As outras opções entram na T-604. */
+/** Por enquanto, a exportação e a conta. As outras opções entram na T-604. */
 export default function SettingsRoute() {
   const { user } = useSession();
   const { requestSignOut, dialog, isSigningOut, message } = useSignOut();
@@ -16,6 +17,11 @@ export default function SettingsRoute() {
   return (
     <Screen isTab>
       <Text variant="title">Ajustes</Text>
+      <Card>
+        <Text variant="section">Histórico em arquivo</Text>
+        <Text>Uma tabela com as doses tomadas, puladas e sem registro, que abre no Excel. Quem receber o arquivo pode ler tudo o que está nele.</Text>
+        <ExportHistory />
+      </Card>
       <Card>
         <Text variant="section">Conta</Text>
         {user?.email ? <Text>{`Você entrou como ${user.email}.`}</Text> : null}

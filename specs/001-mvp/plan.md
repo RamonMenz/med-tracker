@@ -250,7 +250,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |
 | `native-modules/aferi-system-bars/` | `native-modules/system-bars/` | Faixa dos botões e, desde a T-402, o tema do calendário e do relógio (`restoreTheme`) |
 | `src/domain/bp-classification.ts` | — | Sem equivalente: o app não classifica |
-| `src/lib/csv.ts`, `file.*.ts` | Mesmos nomes | Novas colunas; mesmo cuidado com fórmulas e cache |
+| `src/lib/csv.ts`, `file.*.ts`, `src/features/export/` | Mesmos nomes | Novas colunas; mesmo cuidado com fórmulas e cache; também protege o que parece data |
 | `src/lib/logger.ts` | Mesmo nome | Novos campos proibidos |
 | `src/lib/firestore-paths.ts`, `legal.ts` | Mesmos nomes | Adaptar |
 | `src/theme/*`, `src/components/ui/*` | Mesmas pastas | Quase igual |
@@ -268,9 +268,14 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 
 Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;observacao;enviada_em`.
 
-- Uma linha por dose tomada, pulada ou sem registro, até agora. Doses futuras não entram.
-- Formato de `bp-tracker/src/lib/csv.ts`: `;`, BOM (marca que preserva os acentos no Excel) e `sep=;`. Texto que começa com `=`, `+`, `-` ou `@` é protegido, inclusive **nome e quantidade**, que aqui são livres.
+- Uma linha por dose tomada, pulada ou sem registro, até agora, da mais antiga para a mais nova. Doses futuras não entram.
+- Sem a confirmação do servidor, `situacao` diz o mesmo que a tela ("Sem registro neste aparelho", "Situação desconhecida"), nunca "Sem registro".
+- `hora_registrada` e `enviada_em` levam dia e hora: a dose das 23:50 pode ter sido tomada no dia seguinte. Em `horario_previsto`, o remédio sem horário diz "se necessário".
+- Formato de `bp-tracker/src/lib/csv.ts`: `;`, BOM (marca que preserva os acentos no Excel) e `sep=;`. Texto que começa com `=`, `+`, `-` ou `@` é protegido, inclusive **nome e quantidade**, que aqui são livres. O mesmo vale para o que parece data: sem a proteção, a quantidade "1/2" vira 1º de fevereiro (DEC-71).
 - Registro ainda não enviado sai com "pendente" em `enviada_em`.
+- Código: `src/features/export/` escolhe o período, lê e monta as linhas; `src/lib/csv.ts` escreve o formato; `src/lib/file.*.ts` entrega o arquivo.
+- No Android, o arquivo fica no cache do app por 5 minutos, para o outro app terminar de ler. O que sobrar sai ao abrir o app, ao sair da conta e ao excluí-la.
+- **Conferido** no LibreOffice, com e sem a proteção (29/12/2026). **Falta abrir no Excel**, que não existe neste ambiente.
 
 ## 7. Segurança
 

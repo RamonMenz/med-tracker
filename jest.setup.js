@@ -13,6 +13,13 @@ jest.mock('./src/services/firebase', () => ({
   replaceFirestore: jest.fn(async () => undefined),
 }));
 
+// Arquivos e compartilhamento do aparelho. A versão do Android é testada em __tests__/lib.
+jest.mock('./src/lib/file', () => ({
+  SAVED_MESSAGE: null,
+  saveCsv: jest.fn(async () => undefined),
+  clearSavedCsv: jest.fn(async () => undefined),
+}));
+
 // Módulo nativo: não existe no Jest. Quem testa a entrada pelo Google define as respostas.
 jest.mock('@react-native-google-signin/google-signin', () => ({ GoogleSignin: {} }));
 
