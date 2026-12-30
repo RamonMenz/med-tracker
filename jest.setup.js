@@ -62,4 +62,6 @@ jest.mock('./src/features/reminders/device-reminders', () => ({
   HAS_REMINDERS: true,
   syncDeviceReminders: jest.fn(async () => undefined),
   clearDeviceReminders: jest.fn(async () => undefined),
+  useTappedReminder: jest.fn(() => null),
+  forgetTappedReminder: jest.fn(),
 }));

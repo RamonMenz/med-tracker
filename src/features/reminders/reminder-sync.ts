@@ -15,6 +15,9 @@ export type ReminderData = {
   day?: LocalDay;
 };
 
+/** Um aviso que já tocou: o dia da dose é sempre conhecido. */
+export type TappedReminder = Slot & { uid: string };
+
 export type DeviceReminder = { id: string; content: ReminderContent; data: ReminderData; trigger: ReminderTrigger };
 
 /** Como os avisos deste aparelho devem ficar. */
