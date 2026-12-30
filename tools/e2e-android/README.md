@@ -26,6 +26,7 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - a dose já registrada não avisa; de duas, o aviso cita só a que falta; apagar o registro devolve o aviso; registrar pelo app o tira da barra;
 - um aviso por horário, com todos os remédios; oito semanas sem abrir o app, o contínuo toca e o último com data pede para abrir;
 - lista ainda não carregada não apaga avisos: sem internet, com a cópia do aparelho e sem ela;
+- tocar no aviso abre as doses do horário, e mais um toque registra, com o app aberto, em segundo plano, encerrado, encerrado depois de um link ou com a tela recriada; no dia seguinte, mostra as de ontem;
 - o aviso aparece com o app aberto, e os alarmes voltam depois de uma parada forçada;
 - sair da conta tira os avisos da agenda e da barra.
 

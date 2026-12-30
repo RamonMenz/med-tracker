@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { type ReactNode, useContext } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -21,10 +22,12 @@ export interface DialogProps {
 export function Dialog({ visible, title, onRequestClose, children }: DialogProps) {
   const insets = useContext(SafeAreaInsetsContext);
   const isDark = useColorScheme() === 'dark';
+  // Aberta outra tela por cima, como a do aviso tocado, a pergunta desta não pode ficar à frente dela.
+  const isScreenInFront = useIsFocused();
 
   return (
     <Modal
-      visible={visible}
+      visible={visible && isScreenInFront}
       aria-label={title}
       transparent
       animationType="fade"

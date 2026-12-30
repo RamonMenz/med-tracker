@@ -6,7 +6,7 @@ import {
   advanceTo, alarms, APP_NAME, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
   waitUntil,
 } from './alarms.mjs';
-import { adb, becomeRoot, pick, press, quote, report, shell, sleep, until } from './device.mjs';
+import { adb, becomeRoot, pick, press, quote, report, shell, shows, sleep, until } from './device.mjs';
 
 const APK = process.env.E2E_APK;
 const SNOOZE = /^Lembrar em 15 min$/i;
@@ -39,6 +39,8 @@ function resetClock() {
 
 /** Com mais de um aviso, o Android pode recolher o grupo do app e cada aviso dele, sem os botões. Abre um por vez. */
 function expandReminder(screen) {
+  // A barra às vezes não abre, ou fecha sozinha.
+  if (!shows(APP_NAME)(screen) && !shows('Hora do remédio')(screen)) shell('cmd', 'statusbar', 'expand-notifications');
   const titles = [...pick(screen, APP_NAME), ...pick(screen, 'Hora do remédio')];
   const arrow = pick(screen, 'Expand').find((item) => titles.some(({ top, bottom }) => item.top < bottom && item.bottom > top));
   if (arrow) press(arrow);

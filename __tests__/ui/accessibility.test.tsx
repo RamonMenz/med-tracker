@@ -11,6 +11,9 @@ import { Toggle } from '@/components/ui/Toggle';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
 
+// As peças são montadas sem navegação: a tela delas está sempre à frente.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+
 const noop = () => undefined;
 
 test('títulos são cabeçalhos; o resto do texto, não', async () => {

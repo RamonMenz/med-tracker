@@ -1,11 +1,13 @@
 import * as Notifications from 'expo-notifications';
+import { useMemo } from 'react';
 import { z } from 'zod';
 
 import { slotDayOf } from '@/domain/reminder-plan';
+import { readTimeZone } from '@/features/clock/useLocalNow';
 
 import { canScheduleExactAlarms, rebuildAlarms, setDoneSlots, SNOOZE_ACTION, SNOOZED_PREFIX } from './med-reminders';
 import type { ReminderContent } from './reminder-content';
-import type { DeviceReminder, ReminderData, ReminderSync } from './reminder-sync';
+import type { DeviceReminder, ReminderData, ReminderSync, TappedReminder } from './reminder-sync';
 
 export const HAS_REMINDERS = true;
 
@@ -125,14 +127,18 @@ async function applySync({ uid, reminders, missingAt }: ReminderSync, isLatest: 
   if (failure !== null) throw failure;
 }
 
+/** O dono, o dia e o horário de um aviso que já tocou. `null` se não é um lembrete deste app. */
+function deliveredReminder({ date, request }: Notifications.Notification, timeZone: string): TappedReminder | null {
+  const data = dataOf(request);
+  return data && { uid: data.uid, slotTime: data.slotTime, day: data.day ?? slotDayOf(data.slotTime, new Date(date), timeZone) };
+}
+
 /** Tira da barra os avisos que não têm mais nada a registrar. */
 async function dismissAnswered({ uid, timeZone, missingAt }: ReminderSync): Promise<void> {
-  for (const { date, request } of await Notifications.getPresentedNotificationsAsync()) {
-    const data = dataOf(request);
-    if (data === null) continue;
-    const day = data.day ?? slotDayOf(data.slotTime, new Date(date), timeZone);
-    if (data.uid !== uid || missingAt({ day, slotTime: data.slotTime }) === null) {
-      await Notifications.dismissNotificationAsync(request.identifier);
+  for (const notification of await Notifications.getPresentedNotificationsAsync()) {
+    const reminder = deliveredReminder(notification, timeZone);
+    if (reminder !== null && (reminder.uid !== uid || missingAt(reminder) === null)) {
+      await Notifications.dismissNotificationAsync(notification.request.identifier);
     }
   }
 }
@@ -160,3 +166,16 @@ export async function clearDeviceReminders(): Promise<void> {
     await Notifications.dismissAllNotificationsAsync();
   });
 }
+
+/** O aviso que a pessoa tocou, mesmo que o toque tenha aberto o app. `null` se nenhum ou se já foi atendido. */
+export function useTappedReminder(): TappedReminder | null {
+  const response = Notifications.useLastNotificationResponse();
+  return useMemo(
+    () =>
+      response?.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER ? deliveredReminder(response.notification, readTimeZone()) : null,
+    [response],
+  );
+}
+
+/** O toque foi atendido: sem isto, ele abriria a tela de novo. */
+export const forgetTappedReminder = (): void => Notifications.clearLastNotificationResponse();

@@ -6,6 +6,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { applyWindowTheme } from '@/components/ui/window-theme';
 import { SystemBars } from '@/components/ui/SystemBars';
 
+// As peças são montadas sem navegação: a tela delas está sempre à frente.
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+
 const applied = jest.mocked(applyWindowTheme);
 
 beforeEach(() => {
