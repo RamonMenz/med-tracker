@@ -106,7 +106,7 @@ Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa d
 | A biblioteca refaz a agenda ao reiniciar e atualizar, mas não ao mudar o fuso | Mesmo código, e visto no emulador (3.8) | Módulo próprio |
 | O receptor de fuso do Aferi só recalcula avisos que repetem; o aviso com data guarda um instante fixo | `TimeZoneReceiver.kt` e `DateTrigger` | O módulo novo precisa **recalcular** os avisos com data. Provado no emulador |
 | No dia em que o relógio adianta, o gatilho diário das 02:30 toca uma vez, às 03:30, como pede B-01. **No dia seguinte, toca uma hora atrasado**, às 03:30, e depois volta às 02:30 | Emulador com Android 14, no fuso de Nova York. A mesma lógica em Java 21, no computador, tocava também às 01:30: o Android faz a conta de outro jeito | Horário inexistente nos próximos 60 dias usa avisos com data. Quem passar mais de 60 dias sem abrir o app recebe um aviso uma hora atrasado |
-| O Android aceita no máximo 500 alarmes por app. O 501º é recusado com erro, e a biblioteca o guarda mesmo assim | Emulador com Android 14; **sem fonte oficial** | Teto próprio de 400, mais os adiados |
+| O Android aceita no máximo 500 alarmes por app. O 501º é recusado com erro, e a biblioteca o guarda mesmo assim | Emulador com Android 14 e aparelho com Android 17; **sem fonte oficial** | Teto próprio de 400, mais os adiados |
 | Com os 500 ocupados, o Android recusa até **trocar** um alarme que já existe: na mudança de fuso, os 501 avisos guardados falharam e ficaram na hora antiga | Mesmo teste | O teto não pode ser só do cálculo: o app confere o total antes de agendar |
 
 ### 3.2 Plano de avisos
@@ -190,17 +190,21 @@ Não faz parte do MVP. O projeto de push do Aferi está em `bp-tracker/PLAN.md` 
 
 App descartável, com outro nome e outro pacote, na branch `chore/prova-lembretes` (não mesclada). Emulador com Android 14, `expo-notifications` 57.0.26, 28/12/2026. "App fechado" é o processo encerrado, conferido antes de cada passo. O relógio foi adiantado para perto de cada aviso, então **a prova não mede atraso por economia de energia** (T-605).
 
+No aparelho: Samsung SM-S731B com Android 17, 30/12/2026, com a permissão de alarmes exatos e sem mexer no relógio. Os números vêm do diário que o app de prova compartilha.
+
 | Item | Emulador | Aparelho |
 |---|---|---|
-| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Falta |
-| (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | Falta |
-| (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Falta |
-| (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Falta |
-| (d) Filtro da dose já registrada | Filtrou o aviso com data, o diário e o repetido pela viagem para oeste; o aviso de controle tocou | Falta |
-| (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Falta |
+| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte |
+| (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | **Falta:** o aviso tocou, mas nenhum foi adiado |
+| (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Aceitos em 6,8 s. Refazer os 400 não foi medido |
+| (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Igual: o 501º foi recusado com erro, e a biblioteca o guardou |
+| (d) Filtro da dose já registrada | Filtrou o aviso com data, o diário e o repetido pela viagem para oeste; o aviso de controle tocou | Filtrou o aviso com data e o diário; o de controle tocou na hora. Viagem para oeste só no emulador |
+| (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Igual: abre, agenda e avisa |
 | Horário que não existe | Ver 3.1 | Só no emulador |
 
-**A parte do aparelho foi adiada pelo autor em 28/12/2026.** Ela não segura as fases 2 a 5, que não dependem dos lembretes, e precisa ser feita antes da T-601. O APK fica 30 dias no GitHub Actions; depois disso, a mesma branch gera outro.
+**O desenho está confirmado; falta adiar no aparelho.** O autor viu dois avisos no teste do fuso, mas o diário registra um só, às 11:22. O outro previsto era o das 11:23, já cancelado. A origem do segundo não foi identificada. O APK da prova fica no GitHub Actions até 27/01/2027; depois disso, a mesma branch gera outro.
+
+**Consequência para a T-602:** agendar 400 avisos pelo JavaScript levou 6,8 s no aparelho, cerca de 17 ms cada. A agenda precisa ser aplicada por diferença (3.3), sem segurar a tela.
 
 Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem autorização dada; o teste a concedeu por comando.
 
