@@ -45,6 +45,7 @@ export function readScreen() {
         package: attribute('package'),
         left, top, right, bottom,
         isField: attribute('class') === 'android.widget.EditText',
+        isSwitch: attribute('class') === 'android.widget.Switch',
         isFocused: attribute('focused') === 'true',
         isTouchable: attribute('clickable') === 'true',
         isChecked: attribute('checked') === 'true',

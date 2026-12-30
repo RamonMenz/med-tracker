@@ -116,8 +116,15 @@ test('entrar', async () => {
 const INVITE = 'Quer receber lembretes?';
 const BLOCKED = 'Os lembretes não vão tocar: as notificações deste app estão bloqueadas no celular.';
 const LATE = 'Os lembretes podem atrasar: falta permitir alarmes e lembretes no Android.';
-const DENY = /^Don.t allow$/;
-const ALLOW = 'Allow';
+const DENY = /^Don.t allow$/i;
+const ALLOW = /^Allow$/i;
+/** Liga a primeira chave da tela do Android, que deve ser a deste app. */
+async function turnOnInSettings() {
+  const theSwitch = (screen) => screen.find(({ isSwitch }) => isSwitch);
+  const screen = await until('a chave, na tela deste app', (elements) => theSwitch(elements)?.isChecked === false && shows(/med-tracker/)(elements));
+  press(theSwitch(screen));
+  await until('a chave ligada', (elements) => theSwitch(elements)?.isChecked === true);
+}
 /** A pergunta do Android sobre as notificações. */
 const isAsking = (screen) => shows(ALLOW)(screen) && shows(DENY)(screen);
 
@@ -143,8 +150,7 @@ test('RF-30 e RF-36: o convite pede a permissão só depois do toque; negada, Ho
   await sleep(2000);
   capture('configuracoes-de-notificacoes');
   report(readScreen().flatMap(({ names }) => names).join(' | '));
-  const isSwitch = /^(All .* notifications|Allow notifications)$/;
-  press(pick(await until('a chave das notificações', shows(isSwitch)), isSwitch)[0]);
+  await turnOnInSettings();
   await sleep(1500);
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('de volta a Hoje, sem o aviso', (screen) => shows(HOME)(screen) && !shows(BLOCKED)(screen));
@@ -159,8 +165,7 @@ test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dad
   await tap('Permitir alarmes', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
   await sleep(2000);
   capture('configuracoes-de-alarmes');
-  const isSwitch = /^Allow setting alarms and reminders$/;
-  press(pick(await until('a chave, já neste app', shows(isSwitch)), isSwitch)[0]);
+  await turnOnInSettings();
   await sleep(1500);
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('de volta a Ajustes, sem o aviso', (screen) => shows(REMINDERS_ON)(screen) && !shows(LATE)(screen), { act: scrollUp });
