@@ -141,6 +141,8 @@ O que a T-602 definiu (`src/features/reminders/`):
 - **Primeiro cancela, depois agenda.** Um pedido novo interrompe o anterior, e um aviso recusado não impede os outros.
 - **O aviso com data que já venceu não é cancelado:** ele pode estar para tocar. Se as doses dele têm registro, o filtro nativo o cala.
 - **O adiado fica fora do plano:** é um pedido da pessoa. O texto dele acompanha o que falta registrar, e ele sai quando não falta nada.
+- **O que o Android permite é lido ao abrir, ao voltar ao app e depois de cada botão** (`reminder-access.native.ts`): a permissão, as notificações do app e o canal dos lembretes. Bloqueados, os avisos continuam agendados e tocam assim que a permissão voltar.
+- **Se algum aviso não puder ser agendado ou tirado, Hoje, Remédios e Ajustes dizem**, com "Tentar de novo".
 - **Se a escolha guardada no aparelho não puder ser lida, os avisos ficam como estão:** é diferente de lembretes desligados.
 - O cálculo do plano ficou cerca de dez vezes mais rápido (de 57 para 6 ms no computador, com dez remédios e quatro horários), porque roda a cada registro e não pode travar a tela (RNF-07).
 
@@ -162,6 +164,7 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado; filtro da dose já registrada | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
 | `setDoneSlots` | Recebe do app os horários com todas as doses registradas | Novo. Só dia e horário, sem nome |
 | `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados. Trabalha fora da thread principal |
+| `openExactAlarmSettings` | Abre a permissão "Alarmes e lembretes" já neste app | Novo. O Aferi abre a lista de todos os apps |
 | `rebuild` | Entrega os avisos guardados de novo ao Android, a pedido do app (3.3) | Novo |
 | Receptor de reinício e atualização | Refaz a agenda depois de ligar o celular ou atualizar o app | Novo. Substitui o da biblioteca, que manteria o instante antigo se o fuso mudasse com o celular desligado |
 
@@ -173,7 +176,7 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 
 | Permissão | Uso |
 |---|---|
-| `POST_NOTIFICATIONS` | Pedida só depois do toque no convite (RF-30) |
+| `POST_NOTIFICATIONS` | Pedida só depois do toque no convite (RF-30). Negada duas vezes, o Android não pergunta mais, e o botão abre as configurações |
 | `SCHEDULE_EXACT_ALARM` | Autorizada pela pessoa nas configurações; o app funciona sem ela |
 | `RECEIVE_BOOT_COMPLETED` | Restaurar a agenda |
 
@@ -259,7 +262,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `src/features/readings/readings.repo.ts`, `reading.schema.ts` | `doses.repo.ts`, `dose.schema.ts` e pares em `medications/` | Refeitos no mesmo padrão |
 | `src/features/readings/useToday.ts` | `src/features/doses/` | Quase igual |
 | `src/features/reminders/localReminders.*.ts` | `src/features/reminders/device-reminders.*.ts` | Manter fila e identificadores; trocar o plano |
-| `src/features/reminders/useReminderSettings.tsx` | `ReminderSchedule.tsx` e `reminder-preferences.storage.ts` | Simplificado: preferência só do aparelho |
+| `src/features/reminders/useReminderSettings.tsx` | `RemindersProvider.tsx`, `useReminderControls.ts` e `reminder-preferences.storage.ts` | Simplificado: preferência só do aparelho |
 | `src/features/reminders/useNotificationRedirect.*`, `reminders-blocked.ts` | Mesmos nomes | Adaptar |
 | `src/lib/reminder-plan.ts` | `src/domain/reminder-plan.ts` | Refeito |
 | `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |

@@ -75,8 +75,9 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar, mudar o fuso e filtrar a dose já registrada funcionam no emulador com o app fechado (RF-33, RF-37 e B-21).
 - [x] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos. Incluir o ícone da notificação: sem ele, aparece um quadrado branco na barra (visto na T-601).
 - [x] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior. E o app com o processo vivo e a tela recriada: visto na T-602, o link não chega, e ele abre em Hoje.
-- [ ] **T-604** 🤖 Convite, Ajustes, nome na notificação e avisos de bloqueio. *Pronto quando* RF-30, RF-35, RF-36 e RF-38 passam. Até lá, os lembretes funcionam mas ninguém consegue ligá-los no app: só o teste liga. Dizer na tela quando um aviso não pôde ser agendado; hoje, isso só vai para o log de desenvolvimento e é tentado de novo na próxima mudança.
+- [x] **T-604** 🤖 Convite, Ajustes completos (RF-50), nome na notificação e avisos de bloqueio (DEC-77 a DEC-80). *Pronto quando* RF-30, RF-35, RF-36, RF-38 e RF-50 passam, e a tela diz quando um aviso não pôde ser agendado.
 - [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes. O app de prova já deu dois avisos na hora, depois de cerca de 65 minutos (plano, 3.8); falta com o app de verdade, durante a noite e sem a permissão.
+- [ ] **T-606** 🤖 Dizer uma vez, depois de uma mudança de fuso, que os horários seguem a hora do celular. *Pronto quando* SEG-10 e B-03 passam na tela. Os avisos já seguem o fuso novo (T-601); faltava uma tarefa para o texto.
 
 **Fase pronta quando:** os avisos chegam no aparelho do autor, e cada atraso está anotado.
 
@@ -121,9 +122,9 @@ Cada item começa por spec própria (`specs/002-…`).
 | RF-01 a RF-04 | T-301 a T-306 |
 | RF-10 a RF-18 | T-401 a T-404 |
 | RF-20 a RF-26 | T-306, T-501 a T-505 |
-| RF-30 a RF-38 | T-106, T-601 a T-605 |
+| RF-30 a RF-38 | T-106, T-601 a T-606 |
 | RF-40 a RF-42 | T-701 a T-705 |
 | RF-50 | T-104, T-303 a T-305, T-604, T-703 |
-| SEG-01 a SEG-11 | T-203, T-204, T-303, T-402, T-505, T-602 |
-| B-01 a B-21 | T-106, T-202 a T-204, T-305, T-401 a T-404, T-501 a T-504, T-601 a T-605 |
+| SEG-01 a SEG-11 | T-203, T-204, T-303, T-402, T-505, T-602, T-604, T-606 |
+| B-01 a B-21 | T-106, T-202 a T-204, T-305, T-401 a T-404, T-501 a T-504, T-601 a T-606 |
 | RNF-01 a RNF-09 | T-103, T-104, T-202, T-301, T-705, T-801 a T-804 |
