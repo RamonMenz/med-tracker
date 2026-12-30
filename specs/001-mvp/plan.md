@@ -207,7 +207,7 @@ No aparelho: Samsung SM-S731B com Android 17, 30/12/2026, com a permissão de al
 
 | Item | Emulador | Aparelho |
 |---|---|---|
-| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte. Repetido sem mudar o fuso, depois de cerca de 65 minutos: os dois tocaram na hora, com 0 s de diferença |
+| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte. Repetido sem mudar o fuso, depois de cerca de 65 minutos fora do carregador, com a tela desligada na maior parte do tempo e pouco uso: os dois tocaram na hora, com 0 s de diferença. Como houve uso, não prova a economia de energia mais profunda, que exige o celular parado |
 | (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | Um aviso adiado voltou 3 min depois, sem atraso, e o outro horário tocou na hora. Dois adiados juntos, só no emulador |
 | (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Aceitos em 6,8 s. Refazer os 400 não foi medido |
 | (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Igual: o 501º foi recusado com erro, e a biblioteca o guardou |
