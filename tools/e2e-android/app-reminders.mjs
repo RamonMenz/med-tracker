@@ -190,13 +190,13 @@ const goHome = async () => {
 const processId = () => shell(`pidof ${PACKAGE} || true`).trim();
 
 test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque registra, esteja o app como estiver', async () => {
-  const [open, behind, closed, linked, recreated] = [4, 5, 6, 7, 8].map(slotIn);
+  const [open, behind, closed, linked, ...recreated] = [4, 5, 6, 7, 8, 9, 10].map(slotIn);
   await seedSchedule('C', ['23:00']);
   for (const id of ['E', 'F', 'G']) await seedMedication(id);
   await seedSchedule('E', [open]);
   await seedSchedule('F', [open]);
-  await seedSchedule('G', [behind, closed, linked, recreated]);
-  await waitUntil('os horários do teste', () => todayAlarms().join() === [open, behind, closed, linked, recreated, '23:00'].join());
+  await seedSchedule('G', [behind, closed, linked, ...recreated]);
+  await waitUntil('os horários do teste', () => todayAlarms().join() === [open, behind, closed, linked, ...recreated, '23:00'].join());
 
   /** O aviso toca com o app no estado pedido. Dois toques: no aviso e no botão. */
   async function recordFromReminder(state, time, prepare, button, id) {
@@ -233,11 +233,14 @@ test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque 
   const before = processId();
   const density = Math.round(pixelsPerDp() * 160);
   try {
-    await recordFromReminder('tela-recriada', recreated, async () => {
-      await goHome();
-      shell('wm', 'density', String(density - 40));
-      await sleep(3000);
-    }, takeG(recreated), 'G');
+    // Mais de uma vez: o toque e a troca da tela correm ao mesmo tempo.
+    for (const [index, time] of recreated.entries()) {
+      await recordFromReminder(`tela-recriada-${index + 1}`, time, async () => {
+        await goHome();
+        shell('wm', 'density', String(density - 40 * ((index % 2) + 1)));
+        await sleep(3000);
+      }, takeG(time), 'G');
+    }
     assert.equal(processId(), before, 'o app continuou no mesmo processo');
     report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch/.test(line) && line.includes(PACKAGE)).slice(-3).join('\n# '));
   } finally {

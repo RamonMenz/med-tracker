@@ -1,5 +1,6 @@
 import { useNavigationContainerRef, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
 
@@ -7,6 +8,12 @@ import { forgetTappedReminder, useTappedReminder } from './device-reminders';
 import { pathOfTime } from './slot-path';
 
 const SLOT_ROUTE = 'slot/[day]/[time]';
+
+function subscribeToAppState(onChange: () => void) {
+  const subscription = AppState.addEventListener('change', onChange);
+  return () => subscription.remove();
+}
+const isInBackground = () => AppState.currentState === 'background';
 
 /**
  * Abre as doses do aviso tocado (RF-32). Só na área que exige conta e autorização: até lá, o toque espera.
@@ -17,9 +24,11 @@ export function useOpenTappedReminder(): void {
   const navigation = useNavigationContainerRef();
   const uid = useSession().user?.uid ?? null;
   const tapped = useTappedReminder();
+  // O toque chega antes de o app voltar à frente. Se o Android for recriar a tela, a que está aberta agora vai sumir com ele.
+  const mustWait = useSyncExternalStore(subscribeToAppState, isInBackground, () => false);
 
   useEffect(() => {
-    if (tapped === null || uid === null) return;
+    if (tapped === null || uid === null || mustWait) return;
     function open({ uid: owner, day, slotTime }: NonNullable<typeof tapped>) {
       // Também o de outra conta: guardado, ele voltaria na próxima abertura.
       forgetTappedReminder();
@@ -36,5 +45,5 @@ export function useOpenTappedReminder(): void {
       return;
     }
     return navigation.addListener('ready', () => open(tapped));
-  }, [tapped, uid, navigation, router]);
+  }, [tapped, uid, mustWait, navigation, router]);
 }

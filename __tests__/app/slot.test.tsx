@@ -1,6 +1,7 @@
 import { act, userEvent } from '@testing-library/react-native';
 import { screen } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { acceptTap } from '@/features/doses/accept-tap';
 import { recordDose } from '@/features/doses/doses.repo';
@@ -26,6 +27,11 @@ function setTapped(tapped: TappedReminder | null) {
   device.listeners.forEach((listener) => listener());
 }
 const tapReminder = (slotTime: string, day = '2026-12-28', uid = 'pessoa') => act(async () => setTapped({ uid, day, slotTime }));
+function setAppState(state: AppStateStatus) {
+  AppState.currentState = state;
+  const listeners = jest.mocked(AppState.addEventListener).mock.calls.filter(([name]) => name === 'change');
+  return act(async () => listeners.forEach(([, listener]) => listener(state)));
+}
 const title = () => screen.getAllByRole('header')[0]?.props.children;
 const SLOT = 'Doses do horário';
 
@@ -44,7 +50,10 @@ beforeEach(async () => {
     ),
   );
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  AppState.currentState = 'active';
+  jest.useRealTimers();
+});
 
 describe('tocar no aviso', () => {
   it('com o app fechado, abre só as doses daquele horário, e um toque registra (RF-32, META-1)', async () => {
@@ -107,6 +116,19 @@ describe('tocar no aviso', () => {
     expect(screen.queryByText('Quando você tomou?', { includeHiddenElements: true })).toBeNull();
     await userEvent.press(button('Voltar'));
     expect(screen.getByText('Quando você tomou?')).toBeOnTheScreen();
+  });
+
+  it('em segundo plano, espera o app voltar: se o Android recriar a tela, é a nova que atende', async () => {
+    const old = await open('/', BOTH, doses());
+    await setAppState('background');
+    await tapReminder('08:00');
+    expect(title()).toBe('Hoje');
+    expect(device.tapped).not.toBeNull();
+    await old.unmount();
+    await open('/medications', BOTH, doses());
+    await setAppState('active');
+    expect(screen.getByText('segunda, 28/12/2026, 08:00')).toBeOnTheScreen();
+    expect(device.tapped).toBeNull();
   });
 
   it('de outra conta, não abre nada, nem depois', async () => {
