@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Conferência do Firebase de teste</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { font: 18px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #1e293b; background: #f8fafc; }
+      button { font: inherit; font-weight: 600; min-height: 48px; padding: 0 1.25rem; border: 0; border-radius: 12px; color: #fff; background: #2563eb; }
+      button:disabled { background: #64748b; }
+      pre { font: 16px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+      [hidden] { display: none; }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "./firebase-app.js",
+          "firebase/auth": "./firebase-auth.js",
+          "firebase/firestore": "./firebase-firestore.js"
+        }
+      }
+    </script>
+    <script type="module" src="./check.js"></script>
+  </head>
+  <body>
+    <h1>Conferência do Firebase de teste</h1>
+    <p>Projeto: <strong id="project">…</strong></p>
+    <p>
+      Use só no projeto de <strong>teste</strong>. A página grava um remédio e 301 doses de mentira na sua conta, confere e apaga
+      tudo. Leva alguns minutos. Deixe o app fechado e esta aba à vista até o fim.
+    </p>
+    <button id="start" type="button" disabled>Entrar com o Google e conferir</button>
+    <p id="progress" role="status"></p>
+    <pre id="result" hidden></pre>
+    <button id="copy" type="button" hidden>Copiar o resultado</button>
+  </body>
+</html>

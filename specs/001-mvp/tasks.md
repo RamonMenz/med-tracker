@@ -85,7 +85,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-701** 🤖 Histórico por dia, em partes, com aviso de lista incompleta, ligado à tela do dia, com as doses "se necessário", a correção de registros de qualquer dia e a barra de abas (DEC-63 a DEC-66). *Pronto quando* RF-40 passa.
 - [x] **T-702** 🤖 Filtro por remédio (DEC-67 e DEC-68). *Pronto quando* RF-41 passa, inclusive para remédio encerrado.
 - [x] **T-703** 🤖 CSV na Web e no Android (DEC-69 a DEC-72). *Pronto quando* RF-42 passa, com nome de remédio que começa por `=`.
-- [ ] **T-704** 👤 Conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. Conferir também que duas criações da mesma dose, enviadas ao mesmo tempo, resultam em uma aceita e uma recusada ([plano §2.3](./plan.md#23-escrita-e-falta-de-rede)). *Pronto quando* a lista abre sem erro, e a segunda criação é recusada.
+- [ ] **T-704** 👤 Com a [página de conferência](../../tools/firebase-check/README.md) (`npm run check:firebase`), depois da T-003 e da T-205: conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. Conferir também que duas criações da mesma dose, enviadas ao mesmo tempo, resultam em uma aceita e uma recusada ([plano §2.3](./plan.md#23-escrita-e-falta-de-rede)). *Pronto quando* a lista abre sem erro, e a segunda criação é recusada.
 - [ ] **T-705** 👤 Medir as leituras de um dia de uso. *Pronto quando* o número real substitui a estimativa do plano §8.
 
 **Fase pronta quando:** dá para levar o histórico a uma consulta.
