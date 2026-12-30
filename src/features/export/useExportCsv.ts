@@ -25,7 +25,7 @@ const NOTHING_FOUND: Record<HistoryGap | 'none', string> = {
   unreadable: 'Não foi possível ler os registros deste período.',
   none: 'Não há doses neste período.',
 };
-const NO_MEDICATIONS: MedicationsList = { medications: [], schedules: [], isConfirmed: false, unreadableCount: 0 };
+const NO_MEDICATIONS: MedicationsList = { medications: [], schedules: [], isConfirmed: false, unreadableCount: 0, isPartial: true };
 const NO_ANSWER: Doses = { list: null, hasFailed: true };
 
 interface File {

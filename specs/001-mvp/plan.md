@@ -133,11 +133,20 @@ Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa d
 
 Ao abrir ou voltar ao app; ao mudar remédio, agenda, registro ou preferência; ao chegar mudança de outro aparelho; ao mudar a permissão; ao reiniciar, atualizar ou mudar o fuso (parte nativa).
 
-As mudanças passam por uma fila única e são aplicadas por diferença, com identificador estável, como em `bp-tracker/src/features/reminders/localReminders.native.ts`. Se os remédios ainda não carregaram, o plano atual é **mantido**. Lista vazia só cancela avisos quando a fonte é confiável.
+As mudanças passam por uma fila única e são aplicadas por diferença, com identificador estável, como em `bp-tracker/src/features/reminders/localReminders.native.ts`. Se os remédios ou os registros ainda não carregaram, o plano atual é **mantido**. Lista vazia só cancela avisos quando a fonte é confiável: resposta do servidor ou cópia do aparelho (`isPartial` em `listen-to-collection.ts`).
+
+O que a T-602 definiu (`src/features/reminders/`):
+
+- **Ao abrir o app e quando a permissão de alarmes muda**, a parte nativa entrega de novo ao Android tudo o que a biblioteca tem guardado. A parada forçada e a retirada da permissão apagam os alarmes, e a biblioteca continua listando os avisos: comparar com a lista dela não mostraria a falta.
+- **Primeiro cancela, depois agenda.** Um pedido novo interrompe o anterior, e um aviso recusado não impede os outros.
+- **O aviso com data que já venceu não é cancelado:** ele pode estar para tocar. Se as doses dele têm registro, o filtro nativo o cala.
+- **O adiado fica fora do plano:** é um pedido da pessoa. O texto dele acompanha o que falta registrar, e ele sai quando não falta nada.
+- **Se a escolha guardada no aparelho não puder ser lida, os avisos ficam como estão:** é diferente de lembretes desligados.
+- O cálculo do plano ficou cerca de dez vezes mais rápido (de 57 para 6 ms no computador, com dez remédios e quatro horários), porque roda a cada registro e não pode travar a tela (RNF-07).
 
 ### 3.4 Conteúdo e toque
 
-- Título "Hora do remédio" e horário. Com o nome ligado: "Remédio A, 1 comprimido" e os demais, até cinco; depois, "e mais 2".
+- Título "Hora do remédio: 08:00". Com o nome ligado, uma linha por remédio, em ordem de nome: "Remédio A, 1 comprimido" e os demais, até cinco; depois, "e mais 2".
 - Com o nome desligado, nem o texto **nem os dados internos** do aviso levam o nome. A biblioteca guarda esse conteúdo no armazenamento do app.
 - Dados internos: dono (`uid`), horário e, se houver, o dia.
 - O aviso repetido tem sempre o mesmo conteúdo e não sabe o dia. O app usa a hora de entrega: vale a ocorrência mais recente daquele horário até aquele momento. Um aviso das 23:50 entregue às 00:02 é do dia anterior.
@@ -153,6 +162,7 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado; filtro da dose já registrada | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
 | `setDoneSlots` | Recebe do app os horários com todas as doses registradas | Novo. Só dia e horário, sem nome |
 | `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados. Trabalha fora da thread principal |
+| `rebuild` | Entrega os avisos guardados de novo ao Android, a pedido do app (3.3) | Novo |
 | Receptor de reinício e atualização | Refaz a agenda depois de ligar o celular ou atualizar o app | Novo. Substitui o da biblioteca, que manteria o instante antigo se o fuso mudasse com o celular desligado |
 
 **Viagem para oeste:** o relógio volta. Uma dose das 08:00 já registrada pode gerar um segundo aviso às 08:00 do novo fuso se o app não for aberto antes. A prova mostrou que dá para filtrar esse aviso na parte nativa, na hora de mostrar, com o app fechado: o app grava no aparelho as doses registradas (dia e horário, sem nome) e o serviço as consulta. O filtro só conhece o que este aparelho já recebeu. Decisão DEC-29.
@@ -248,10 +258,10 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `src/features/readings/history-windows.ts` | `src/features/doses/` | Adaptar para dia em texto |
 | `src/features/readings/readings.repo.ts`, `reading.schema.ts` | `doses.repo.ts`, `dose.schema.ts` e pares em `medications/` | Refeitos no mesmo padrão |
 | `src/features/readings/useToday.ts` | `src/features/doses/` | Quase igual |
-| `src/features/reminders/localReminders.*.ts` | Mesmos nomes | Manter fila e identificadores; trocar o plano |
-| `src/features/reminders/useReminderSettings.tsx` | Mesmo nome | Simplificado: preferência só do aparelho |
+| `src/features/reminders/localReminders.*.ts` | `src/features/reminders/device-reminders.*.ts` | Manter fila e identificadores; trocar o plano |
+| `src/features/reminders/useReminderSettings.tsx` | `ReminderSchedule.tsx` e `reminder-preferences.storage.ts` | Simplificado: preferência só do aparelho |
 | `src/features/reminders/useNotificationRedirect.*`, `reminders-blocked.ts` | Mesmos nomes | Adaptar |
-| `src/lib/reminder-plan.ts` | `src/domain/plan-reminders.ts` | Refeito |
+| `src/lib/reminder-plan.ts` | `src/domain/reminder-plan.ts` | Refeito |
 | `native-modules/aferi-reminders/` | `native-modules/med-reminders/` | Adaptar (3.5) |
 | `native-modules/aferi-system-bars/` | `native-modules/system-bars/` | Faixa dos botões e, desde a T-402, o tema do calendário e do relógio (`restoreTheme`) |
 | `src/domain/bp-classification.ts` | — | Sem equivalente: o app não classifica |

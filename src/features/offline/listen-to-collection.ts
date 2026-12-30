@@ -16,6 +16,8 @@ export interface CollectionList<Item> {
   isConfirmed: boolean;
   /** Documentos que esta versão do app não sabe ler. */
   unreadableCount: number;
+  /** Sem cópia no aparelho nem resposta do servidor: só está aqui o que ainda não subiu, e a lista vazia não diz nada. */
+  isPartial: boolean;
 }
 
 interface CollectionToListen<Item> {
@@ -71,7 +73,7 @@ export function listenToCollection<Item extends { id: string }>(
         return [];
       }
     });
-    onList({ items, isConfirmed: snapshot !== null && !snapshot.metadata.fromCache, unreadableCount });
+    onList({ items, isConfirmed: snapshot !== null && !snapshot.metadata.fromCache, unreadableCount, isPartial: !hasAnswered && copy === null });
 
     if (!hasCopy || snapshot === null || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
     const content = JSON.stringify(items);

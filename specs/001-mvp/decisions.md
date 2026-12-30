@@ -83,6 +83,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-71 | No arquivo, o texto da pessoa que parece fórmula ou data ganha um apóstrofo na frente, que aparece na planilha | Só fórmulas, como no Aferi: a quantidade "1/2" apareceria como 1º de fevereiro |
 | DEC-72 | O app lê o período uma vez, em partes de 30 dias pedidas juntas, e desiste se o servidor passar 10 s sem responder a nenhuma. Se faltar algo, mostra o que e só gera o arquivo com "Exportar mesmo assim". No Android, entram `expo-file-system` e `expo-sharing`, os mesmos do Aferi, sem permissão nova | Prazo único de 10 s: um histórico de anos numa conexão lenta sairia sempre como incompleto |
 | DEC-73 | Ao salvar uma dose, só o dia que mudou é refeito no Histórico. Com um ano aberto nele, a RNF-07 é medida com o servidor calado | Medir com o emulador do banco respondendo: ele reenvia o ano inteiro a cada gravação, o que o servidor de verdade não faz ([explicação](../../tools/emulators/README.md)). Fechar as escutas ao sair do Histórico: baixaria tudo de novo a cada visita |
+| DEC-74 | O aviso usa a importância alta do Android: além do som, aparece no alto da tela em uso. A pessoa pode baixar isso nas configurações do celular; o app não consegue mudar depois | Importância padrão, como no Aferi (`localReminders.native.ts`): só som e ícone na barra, fáceis de perder com o celular na mão |
 
 ## 2. Decisões em aberto
 

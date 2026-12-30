@@ -10,7 +10,7 @@ const erase = jest.mocked(eraseMarkedMedication);
 const medication = (id: string) => ({
   id, name: id, note: null, status: 'deleting' as const, createdAt: new Date(0), updatedAt: new Date(0), isPending: false,
 });
-const listOf = (...ids: string[]): MedicationsList => ({ medications: ids.map(medication), schedules: [], isConfirmed: true, unreadableCount: 0 });
+const listOf = (...ids: string[]): MedicationsList => ({ medications: ids.map(medication), schedules: [], isConfirmed: true, unreadableCount: 0, isPartial: false });
 const wait = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(milliseconds));
 
 beforeEach(() => {

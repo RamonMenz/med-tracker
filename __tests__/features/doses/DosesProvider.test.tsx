@@ -13,7 +13,7 @@ jest.mock('firebase/auth', () => ({ onAuthStateChanged: jest.fn(() => () => unde
 jest.mock('@/features/clock/useLocalNow', () => ({ useLocalNow: jest.fn(() => '2027-01-01T23:59') }));
 
 const listen = jest.mocked(listenToDoses);
-const LIST: DosesList = { items: [], isConfirmed: false, unreadableCount: 0 };
+const LIST: DosesList = { items: [], isConfirmed: false, unreadableCount: 0, isPartial: false };
 const wrapper = ({ children }: { children: ReactNode }) => (
   <SessionProvider>
     <DosesProvider>{children}</DosesProvider>

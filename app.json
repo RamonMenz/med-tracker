@@ -7,7 +7,12 @@
     "platforms": ["android", "web"],
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router", "./tools/with-private-data.js", "./tools/with-picker-colors.js"],
+    "plugins": [
+      "expo-router",
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#2563EB" }],
+      "./tools/with-private-data.js",
+      "./tools/with-picker-colors.js"
+    ],
     "android": {
       "package": "com.ramonmenz.medtracker",
       "allowBackup": false,
