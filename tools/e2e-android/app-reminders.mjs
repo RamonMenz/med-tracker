@@ -20,7 +20,8 @@ const HOME = /^(domingo|segunda|terça|quarta|quinta|sexta|sábado), \d\d\/\d\d\
 const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
 const DAY = 24 * HOUR;
 
-const openApp = () => shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
+/** Numa tarefa nova: a que começou por um link reabriria nele. */
+const openApp = () => shell('am', 'start', '-W', '--activity-clear-task', '-n', `${PACKAGE}/.MainActivity`);
 const realTime = () => setClock(Date.now());
 /** Dia e horário daqui a tantos minutos, no fuso do aparelho. */
 const slotIn = (minutes) => local(Date.now() + minutes * MINUTE).split('T')[1];

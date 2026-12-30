@@ -37,10 +37,10 @@ function resetClock() {
   setClock(NOON);
 }
 
-/** Com mais de um aviso, o Android pode mostrar o grupo do app fechado, sem os botões. */
-function expandGroup(screen) {
-  const [title] = pick(screen, APP_NAME);
-  const arrow = title && pick(screen, 'Expand').find(({ top, bottom }) => top < title.bottom && bottom > title.top);
+/** Com mais de um aviso, o Android pode recolher o grupo do app e cada aviso dele, sem os botões. Abre um por vez. */
+function expandReminder(screen) {
+  const titles = [...pick(screen, APP_NAME), ...pick(screen, 'Hora do remédio')];
+  const arrow = pick(screen, 'Expand').find((item) => titles.some(({ top, bottom }) => item.top < bottom && item.bottom > top));
   if (arrow) press(arrow);
 }
 
@@ -49,7 +49,7 @@ async function snooze() {
   const waiting = tray().length;
   const pending = alarms().length;
   shell('cmd', 'statusbar', 'expand-notifications');
-  const screen = await until('o botão de adiar aparece', (elements) => pick(elements, SNOOZE).length > 0, { act: expandGroup });
+  const screen = await until('o botão de adiar aparece', (elements) => pick(elements, SNOOZE).length > 0, { act: expandReminder });
   press(pick(screen, SNOOZE)[0]);
   await waitUntil('o aviso saiu da barra e voltou à agenda', () => tray().length === waiting - 1 && alarms().length === pending + 1, 15_000);
   shell('cmd', 'statusbar', 'collapse');
