@@ -74,9 +74,9 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [x] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar, mudar o fuso e filtrar a dose já registrada funcionam no emulador com o app fechado (RF-33, RF-37 e B-21).
 - [x] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos. Incluir o ícone da notificação: sem ele, aparece um quadrado branco na barra (visto na T-601).
-- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior. E o app com o processo vivo e a tela recriada: visto na T-602, o link não chega, e ele abre em Hoje.
+- [x] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior. E o app com o processo vivo e a tela recriada: visto na T-602, o link não chega, e ele abre em Hoje.
 - [ ] **T-604** 🤖 Convite, Ajustes, nome na notificação e avisos de bloqueio. *Pronto quando* RF-30, RF-35, RF-36 e RF-38 passam. Até lá, os lembretes funcionam mas ninguém consegue ligá-los no app: só o teste liga. Dizer na tela quando um aviso não pôde ser agendado; hoje, isso só vai para o log de desenvolvimento e é tentado de novo na próxima mudança.
-- [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes.
+- [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes. O app de prova já deu dois avisos na hora, depois de cerca de 65 minutos (plano, 3.8); falta com o app de verdade, durante a noite e sem a permissão.
 
 **Fase pronta quando:** os avisos chegam no aparelho do autor, e cada atraso está anotado.
 

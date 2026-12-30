@@ -150,7 +150,7 @@ O que a T-602 definiu (`src/features/reminders/`):
 - Com o nome desligado, nem o texto **nem os dados internos** do aviso levam o nome. A biblioteca guarda esse conteúdo no armazenamento do app.
 - Dados internos: dono (`uid`), horário e, se houver, o dia.
 - O aviso repetido tem sempre o mesmo conteúdo e não sabe o dia. O app usa a hora de entrega: vale a ocorrência mais recente daquele horário até aquele momento. Um aviso das 23:50 entregue às 00:02 é do dia anterior.
-- O toque abre `medtracker://slot/2026-12-28/0800`. O endereço nunca leva nome de remédio. Aviso de outra conta não abre dados. Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
+- O toque abre `/slot/2026-12-28/0800`, com só as doses daquele horário. O dia e o horário vêm dos dados do aviso, sem passar por um link (DEC-75), e o endereço nunca leva nome de remédio. Aviso de outra conta não abre nada; sem conta aberta, o toque espera a entrada. Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
 
 ### 3.5 Módulo Android `med-reminders`
 
@@ -204,7 +204,7 @@ No aparelho: Samsung SM-S731B com Android 17, 30/12/2026, com a permissão de al
 
 | Item | Emulador | Aparelho |
 |---|---|---|
-| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte |
+| (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte. Repetido sem mudar o fuso, depois de cerca de 65 minutos: os dois tocaram na hora, com 0 s de diferença |
 | (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | Um aviso adiado voltou 3 min depois, sem atraso, e o outro horário tocou na hora. Dois adiados juntos, só no emulador |
 | (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Aceitos em 6,8 s. Refazer os 400 não foi medido |
 | (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Igual: o 501º foi recusado com erro, e a biblioteca o guardou |
@@ -212,7 +212,7 @@ No aparelho: Samsung SM-S731B com Android 17, 30/12/2026, com a permissão de al
 | (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Igual: abre, agenda e avisa |
 | Horário que não existe | Ver 3.1 | Só no emulador |
 
-**O desenho está confirmado.** O autor lembra de dois avisos iguais no teste do fuso, com um minuto entre eles. Eram dois mesmo os previstos, às 11:22 e às 11:23, mas o diário registra só o primeiro e o cancelamento do segundo antes da hora. Pelo código da biblioteca, um aviso cancelado não aparece. A diferença não foi explicada; a T-605 confere de novo. O APK da prova fica no GitHub Actions até 27/01/2027; depois disso, a mesma branch gera outro.
+**O desenho está confirmado.** O autor lembra de dois avisos iguais no teste do fuso, com um minuto entre eles. Eram dois mesmo os previstos, às 11:22 e às 11:23, mas o diário registra só o primeiro e o cancelamento do segundo antes da hora. Pelo código da biblioteca, um aviso cancelado não aparece. Na repetição, no mesmo dia, o diário e a captura de tela concordam: dois avisos diferentes, "Fuso: com data" às 12:14 e "Fuso: diário" às 12:15. Dois avisos com um minuto entre eles são o esperado desse teste, e não uma repetição. O APK da prova fica no GitHub Actions até 27/01/2027; depois disso, a mesma branch gera outro.
 
 **Consequência para a T-602:** agendar 400 avisos pelo JavaScript levou 6,8 s no aparelho, cerca de 17 ms cada. A agenda precisa ser aplicada por diferença (3.3), sem segurar a tela.
 
@@ -247,7 +247,7 @@ Numa instalação nova, a permissão de alarmes exatos estava no padrão, sem au
 | `.github/workflows/ci.yml` | Mesmo nome | Só lint, tipos, testes, rules e Web |
 | `.github/workflows/android-e2e.yml`, `tools/e2e-android/` | Mesmos nomes | Adaptar os cenários |
 | `app/_layout.tsx`, `app/(app)/_layout.tsx` | Mesmos nomes | Adaptar; quatro abas |
-| `app/record.tsx` | `app/slot/[day]/[time].tsx` | Refeito; leva dia e horário |
+| `app/record.tsx`, `src/features/reminders/useNotificationRedirect.*.ts` | `app/(app)/slot/[day]/[time].tsx`, `src/features/reminders/useOpenTappedReminder.ts` | Refeitos; levam dia e horário, e a tela em que a pessoa estava continua por baixo |
 | `app/consent.tsx`, `app/onboarding.tsx` | Mesmos nomes | Textos novos |
 | `src/services/firebase/firebase.*.ts`, `limit-auth-opening.ts` | Mesmos nomes | Quase igual, sem Messaging |
 | `src/features/auth/*` | Mesma pasta | Quase igual; exclusão com três coleções |
