@@ -45,7 +45,7 @@ const localAlarms = () => alarms().map(local);
 async function waitUntil(description, isDone, timeout = 60_000) {
   const start = Date.now();
   while (!isDone()) {
-    if (Date.now() - start > timeout) assert.fail(`tempo esgotado: ${description}. Na barra: ${tray().join(', ')}`);
+    if (Date.now() - start > timeout) assert.fail(`tempo esgotado: ${description}. Na barra: ${tray().join(', ')}. Alarmes: ${alarms().slice(0, 5).map(local).join(', ')}`);
     await sleep(500);
   }
   report(`ok (${((Date.now() - start) / 1000).toFixed(1)} s): ${description}`);
@@ -236,18 +236,27 @@ test('atualizar o app e reiniciar o celular em outro fuso, com 400 avisos', asyn
   setZone('Etc/GMT+3');
   setClock(Date.now());
   await order({ fill: { total: 400, from: new Date(Date.now() + 48 * HOUR).toISOString().slice(0, 10) } });
+  /** Diferença do fuso do aparelho para o UTC. */
+  const offset = () => {
+    const [, sign, hours, minutes] = /([+-])(\d\d)(\d\d)/.exec(shell('date', '+%z'));
+    return Number(`${sign}1`) * (Number(hours) * HOUR + Number(minutes) * MINUTE);
+  };
+  /** O que o relógio marca em cada aviso. */
+  const wallTimes = () => {
+    const zone = offset();
+    return alarms().map((when) => when + zone).join();
+  };
   const old = alarms();
   assert.equal(old.length, 400);
+  const planned = wallTimes();
 
-  /** Muda o fuso sem avisar o app, como se fosse com o celular desligado. A agenda refeita sai uma hora antes. */
-  const setZoneSilently = (zone) => shell('setprop', 'persist.sys.timezone', zone);
-  const earlier = (hours) => old.map((when) => when - hours * HOUR).join();
-
-  setZoneSilently('Etc/GMT+2');
+  // Sem avisar o app, que só refaz a agenda por causa da atualização.
+  shell('setprop', 'persist.sys.timezone', 'Etc/GMT+2');
   adb('install', '-r', APK);
-  await waitUntil('a agenda foi refeita depois da atualização, sem abrir o app', () => alarms().join() === earlier(1));
+  await waitUntil('a agenda foi refeita depois da atualização, sem abrir o app', () => wallTimes() === planned);
+  assert.equal(old[0] - alarms()[0], HOUR, 'uma hora antes, no fuso novo');
 
-  setZoneSilently('Etc/GMT+1');
+  const before = offset();
   try {
     shell('svc', 'power', 'reboot');
   } catch {
@@ -268,5 +277,8 @@ test('atualizar o app e reiniciar o celular em outro fuso, com 400 avisos', asyn
     await sleep(1000);
   }
   await becomeRoot();
-  await waitUntil('a agenda foi refeita depois do reinício, sem abrir o app', () => alarms().join() === earlier(2), 150_000);
+  await waitUntil('a agenda foi refeita depois do reinício, sem abrir o app', () => wallTimes() === planned, 150_000);
+  // Visto na T-106: o emulador liga em UTC, seja qual for o fuso de antes.
+  report(`diferença para o UTC: ${before / HOUR} h antes de reiniciar, ${offset() / HOUR} h depois`);
+  assert.notEqual(offset(), before, 'o fuso mudou com o celular desligado');
 });
