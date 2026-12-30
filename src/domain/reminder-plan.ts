@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 
 import type { ExpectedDose, LocalDay, LocalTime, Schedule } from '@/types/models';
 
-import { addDays, expectedDoses, groupBy, instantOf, scheduleInForce, scheduleWithDose, weekdayOf } from './schedule';
+import { addDays, clockShows, expectedDoses, groupBy, instantOf, scheduleInForce, scheduleWithDose, weekdayOf } from './schedule';
 
 /** O Android recusa o 501º alarme do app; a folga fica para os adiados. */
 export const MAX_REMINDERS = 400;
@@ -10,18 +10,20 @@ export const MAX_REMINDERS = 400;
 const DATED_DAYS = 60;
 const DAYS_PER_WEEK = 7;
 
-type ReminderTrigger =
+export type ReminderTrigger =
   | { type: 'daily' }
   /** 1 é domingo, como no `expo-notifications`. */
   | { type: 'weekly'; weekday: number }
   | { type: 'date'; day: LocalDay; at: Date };
+
+export type ReminderDose = Pick<ExpectedDose, 'medicationId' | 'doseLabel'>;
 
 /** Um aviso por horário, com todos os remédios dele. */
 export type PlannedReminder = {
   /** Estável, para trocar no aparelho só o que mudou. */
   id: string;
   slotTime: LocalTime;
-  doses: Pick<ExpectedDose, 'medicationId' | 'doseLabel'>[];
+  doses: ReminderDose[];
   trigger: ReminderTrigger;
   /** Último aviso deste horário com o tratamento ainda em curso: o texto pede para abrir o app. */
   isLastBeforeOpening: boolean;
@@ -99,6 +101,15 @@ function hasDoseAfter(versions: Schedule[], slotTime: LocalTime, lastDay: LocalD
 }
 
 /**
+ * Dia da dose de um aviso repetido, que não o sabe: a última vez que o relógio marcou o horário até a entrega. O das
+ * 23:50 pode chegar às 00:02. A parte nativa faz a mesma conta (`native-modules/med-reminders`).
+ */
+export function slotDayOf(slotTime: LocalTime, deliveredAt: Date, timeZone: string): LocalDay {
+  const [day, time] = DateTime.fromJSDate(deliveredAt, { zone: timeZone }).toFormat("yyyy-MM-dd'T'HH:mm").split('T');
+  return slotTime <= time ? day : addDays(day, -1);
+}
+
+/**
  * Avisos a deixar agendados no aparelho.
  *
  * O repetido continua sem abrir o app, mas não sabe parar nem pular um dia. Por isso, só serve ao horário
@@ -121,10 +132,10 @@ export function planReminders({
   const nextDayOf = (slotTime: LocalTime) => (instantOf(today, slotTime, timeZone) > now ? today : addDays(today, 1));
   const hasException = (doses: ExpectedDose[]) =>
     doses.some(
-      ({ id, scheduledFor, slotTime }) =>
+      ({ id, day, slotTime }) =>
         recordedDoseIds.has(id) ||
         // Horário que não existe: no dia seguinte, o gatilho diário do Android tocaria uma hora atrasado.
-        DateTime.fromJSDate(scheduledFor, { zone: timeZone }).toFormat('HH:mm') !== slotTime,
+        !clockShows(day, slotTime, timeZone),
     );
   const repeated = slots
     .filter(([slotTime, doses]) => !hasException(doses) && isUnchanging(versions, slotTime, nextDayOf(slotTime)))
