@@ -9,6 +9,7 @@ Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 - mexer num remédio, sair pelo botão Voltar e abrir outro não mistura os dados, e encerrar vale só para ele;
 - apagar um remédio não apaga nada sem internet; com ela, tira tudo do servidor, e uma exclusão interrompida continua ao abrir;
 - exportar entrega o arquivo pronto à lista de destinos do Android, e a cópia do app some; sem internet, o aviso vem antes;
+- com um ano de histórico (2.912 doses), salvar uma dose não trava a tela por mais de 0,5 s;
 - a cópia de um celular para outro, simulada com o transporte de teste do Android, não leva nada do app;
 - sair fecha a conta, e dá para entrar de novo sem reabrir o app;
 - excluir a conta não apaga nada sem internet; com ela, apaga tudo, no servidor e no aparelho, e entrar de novo começa do zero;

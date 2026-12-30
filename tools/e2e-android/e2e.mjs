@@ -930,26 +930,26 @@ test('com um ano de histórico, salvar uma dose não trava a tela', async () => 
   // Abrir sempre para o app por um instante: sem nada aqui, quem parou foi o medidor.
   assert.ok(opening > 0, 'o medidor não mediu nada');
 
-  const saving = {};
   async function save(state, medication, time) {
     const label = `Pular, Remedio${medication}, ${time}`;
     // Inteiro à vista: tocar numa beirada só rolaria a tela.
     const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
     const screen = await until(`o botão de ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
     await sleep(3000);
-    saving[state] = await stallsDuring(`salvar ${state}`, async () => {
+    const longest = await stallsDuring(`salvar ${state}`, async () => {
       // Sem ler a tela enquanto mede: a leitura também ocupa o aparelho.
       press(pick(screen, label)[0]);
       await sleep(6000);
     });
     await until('a dose salva', isGone(label));
+    return longest;
   }
   // Hoje continua rolada até onde estava. Só ela tem estes botões.
   const openToday = () => tap('Hoje', shows(/^(Tomei|Pular|Corrigir|Desfazer), /));
-  await save('sem ter aberto o Histórico', 'P', '06:00');
+  const saving = { 'sem ter aberto o Histórico': await save('sem ter aberto o Histórico', 'P', '06:00') };
   await tap('Histórico', shows(/^Abrir /));
   await openToday();
-  await save('com 30 dias abertos no Histórico', 'Q', '08:00');
+  saving['com 30 dias abertos'] = await save('com 30 dias abertos no Histórico', 'Q', '08:00');
 
   await tap('Histórico', shows(/^Abrir /));
   await stallsDuring('carregar o ano no Histórico', () =>
@@ -959,7 +959,18 @@ test('com um ano de histórico, salvar uma dose não trava a tela', async () => 
     }));
   capture('historico-um-ano');
   await openToday();
-  await save('com o ano aberto no Histórico', 'S', '12:00');
+  // A cada gravação, o emulador do banco reenvia tudo o que está sob escuta; o servidor de verdade, só o que mudou
+  // (tools/emulators/README.md). Calado, sobra o trabalho do app.
+  muteServer(true);
+  try {
+    saving['com o ano aberto'] = await save('com o ano aberto no Histórico', 'S', '12:00');
+    assert.ok(mutedPackets() > 0, 'o servidor deveria estar mudo');
+  } finally {
+    muteServer(false);
+  }
+  await until('subiu', isGone(PENDING), { timeout: 180_000 });
+  // Só para constar: inclui o reenvio do ano inteiro.
+  await save('com o ano aberto e o reenvio do emulador', 'T', '21:00');
 
   for (const [state, longest] of Object.entries(saving)) assert.ok(longest <= 500, `${longest} ms ao salvar ${state}`);
 });
