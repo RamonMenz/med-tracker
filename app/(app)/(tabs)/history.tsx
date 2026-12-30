@@ -10,7 +10,8 @@ import { Feedback } from '@/components/ui/Feedback';
 import { ListScreen } from '@/components/ui/ListScreen';
 import { Text } from '@/components/ui/Text';
 import { useLocalNow } from '@/features/clock/useLocalNow';
-import { type HistoryGap, useHistory } from '@/features/doses/useHistory';
+import type { HistoryGap } from '@/features/doses/history-gap';
+import { useHistory } from '@/features/doses/useHistory';
 import { useHistoryFilter } from '@/features/doses/useHistoryFilter';
 
 const GAP_MESSAGES: Record<HistoryGap, string> = {

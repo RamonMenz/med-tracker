@@ -793,6 +793,76 @@ test('registro corrigido sem internet sobrevive ao fechamento e sobe; apagado, a
   assert.equal(await countOnServer(doses), 1);
 });
 
+test('exportar: o Android recebe o arquivo pronto, e a cópia do app é apagada; sem internet, avisa antes; e cabe com a letra no máximo', async () => {
+  const folder = `/data/data/${PACKAGE}/cache/exportacoes`;
+  // Sem nenhuma exportação, a pasta não existe.
+  const copies = () => shell(`find ${folder} -name '*.csv' 2>/dev/null || true`).split('\n').map((line) => line.trim()).filter(Boolean);
+  const openExport = async () => {
+    closeApp();
+    openApp();
+    await until('o app abre na conta', shows('Ajustes'), { timeout: 60_000 });
+    await tap('Ajustes', shows('Exportar o histórico'));
+    return tap('Exportar o histórico', shows('Período'));
+  };
+  const fitsWidth = () => {
+    for (const { names, left, right } of readScreen()) if (names.length) assert.ok(left >= 0 && right <= displayWidth(), `${names[0]} sai da tela`);
+  };
+
+  await openExport();
+  await tap('Escolher os dias', shows(/^Primeiro dia, /));
+  await tap('Primeiro dia, Escolher dia', shows('OK'));
+  await sleep(1500);
+  capture('exportar-calendario');
+  await tap('OK', shows(/^Primeiro dia, \d\d\/\d\d\/\d{4}$/));
+  capture('exportar');
+  await mark('Últimos 7 dias');
+  assert.deepEqual(copies(), []);
+  // A lista de destinos é outro app.
+  await tap('Exportar', (elements) => elements.length > 0 && !elements.some((element) => element.package === PACKAGE), { timeout: 60_000 });
+  await sleep(2000);
+  capture('exportar-destinos');
+  const files = copies();
+  assert.equal(files.length, 1);
+  assert.match(files[0], /\/doses-\d{4}-\d\d-\d\d_a_\d{4}-\d\d-\d\d\.csv$/);
+  const lines = readBytes('cat', files[0]).toString('utf8').split('\r\n');
+  assert.deepEqual(lines.slice(0, 2), ['\uFEFFsep=;', 'data;horario_previsto;remedio;quantidade;situacao;hora_registrada;observacao;enviada_em']);
+  const ofC = lines.filter((line) => line.includes(';RemedioC;1comprimido;'));
+  // Sete dias com a das 00:00, e a das 23:59 dos seis que já acabaram.
+  assert.ok(ofC.length >= 13, `${ofC.length} doses do RemedioC`);
+  assert.ok(ofC.some((line) => line.includes(';Sem registro;;;')));
+  assert.ok(ofC.some((line) => /;Tomada;\d\d\/\d\d\/\d{4} \d\d:\d\d;/.test(line)));
+
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('o diálogo fecha', (elements) => shows('Exportar o histórico')(elements) && isGone('Período')(elements));
+  assert.equal(copies().length, 1, 'o destino pode ainda estar lendo');
+  await openExport();
+  assert.deepEqual(copies(), [], 'a cópia que sobrou sai ao abrir o app');
+
+  setAirplaneMode(true);
+  try {
+    await openExport();
+    await tap('Exportar', shows('O servidor não respondeu. O arquivo terá só o que está neste aparelho e pode ficar incompleto.'));
+    capture('exportar-incompleto');
+    assert.deepEqual(copies(), []);
+    await tap('Cancelar', isGone('Exportar mesmo assim'));
+    assert.deepEqual(copies(), []);
+  } finally {
+    setAirplaneMode(false);
+  }
+
+  await withLargestText(async () => {
+    await openExport();
+    await sleep(1500);
+    capture('letra-maxima-exportar');
+    fitsWidth();
+    await tap('Escolher os dias', shows(/^Primeiro dia, /));
+    await until('os botões', shows('Cancelar'), { act: scrollDown });
+    capture('letra-maxima-exportar-dias');
+    fitsWidth();
+    await tap('Cancelar', isGone('Período'));
+  });
+});
+
 test('a cópia de um celular para outro não leva nada do app', () => {
   const PARAMETERS = 'backup_local_transport_parameters';
   const backUp = () => {

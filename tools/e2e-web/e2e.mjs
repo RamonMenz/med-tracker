@@ -875,6 +875,113 @@ test('Histórico de um remédio encerrado: só as doses dele, com zoom, pelo tec
     await context.setOffline(false);
   }));
 
+test('exportar: os dias escolhidos inteiros, tudo, e sem internet só depois do aviso, com zoom e pelo teclado', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    await enter(page);
+    const [uid] = await readUserIds();
+    const days = await page.evaluate(() =>
+      Array.from({ length: 80 }, (_, offset) => {
+        const date = new Date();
+        date.setDate(date.getDate() - offset);
+        return date.toLocaleDateString('sv');
+      }),
+    );
+    const inBrazil = (day) => day.split('-').reverse().join('/');
+    await seedMedication(uid, 'A', '=1+1 ação', '1/2', ['00:05', '23:55'], 'fixed', 75);
+    await seedMedication(uid, 'C', 'Remédio C', '1 comprimido', [], 'asNeeded', 75);
+    const text = (value) => ({ stringValue: value });
+    const taken = { timestampValue: await page.evaluate((moment) => new Date(moment).toISOString(), `${days[40]}T15:05:00`) };
+    await seed(uid, 'doses', 'extra', {
+      medicationId: text('C'), medicationName: text('Remédio C'), doseLabel: text('1 comprimido'), day: text(days[40]), slotTime: { nullValue: null },
+      scheduledFor: { nullValue: null }, status: text('taken'), takenAt: taken, timeZone: text(timezoneId), note: text('dor; de "cabeça"'), createdAt: taken, updatedAt: taken,
+    });
+
+    const act = (name) => page.getByRole('button', { name, exact: true });
+    const dialog = page.getByRole('dialog');
+    const capture = async (name) => {
+      if (process.env.E2E_CAPTURES) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name}.png` }));
+    };
+    /** Toca e devolve o arquivo que o navegador baixou. */
+    async function download(run) {
+      const [file] = await Promise.all([page.waitForEvent('download'), run()]);
+      const bytes = await readFile(await file.path());
+      if (process.env.E2E_CAPTURES) await file.saveAs(`${process.env.E2E_CAPTURES}/${file.suggestedFilename()}`);
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+      return { name: file.suggestedFilename(), lines: bytes.toString('utf8').slice(1).split('\r\n') };
+    }
+
+    await settings(page).click();
+    await page.getByText(`Você entrou como`).first().waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('ajustes');
+    await act('Exportar o histórico').click();
+    await dialog.waitFor();
+    await option(page, 'Escolher os dias').click();
+    await act('Exportar').click();
+    await dialog.getByText('Escolha o primeiro dia.').waitFor();
+    await capture('exportar');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
+    await capture('exportar-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByLabel('Primeiro dia').fill(days[41]);
+    await page.getByLabel('Último dia').fill(days[40]);
+    const chosen = await download(() => act('Exportar').click());
+    assert.equal(chosen.name, `doses-${days[41]}_a_${days[40]}.csv`);
+    const missing = (daysAgo, time) => `${inBrazil(days[daysAgo])};${time};'=1+1 ação;'1/2;Sem registro;;;`;
+    assert.deepEqual(chosen.lines, [
+      'sep=;', 'data;horario_previsto;remedio;quantidade;situacao;hora_registrada;observacao;enviada_em',
+      missing(41, '00:05'), missing(41, '23:55'), missing(40, '00:05'), missing(40, '23:55'),
+      `${inBrazil(days[40])};se necessário;Remédio C;1 comprimido;Tomada;${inBrazil(days[40])} 15:05;"dor; de ""cabeça""";${inBrazil(days[40])} 15:05`,
+      '',
+    ]);
+    await page.getByText('Arquivo enviado para os downloads do navegador.').waitFor();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(await measureProblems(page), []);
+
+    await act('Exportar o histórico').click();
+    const all = await download(() => act('Exportar').click());
+    assert.equal(all.name, `doses-${days[0]}.csv`);
+    // 75 dias inteiros, a primeira dose de hoje, a "se necessário", as duas linhas do alto e a última, vazia.
+    assert.equal(all.lines.length, 75 * 2 + 1 + 1 + 3);
+    assert.deepEqual([all.lines[2], all.lines.at(-2)], [missing(75, '00:05'), missing(0, '00:05')]);
+    await dialog.waitFor({ state: 'hidden' });
+
+    // Sem internet, pelo teclado: nada é baixado antes de a pessoa decidir.
+    await context.setOffline(true);
+    let downloads = 0;
+    page.on('download', () => { downloads += 1; });
+    const ask = async () => {
+      await act('Exportar o histórico').focus();
+      await page.keyboard.press('Enter');
+      await act('Exportar').focus();
+      await page.keyboard.press('Enter');
+      await dialog.getByText('O servidor não respondeu. O arquivo terá só o que está neste aparelho e pode ficar incompleto.').waitFor({ timeout: 20_000 });
+    };
+    await ask();
+    await capture('exportar-incompleto');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page, '[role="dialog"]'), []);
+    await page.setViewportSize({ width: 360, height: 740 });
+    // O botão tocado saiu da tela: o teclado continua dentro do diálogo.
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => document.querySelector('[role="dialog"]').contains(document.activeElement)));
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(downloads, 0);
+    await ask();
+    const partial = await download(async () => {
+      await act('Exportar mesmo assim').focus();
+      await page.keyboard.press('Enter');
+    });
+    assert.equal(partial.lines.length, all.lines.length);
+    assert.match(partial.lines.at(-2), /;Sem registro neste aparelho;;;$/);
+    assert.equal(partial.lines.filter((line) => line.includes(';Sem registro;')).length, 0);
+    await context.setOffline(false);
+  }, { timezoneId });
+});
+
 test('registrar: um toque perto do horário, pergunta longe dele, todos de uma vez, sem internet, e o registro de outro aparelho vale', () => {
   const timezoneId = middayZone();
   return withPage(async ({ context, page }) => {

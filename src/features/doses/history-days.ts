@@ -70,7 +70,9 @@ interface PartInput {
 /** Do dia mais novo para o mais antigo, só os que têm dose que já passou ou registro. */
 export function daysOfPart({ part, list, hasFailed, medications, now, timeZone }: PartInput): HistoryDay[] {
   const today = now.slice(0, 10);
-  const start = part.from ?? firstDayOf(medications);
+  // Antes da primeira agenda só pode haver registros: um período que começa muito antes não é percorrido dia a dia.
+  const firstDay = firstDayOf(medications);
+  const start = part.from !== null && firstDay !== null && part.from > firstDay ? part.from : firstDay;
   const days = new Set(list.items.map(({ day }) => day));
   if (start !== null) {
     for (let day = start; day <= (part.to ?? today); day = addDays(day, 1)) days.add(day);

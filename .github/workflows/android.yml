@@ -13,9 +13,11 @@ on:
       - src/features/account-deletion/**
       - src/features/auth/**
       - src/features/doses/**
+      - src/features/export/**
       - src/features/medications/**
       - src/features/offline/**
       - src/features/privacy/**
+      - src/lib/file.native.ts
       - native-modules/**
       - src/components/ui/*.native.*
       - tools/with-*.js

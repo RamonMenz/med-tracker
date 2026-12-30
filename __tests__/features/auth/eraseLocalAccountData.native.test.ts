@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { eraseLocalAccountData } from '@/features/auth/eraseLocalAccountData';
+import { clearSavedCsv } from '@/lib/file';
 import { replaceFirestore } from '@/services/firebase';
 
 const storedKeys = async () => [...(await AsyncStorage.getAllKeys())].sort();
@@ -21,4 +22,6 @@ test('apaga a fila e a cópia da conta, só depois de encerrar o banco, e deixa 
   await eraseLocalAccountData();
   expect(replaceFirestore).toHaveBeenCalledWith({ eraseLocalCopy: true });
   expect(await storedKeys()).toEqual(['tema-de-teste']);
+  // Os arquivos exportados também têm dados da conta.
+  expect(clearSavedCsv).toHaveBeenCalled();
 });

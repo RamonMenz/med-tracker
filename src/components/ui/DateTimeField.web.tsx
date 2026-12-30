@@ -15,11 +15,13 @@ export interface DateTimeFieldProps {
   onChange: (value: string | null) => void;
   /** Primeiro dia que se pode escolher. */
   minimumDay?: string;
+  /** Último dia que se pode escolher. */
+  maximumDay?: string;
   error?: string;
 }
 
 /** Horário ou data, no campo do próprio navegador: dá para digitar ou abrir o relógio e o calendário dele. */
-export function DateTimeField({ label, mode, value, onChange, minimumDay, error }: DateTimeFieldProps) {
+export function DateTimeField({ label, mode, value, onChange, minimumDay, maximumDay, error }: DateTimeFieldProps) {
   const palette = usePalette();
   const scheme = useColorScheme();
   const errorId = useId();
@@ -51,7 +53,7 @@ export function DateTimeField({ label, mode, value, onChange, minimumDay, error 
         // Não controlado: o navegador avisa com texto vazio enquanto a pessoa digita, e devolvê-lo apagaria o que ela já escreveu.
         defaultValue={value ?? ''}
         min={mode === 'date' ? minimumDay : undefined}
-        max={mode === 'date' ? '9999-12-31' : undefined}
+        max={mode === 'date' ? (maximumDay ?? '9999-12-31') : undefined}
         style={style}
         onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
       />

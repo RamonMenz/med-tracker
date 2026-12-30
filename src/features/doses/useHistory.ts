@@ -7,6 +7,7 @@ import { useMedications } from '@/features/medications/MedicationsProvider';
 import { listenToOlderDoses } from './doses.repo';
 import { useDoses } from './DosesProvider';
 import { daysOfPart, type HistoryDay, type HistoryPart, newestPart, onlyMedication, partBefore, withRecent } from './history-days';
+import { gapOf } from './history-gap';
 import { type Doses, listenWhenReady } from './listen-when-ready';
 
 interface LoadedPart extends HistoryPart, Doses {
@@ -20,9 +21,6 @@ interface LoadedPart extends HistoryPart, Doses {
 const waitingPart = ({ from, to }: HistoryPart, medicationId: string | null, attempt = 0): LoadedPart => ({
   from, to, medicationId, attempt, key: JSON.stringify([medicationId, from, attempt]), list: null, hasFailed: false,
 });
-
-/** Por que a lista pode estar incompleta (SEG-08). */
-export type HistoryGap = 'failed' | 'unconfirmed' | 'unreadable';
 
 /**
  * As doses por dia, da mais nova para a mais antiga, em partes de 30 dias. O que já foi carregado continua ao vivo.
@@ -110,15 +108,8 @@ export function useHistory(medicationId: string | null) {
     [],
   );
 
-  const lists = [medications, ...parts.map(({ list }) => list)].filter((list) => list !== null);
-  const gap: HistoryGap | null =
-    havePartsFailed || haveMedicationsFailed
-      ? 'failed'
-      : lists.some(({ isConfirmed }) => !isConfirmed)
-        ? 'unconfirmed'
-        : lists.some(({ unreadableCount }) => unreadableCount > 0)
-          ? 'unreadable'
-          : null;
+  // O que ainda não chegou aparece como "Carregando…".
+  const gap = gapOf([{ list: medications, hasFailed: haveMedicationsFailed }, ...parts].filter(({ list, hasFailed }) => list !== null || hasFailed));
 
   return {
     days,
