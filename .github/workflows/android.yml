@@ -18,11 +18,13 @@ on:
       - src/features/offline/**
       - src/features/privacy/**
       - src/features/reminders/**
+      - src/domain/reminder-plan.ts
       - src/lib/file.native.ts
       - native-modules/**
       - src/components/ui/*.native.*
       - tools/with-*.js
       - app.json
+      - assets/**
       - app.config.ts
       - package-lock.json
 
@@ -73,7 +75,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apk
-          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'native-modules/**', 'tools/*.js', 'tools/e2e-android/*.tsx', 'tools/emulators/**', '.github/workflows/android.yml') }}
+          key: apk-${{ hashFiles('package-lock.json', 'package.json', 'app.json', '*.config.js', '*.config.ts', 'global.css', 'app/**', 'src/**', 'assets/**', 'native-modules/**', 'tools/*.js', 'tools/e2e-android/*.tsx', 'tools/emulators/**', '.github/workflows/android.yml') }}
 
       - name: Cache do Gradle
         if: steps.apk.outputs.cache-hit != 'true'
@@ -126,7 +128,7 @@ jobs:
             script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test tools/e2e-android/e2e.mjs"
           - name: Lembretes no emulador
             evidence: e2e-lembretes
-            script: node --test tools/e2e-android/reminders.mjs
+            script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test --test-concurrency=1 tools/e2e-android/app-reminders.mjs tools/e2e-android/reminders.mjs"
     steps:
       - uses: actions/checkout@v6
         with:

@@ -920,7 +920,11 @@ async function stallsDuring(description, action) {
   return longest;
 }
 
-test('com um ano de histórico, salvar uma dose não trava a tela', async () => {
+test('com um ano de histórico e os lembretes ligados, salvar uma dose não trava a tela', async () => {
+  // Cada registro refaz o plano de avisos.
+  closeApp();
+  openLink(`${SCHEME}:///avisos?order=${encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }))}`);
+  await until('os lembretes ligados', shows(/^Pronto ligar,/), { timeout: 90_000 });
   closeApp();
   await seedYear();
   const opening = await stallsDuring('abrir', async () => {

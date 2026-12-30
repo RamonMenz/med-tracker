@@ -4,16 +4,20 @@ import { useEffect, useState } from 'react';
 
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
-import { canScheduleExactAlarms, type ReminderData, setDoneSlots, SNOOZE_ACTION } from '@/features/reminders/med-reminders.native';
+import { canScheduleExactAlarms, setDoneSlots, SNOOZE_ACTION } from '@/features/reminders/med-reminders.native';
+import { type ReminderPreferences, writeReminderPreferences } from '@/features/reminders/reminder-preferences.storage';
+import type { ReminderData, Slot } from '@/features/reminders/reminder-sync';
 
-type Slot = { day: string; slotTime: string };
 type Order = {
   id: string;
   /** Troca a agenda inteira. Sem `day`, o aviso é diário. */
   reminders?: { slotTime: string; day?: string }[];
   /** Avisos com data a partir deste dia, oito por dia. */
   fill?: { total: number; from: string };
-  doneSlots: Slot[];
+  /** Sem ela, o que já está registrado no aparelho continua. */
+  doneSlots?: Slot[];
+  /** Liga os lembretes de verdade, que a T-604 porá em Ajustes. Vale quando o app for aberto de novo. */
+  preferences?: ReminderPreferences;
 };
 
 const CHANNEL = 'reminders';
@@ -39,9 +43,10 @@ function filling({ total, from }: { total: number; from: string }) {
   });
 }
 
-async function apply({ id, reminders, fill, doneSlots }: Order): Promise<string> {
+async function apply({ id, reminders, fill, doneSlots, preferences }: Order): Promise<string> {
   const start = Date.now();
-  await setDoneSlots(doneSlots);
+  if (preferences) await writeReminderPreferences(preferences);
+  if (doneSlots) await setDoneSlots(doneSlots);
   const wanted = fill ? filling(fill) : reminders;
   if (wanted) {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Lembretes', importance: Notifications.AndroidImportance.HIGH });

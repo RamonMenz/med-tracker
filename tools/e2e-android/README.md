@@ -11,7 +11,7 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - mexer num remédio, sair pelo botão Voltar e abrir outro não mistura os dados, e encerrar vale só para ele;
 - apagar um remédio não apaga nada sem internet; com ela, tira tudo do servidor, e uma exclusão interrompida continua ao abrir;
 - exportar entrega o arquivo pronto à lista de destinos do Android, e a cópia do app some; sem internet, o aviso vem antes;
-- com um ano de histórico (2.912 doses), salvar uma dose não trava a tela por mais de 0,5 s;
+- com um ano de histórico (2.912 doses) e os lembretes ligados, salvar uma dose não trava a tela por mais de 0,5 s;
 - a cópia de um celular para outro, simulada com o transporte de teste do Android, não leva nada do app;
 - sair fecha a conta, e dá para entrar de novo sem reabrir o app;
 - excluir a conta não apaga nada sem internet; com ela, apaga tudo, no servidor e no aparelho, e entrar de novo começa do zero;
@@ -21,14 +21,22 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - com a letra no máximo e 360 dp de largura, um diálogo ainda pode ser confirmado e um remédio, cadastrado;
 - o relógio e o calendário do Android abrem no tema escolhido no app, mesmo diferente do tema do aparelho.
 
-`reminders.mjs`, os lembretes com o app fechado:
+`app-reminders.mjs`, os lembretes com o app de verdade:
+
+- a dose já registrada não avisa; de duas, o aviso cita só a que falta; apagar o registro devolve o aviso; registrar pelo app o tira da barra;
+- um aviso por horário, com todos os remédios; oito semanas sem abrir o app, o contínuo toca e o último com data pede para abrir;
+- lista ainda não carregada não apaga avisos: sem internet, com a cópia do aparelho e sem ela;
+- o aviso aparece com o app aberto, e os alarmes voltam depois de uma parada forçada;
+- sair da conta tira os avisos da agenda e da barra.
+
+`reminders.mjs`, a parte nativa dos lembretes, com o app fechado:
 
 - adiar funciona por horário, quantas vezes for preciso, sem abrir o app;
 - registrar as doses de um horário cala o aviso dele, o adiado e o que se repete numa viagem para oeste;
 - um aviso entregue depois da meia-noite é da dose de ontem;
 - a agenda segue a hora local depois de mudar o fuso, atualizar o app e reiniciar o celular, com 400 avisos.
 
-Ele adianta o relógio em vez de esperar: não mede o atraso por economia de energia.
+Os dois adiantam o relógio em vez de esperar: não medem o atraso por economia de energia.
 
 O login e o banco são os emuladores do Firebase: veja [app ligado aos emuladores](../emulators/README.md).
 

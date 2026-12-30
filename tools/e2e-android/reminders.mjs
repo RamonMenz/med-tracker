@@ -1,64 +1,15 @@
 // Confere os lembretes com o app fechado, num emulador Android. Adianta o relógio em vez de esperar. Uso: ver README.md.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
-import { adb, becomeRoot, pick, press, quote, readBytes, report, shell, sleep, until } from './device.mjs';
+import {
+  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
+  waitUntil,
+} from './alarms.mjs';
+import { adb, becomeRoot, pick, press, quote, report, shell, sleep, until } from './device.mjs';
 
-const { android, scheme: SCHEME } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
-const PACKAGE = android.package;
 const APK = process.env.E2E_APK;
-const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-lembretes-evidence';
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
 const SNOOZE = /^Lembrar em 15 min$/i;
-
-const capture = (name) => writeFileSync(path.join(EVIDENCE, `${name}.png`), readBytes('screencap', '-p'));
-const now = () => Number(shell('date', '+%s').trim()) * 1000;
-const local = (millis) => shell('date', '-d', `@${Math.floor(millis / 1000)}`, "'+%Y-%m-%dT%H:%M'").trim();
-const setClock = (millis) => shell('date', `@${Math.floor(millis / 1000)}`);
-const setZone = (zone) => shell('cmd', 'alarm', 'set-timezone', zone);
-
-/** Identificadores dos avisos do app na barra, sem o grupo que o Android cria quando há mais de um. */
-const tray = () =>
-  shell('dumpsys', 'notification', '--noredact')
-    .split('\n')
-    .filter((line) => line.includes('NotificationRecord(') && line.includes(`pkg=${PACKAGE}`))
-    .map((line) => /tag=(\S+)/.exec(line)?.[1])
-    .filter((tag) => tag && tag !== 'null' && tag !== 'ranker_group')
-    .sort();
-
-/** Instantes dos alarmes que o Android tem de fato, em ordem. */
-function alarms() {
-  const found = new Map();
-  for (const block of shell('dumpsys', 'alarm').split(/(?=Alarm\{)/)) {
-    const [, id, when] = new RegExp(`^Alarm\\{(\\w+) [^}]*(?:origWhen|when) (\\d+) [^}]*${PACKAGE.replaceAll('.', '\\.')}\\}`).exec(block) ?? [];
-    if (when && /tag=.*NOTIFICATION_EVENT/.test(block)) found.set(id, { when: Number(when), isExact: /\bwindow=0\b/.test(block) });
-  }
-  const all = [...found.values()].sort((a, b) => a.when - b.when);
-  assert.ok(all.every(({ isExact }) => isExact), 'todos os alarmes são exatos');
-  return all.map(({ when }) => when);
-}
-const localAlarms = () => alarms().map(local);
-
-async function waitUntil(description, isDone, timeout = 60_000) {
-  const start = Date.now();
-  while (!isDone()) {
-    if (Date.now() - start > timeout) assert.fail(`tempo esgotado: ${description}. Na barra: ${tray().join(', ')}. Alarmes: ${alarms().slice(0, 5).map(local).join(', ')}`);
-    await sleep(500);
-  }
-  report(`ok (${((Date.now() - start) / 1000).toFixed(1)} s): ${description}`);
-}
-
-const isRunning = () => shell(`pidof ${PACKAGE} || true`).trim() !== '';
-/** Como o Android faz para liberar memória. O `force-stop` apagaria os avisos. */
-async function closeApp() {
-  shell('input', 'keyevent', '3');
-  await sleep(2500);
-  shell('am', 'kill', PACKAGE);
-  await waitUntil('o app está fechado', () => !isRunning(), 20_000);
-}
 
 let orders = 0;
 /** Pede à tela de teste (avisos.tsx) e fecha o app. Sem `reminders` nem `fill`, a agenda fica como está. */
@@ -86,12 +37,6 @@ function resetClock() {
   setClock(NOON);
 }
 
-/** Relógio 3 s antes do instante, para o alarme vencer de verdade. */
-async function advanceTo(when) {
-  setClock(when - 3000);
-  await sleep(6000);
-}
-
 /** Toca em "Lembrar em 15 min" no primeiro aviso da barra que o mostrar. */
 async function snooze() {
   const waiting = tray().length;
@@ -106,14 +51,8 @@ async function snooze() {
 const isAppInFront = () => shell('dumpsys', 'activity', 'activities').split('\n').some((line) => /ResumedActivity/.test(line) && line.includes(PACKAGE));
 
 before(async () => {
-  assert.ok(APK, 'defina E2E_APK com o caminho do APK');
-  mkdirSync(EVIDENCE, { recursive: true });
-  await becomeRoot();
-  adb('install', '-r', APK);
-  shell('settings', 'put', 'global', 'auto_time', '0');
-  shell('settings', 'put', 'global', 'auto_time_zone', '0');
-  shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
-  shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow');
+  await installApp(APK);
+  prepareClock();
   const receivers = new Set(shell('dumpsys', 'package', PACKAGE).match(/\S*NotificationsService\b/g) ?? []);
   assert.deepEqual([...receivers], [`${PACKAGE}/expo.modules.medreminders.ReminderNotificationsService`], 'um receptor só');
   resetClock();
@@ -124,10 +63,7 @@ afterEach((context) => {
   shell('cmd', 'statusbar', 'collapse');
 });
 
-after(() => {
-  writeFileSync(path.join(EVIDENCE, 'logcat.txt'), adb('logcat', '-d', '-t', '6000'));
-  report(shell('logcat', '-d', '-s', 'med-reminders', 'expo-notifications', 'AndroidRuntime:E').split('\n').slice(-40).join('\n# '));
-});
+after(() => saveLog('logcat'));
 
 test('adiar: cada horário volta 15 minutos depois, quantas vezes for preciso, sem abrir o app', async () => {
   resetClock();
