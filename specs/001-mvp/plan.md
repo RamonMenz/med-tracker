@@ -150,7 +150,8 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | Peça | Papel | Mudança em relação ao Aferi |
 |---|---|---|
 | `canScheduleExactAlarms` | Diz se a permissão existe | Nenhuma |
-| `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
+| `ReminderNotificationsService` | "Lembrar em 15 min" com o app fechado; filtro da dose já registrada | Um adiado **por horário**, não um só; grava o dia original, porque o adiamento pode passar da meia-noite |
+| `setDoneSlots` | Recebe do app os horários com todas as doses registradas | Novo. Só dia e horário, sem nome |
 | `TimeZoneReceiver` | Refaz a agenda na mudança de fuso | Recalcula os avisos com data pelo dia e horário local; não mexe nos adiados. Trabalha fora da thread principal |
 | Receptor de reinício e atualização | Refaz a agenda depois de ligar o celular ou atualizar o app | Novo. Substitui o da biblioteca, que manteria o instante antigo se o fuso mudasse com o celular desligado |
 

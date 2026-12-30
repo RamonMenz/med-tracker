@@ -1,6 +1,8 @@
 # Teste no emulador Android
 
-Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
+Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
+
+`e2e.mjs`, o app:
 
 - a entrada: sem os serviços do Google, sem internet e com a conta de teste;
 - a autorização: sem internet e com ela, até a apresentação e o app;
@@ -19,10 +21,19 @@ Compila o APK, instala num emulador (Android 14) e confere, só com `adb`:
 - com a letra no máximo e 360 dp de largura, um diálogo ainda pode ser confirmado e um remédio, cadastrado;
 - o relógio e o calendário do Android abrem no tema escolhido no app, mesmo diferente do tema do aparelho.
 
+`reminders.mjs`, os lembretes com o app fechado:
+
+- adiar funciona por horário, quantas vezes for preciso, sem abrir o app;
+- registrar as doses de um horário cala o aviso dele, o adiado e o que se repete numa viagem para oeste;
+- um aviso entregue depois da meia-noite é da dose de ontem;
+- a agenda segue a hora local depois de mudar o fuso, atualizar o app e reiniciar o celular, com 400 avisos.
+
+Ele adianta o relógio em vez de esperar: não mede o atraso por economia de energia.
+
 O login e o banco são os emuladores do Firebase: veja [app ligado aos emuladores](../emulators/README.md).
 
 Roda no GitHub, em [`android.yml`](../../.github/workflows/android.yml): quando muda a parte nativa, o login, a gravação sem internet ou o próprio teste, ou à mão, pela aba Actions. As capturas ficam anexadas à execução por 7 dias.
 
-`mostruario.tsx` reúne todas as peças. O workflow a copia para `app/` **só no APK de teste**; o app não tem essa tela.
+`mostruario.tsx` reúne todas as peças, e `avisos.tsx` agenda o que o teste pede. O workflow as copia para `app/` **só no APK de teste**; o app não tem essas telas.
 
 O emulador não substitui um aparelho: TalkBack, economia de bateria e mudanças do fabricante ficam para o roteiro em celular.
