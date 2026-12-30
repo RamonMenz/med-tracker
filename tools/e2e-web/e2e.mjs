@@ -575,7 +575,7 @@ test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios
     await card(page, 'Remédio A').getByText('Uso encerrado').waitFor();
     await card(page, 'Remédio A').getByText('Pendente de sincronização').waitFor();
     // RF-38: a agenda do celular não muda daqui.
-    const phoneNotice = page.getByText('No celular, os lembretes só mudam quando você abrir o app nele.');
+    const phoneNotice = page.getByRole('main').getByText('No celular, os lembretes só mudam quando você abrir o app nele.');
     await phoneNotice.waitFor();
     await page.getByRole('button', { name: 'Entendi' }).click();
     assert.equal(await phoneNotice.count(), 0);
