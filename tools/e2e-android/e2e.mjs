@@ -31,12 +31,23 @@ async function openShowcase() {
   await until('o mostruário abre', shows('Mostruário'), { timeout: 90_000 });
 }
 
+/** Há doses às 00:00 e às 23:59: perto da meia-noite, o app não pergunta nada, e a que falta já passou. */
+function setClockToMidday() {
+  const offset = 12 - new Date().getUTCHours();
+  // Nestes nomes o sinal é ao contrário.
+  const zone = `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+  shell('settings', 'put', 'global', 'auto_time_zone', '0');
+  shell('cmd', 'alarm', 'set-timezone', zone);
+  assert.match(shell('date', '+%H').trim(), /^1[23]$/, `o aparelho deveria estar em ${zone}`);
+}
+
 before(async () => {
   assert.ok(APK, 'defina E2E_APK com o caminho do APK');
   mkdirSync(EVIDENCE, { recursive: true });
   // O emulador tem teclado físico: sem isto, o da tela não aparece.
   shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   setSystemTheme('claro');
+  setClockToMidday();
   adb('install', '-r', APK);
 });
 
@@ -904,10 +915,12 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   assert.equal(await profiles(), 1);
   await tap('Excluir minha conta', shows('Excluir para sempre'));
   const isErased = shows(/^Conta excluída\./);
-  const asksIdentity = shows('Confirmar com o Google');
+  // O botão que confirma pode estar abaixo do que está à vista.
+  const asksIdentity = shows(/^Por segurança, o Google precisa confirmar/);
   // Quem entrou há mais de 4 minutos confirma antes (DEC-34). Aqui, depende da velocidade do emulador.
   const screen = await tap('Excluir para sempre', (elements) => isErased(elements) || asksIdentity(elements));
   if (asksIdentity(screen)) {
+    await until('o botão de confirmar', shows('Confirmar com o Google'), { act: scrollDown });
     capture('excluir-identidade');
     assert.equal(await profiles(), 1);
     await tap('Confirmar com o Google', isErased);
