@@ -418,12 +418,15 @@ test('cadastro sem internet, pela tela e pelo relógio do Android, sobrevive ao 
     const difference = (minutes(time) - minutes(chosen) + 1440) % 1440;
     assert.ok(difference <= 5, `o relógio abre na hora do aparelho, na zona dele: ${chosen}, e são ${time}`);
 
-    await tap('Salvar', inList('RemedioA'));
+    await tap('Salvar', shows('Ligar lembretes'));
+    capture('convite-dos-lembretes');
+    await tap('Agora não', (elements) => inList('RemedioA')(elements) && isGone('Ligar lembretes')(elements));
     await until('esperando envio', shows(PENDING));
     assert.deepEqual(storedAccountKeys(), ['confirmed/doses', 'confirmed/medications', 'confirmed/schedules', 'unsent/N']);
     await openMedications();
     const list = await until('continua na lista', (elements) => inList('RemedioA')(elements) && shows(PENDING)(elements));
     assert.equal(pick(list, 'RemedioA').length, 1);
+    assert.ok(isGone('Ligar lembretes')(list), 'o convite não volta');
     assert.ok(shows(`Todos os dias: ${chosen}`)(list));
     capture('cadastro-sem-rede');
     assert.deepEqual(await countMedications(), [0, 0]);
@@ -923,6 +926,7 @@ async function stallsDuring(description, action) {
 test('com um ano de histórico e os lembretes ligados, salvar uma dose não trava a tela', async () => {
   // Cada registro refaz o plano de avisos.
   closeApp();
+  shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
   openLink(`${SCHEME}:///avisos?order=${encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }))}`);
   await until('os lembretes ligados', shows(/^Pronto ligar,/), { timeout: 90_000 });
   closeApp();

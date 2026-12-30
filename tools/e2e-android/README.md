@@ -21,8 +21,11 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - com a letra no máximo e 360 dp de largura, um diálogo ainda pode ser confirmado e um remédio, cadastrado;
 - o relógio e o calendário do Android abrem no tema escolhido no app, mesmo diferente do tema do aparelho.
 
-`app-reminders.mjs`, os lembretes com o app de verdade:
+`app-reminders.mjs`, os lembretes com o app de verdade, numa instalação sem nenhuma permissão:
 
+- o convite pede a permissão só depois do toque; negada, Hoje diz que nada vai tocar e leva a ela, pela pergunta ou pelas configurações do Android;
+- sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dada, passam a exatos;
+- sem os nomes, o aviso diz só a hora; desligados os lembretes, nada fica agendado;
 - a dose já registrada não avisa; de duas, o aviso cita só a que falta; apagar o registro devolve o aviso; registrar pelo app o tira da barra;
 - um aviso por horário, com todos os remédios; oito semanas sem abrir o app, o contínuo toca e o último com data pede para abrir;
 - lista ainda não carregada não apaga avisos: sem internet, com a cópia do aparelho e sem ela;

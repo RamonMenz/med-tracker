@@ -574,6 +574,11 @@ test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios
     await dialog.getByRole('button', { name: 'Encerrar uso' }).click();
     await card(page, 'Remédio A').getByText('Uso encerrado').waitFor();
     await card(page, 'Remédio A').getByText('Pendente de sincronização').waitFor();
+    // RF-38: a agenda do celular não muda daqui.
+    const phoneNotice = page.getByText('No celular, os lembretes só mudam quando você abrir o app nele.');
+    await phoneNotice.waitFor();
+    await page.getByRole('button', { name: 'Entendi' }).click();
+    assert.equal(await phoneNotice.count(), 0);
     assert.equal(await card(page, 'Remédio A').getByText(/^A partir de/).count(), 0);
     await context.setOffline(false);
     await allSent();
@@ -929,6 +934,27 @@ test('exportar: os dias escolhidos inteiros, tudo, e sem internet só depois do 
     await page.getByText(`Você entrou como`).first().waitFor();
     assert.deepEqual(await measureProblems(page), []);
     await capture('ajustes');
+    // RF-38 e RF-50.
+    await page.getByText(/^Os avisos são do app Android e não tocam nesta versão Web\./).waitFor();
+    assert.equal(await page.getByRole('switch').count(), 0);
+    assert.equal(await page.getByText('Quer receber lembretes?').count(), 0);
+    const darkMode = () => page.evaluate(() => document.documentElement.classList.contains('dark'));
+    await option(page, 'Escuro').click();
+    await waitUntil('o tema escuro', darkMode);
+    await capture('ajustes-escuro');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('ajustes-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await option(page, 'Claro').click();
+    await waitUntil('o tema claro', async () => !(await darkMode()));
+    await act('Rever como funciona').click();
+    await page.getByRole('heading', { name: 'Como funciona' }).waitFor();
+    assert.deepEqual(await measureProblems(page), []);
+    await back(page).click();
+    await act('Política de privacidade').click();
+    await page.getByRole('heading', { name: 'Política de privacidade' }).waitFor();
+    await back(page).click();
     await act('Exportar o histórico').click();
     await dialog.waitFor();
     await option(page, 'Escolher os dias').click();

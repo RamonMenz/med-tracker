@@ -7,11 +7,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
+  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, readAlarms, saveLog, SCHEME, setClock, setZone, tray,
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
-  adb, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, setAirplaneMode, shell, shows, sleep, tap, until,
+  adb, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
 const APK = process.env.E2E_APK;
@@ -19,6 +19,11 @@ const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(
 const HOME = /^(domingo|segunda|terça|quarta|quinta|sexta|sábado), \d\d\/\d\d\/\d{4}$/;
 const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
 const DAY = 24 * HOUR;
+const SETTINGS = 'com.android.settings';
+const REMINDERS_ON = 'Lembretes neste celular';
+const NAMES = 'Mostrar os remédios na notificação';
+const isOn = (label) => (screen) => pick(screen, label).some(({ isChecked }) => isChecked);
+const isOff = (label) => (screen) => pick(screen, label).some(({ isChecked }) => !isChecked);
 
 /** Numa tarefa nova: a que começou por um link reabriria nele. */
 const openApp = () => shell('am', 'start', '-W', '--activity-clear-task', '-n', `${PACKAGE}/.MainActivity`);
@@ -69,7 +74,7 @@ async function openToday() {
 }
 
 before(async () => {
-  await installApp(APK);
+  await installApp(APK, { hasPermissions: false });
   prepareClock();
   realTime();
   // Meio-dia no aparelho: longe da virada do dia, com a hora certa para o servidor.
@@ -89,7 +94,7 @@ after(() => {
   shell('pm', 'clear', PACKAGE);
 });
 
-test('entrar e ligar os lembretes', async () => {
+test('entrar', async () => {
   const signIn = 'Entrar com o Google';
   openApp();
   // O primeiro toque usa o login de verdade, que aqui falha (tools/emulators/google.native.ts).
@@ -105,12 +110,90 @@ test('entrar e ligar os lembretes', async () => {
   const response = await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } });
   uid = (await response.json()).documents[0].name.split('/').at(-1);
 
-  // Com o processo vivo e a tela recriada, o link não chegaria ao app.
-  await closeApp();
-  const order = encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }));
-  shell('am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.VIEW', '-d', quote(`${SCHEME}:///avisos?order=${order}`), PACKAGE);
-  await until('os lembretes ligados', shows(/^Pronto ligar, alarmes exatos: sim/));
+  assert.ok(!shows(INVITE)(readScreen()), 'sem remédio, não há convite');
+});
+
+const INVITE = 'Quer receber lembretes?';
+const BLOCKED = 'Os lembretes não vão tocar: as notificações deste app estão bloqueadas no celular.';
+const LATE = 'Os lembretes podem atrasar: falta permitir alarmes e lembretes no Android.';
+const DENY = /^Don.t allow$/;
+const ALLOW = 'Allow';
+/** A pergunta do Android sobre as notificações. */
+const isAsking = (screen) => shows(ALLOW)(screen) && shows(DENY)(screen);
+
+test('RF-30 e RF-36: o convite pede a permissão só depois do toque; negada, Hoje diz e leva a ela', async () => {
   for (const id of ['A', 'B', 'C', 'D']) await seedMedication(id);
+  await seedSchedule('A', ['23:00']);
+  await until('o convite', shows(INVITE));
+  await sleep(2000);
+  capture('convite');
+  assert.ok(!isAsking(readScreen()), 'o Android só pergunta depois do toque');
+  assert.deepEqual(readAlarms(), []);
+
+  await tap('Ligar lembretes', isAsking);
+  capture('permissao-do-android');
+  await tap(DENY, shows(BLOCKED));
+  capture('bloqueados');
+  assert.ok(!shows(INVITE)(readScreen()));
+
+  // Negada de novo, o Android não pergunta mais: o botão passa a abrir as configurações dele.
+  await tap('Permitir notificações', isAsking);
+  await tap(DENY, (screen) => shows(BLOCKED)(screen) && !isAsking(screen));
+  await tap('Permitir notificações', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
+  await sleep(2000);
+  capture('configuracoes-de-notificacoes');
+  report(readScreen().flatMap(({ names }) => names).join(' | '));
+  const isSwitch = /^(All .* notifications|Allow notifications)$/;
+  press(pick(await until('a chave das notificações', shows(isSwitch)), isSwitch)[0]);
+  await sleep(1500);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('de volta a Hoje, sem o aviso', (screen) => shows(HOME)(screen) && !shows(BLOCKED)(screen));
+});
+
+test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dada, passam a exatos', async () => {
+  await waitUntil('o aviso agendado, sem hora exata', () => readAlarms().length === 1 && !readAlarms()[0].isExact);
+  await tap('Ajustes', shows('Lembretes neste celular'));
+  await until('o motivo do atraso', shows(LATE), { act: scrollDown });
+  capture('ajustes-podem-atrasar');
+  await find('Permitir alarmes');
+  await tap('Permitir alarmes', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
+  await sleep(2000);
+  capture('configuracoes-de-alarmes');
+  const isSwitch = /^Allow setting alarms and reminders$/;
+  press(pick(await until('a chave, já neste app', shows(isSwitch)), isSwitch)[0]);
+  await sleep(1500);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('de volta a Ajustes, sem o aviso', (screen) => shows(REMINDERS_ON)(screen) && !shows(LATE)(screen), { act: scrollUp });
+  await waitUntil('agora com hora exata', () => localAlarms().map((moment) => moment.slice(11)).join() === '23:00');
+});
+
+test('RF-35: com os nomes desligados, o aviso diz só a hora; desligados os lembretes, nada fica agendado', async () => {
+  const slot = slotIn(5);
+  await seedSchedule('A', [slot]);
+  await waitUntil('o horário novo', () => todayAlarms().join() === slot);
+  await tap(NAMES, isOff(NAMES));
+  await sleep(3000);
+  await advanceTo(alarms()[0]);
+  await waitUntil('tocou', () => tray().join() === `daily-${slot}`);
+  assert.deepEqual([...trayTexts().values()], [null]);
+  shell('cmd', 'statusbar', 'expand-notifications');
+  await sleep(2000);
+  capture('aviso-sem-nome');
+  assert.ok(shows(`Hora do remédio: ${slot}`)(readScreen()));
+  shell('cmd', 'statusbar', 'collapse');
+  await sleep(1500);
+  realTime();
+
+  await tap(REMINDERS_ON, isOff(REMINDERS_ON));
+  await waitUntil('nada na agenda nem na barra', () => alarms().length === 0 && tray().length === 0);
+  await openToday();
+  await sleep(3000);
+  assert.ok(!shows(INVITE)(readScreen()), 'o convite não volta');
+  await tap('Ajustes', shows(REMINDERS_ON));
+  await tap(REMINDERS_ON, isOn(REMINDERS_ON));
+  await tap(NAMES, isOn(NAMES));
+  await waitUntil('a agenda de volta', () => todayAlarms().length <= 1 && alarms().length === 1);
+  await sleep(3000);
   await closeApp();
 });
 
