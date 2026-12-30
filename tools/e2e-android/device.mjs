@@ -45,7 +45,8 @@ export function readScreen() {
         package: attribute('package'),
         left, top, right, bottom,
         isField: attribute('class') === 'android.widget.EditText',
-        isSwitch: attribute('class') === 'android.widget.Switch',
+        // Pelo papel, e não pela classe: ela muda de uma tela do Android para outra.
+        isCheckable: attribute('checkable') === 'true',
         isFocused: attribute('focused') === 'true',
         isTouchable: attribute('clickable') === 'true',
         isChecked: attribute('checked') === 'true',

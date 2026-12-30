@@ -11,7 +11,7 @@ import {
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
-  adb, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
+  adb, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
 const APK = process.env.E2E_APK;
@@ -22,8 +22,10 @@ const DAY = 24 * HOUR;
 const SETTINGS = 'com.android.settings';
 const REMINDERS_ON = 'Lembretes neste celular';
 const NAMES = 'Mostrar os remédios na notificação';
-const isOn = (label) => (screen) => pick(screen, label).some(({ isChecked }) => isChecked);
-const isOff = (label) => (screen) => pick(screen, label).some(({ isChecked }) => !isChecked);
+// O texto dentro da chave tem o mesmo nome dela, e nunca consta como marcado.
+const findSwitch = (screen, label) => pick(screen, label).find(({ isCheckable }) => isCheckable);
+const isOn = (label) => (screen) => findSwitch(screen, label)?.isChecked === true;
+const isOff = (label) => (screen) => findSwitch(screen, label)?.isChecked === false;
 
 /** Numa tarefa nova: a que começou por um link reabriria nele. */
 const openApp = () => shell('am', 'start', '-W', '--activity-clear-task', '-n', `${PACKAGE}/.MainActivity`);
@@ -120,7 +122,7 @@ const DENY = /^Don.t allow$/i;
 const ALLOW = /^Allow$/i;
 /** Liga a primeira chave da tela do Android, que deve ser a deste app. */
 async function turnOnInSettings() {
-  const theSwitch = (screen) => screen.find(({ isSwitch }) => isSwitch);
+  const theSwitch = (screen) => screen.find(({ isCheckable }) => isCheckable);
   const screen = await until('a chave, na tela deste app', (elements) => theSwitch(elements)?.isChecked === false && shows(/med-tracker/)(elements));
   press(theSwitch(screen));
   await until('a chave ligada', (elements) => theSwitch(elements)?.isChecked === true);
@@ -169,7 +171,7 @@ test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dad
   await sleep(1500);
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('de volta a Ajustes, sem o aviso', (screen) => shows(REMINDERS_ON)(screen) && !shows(LATE)(screen), { act: scrollUp });
-  await waitUntil('agora com hora exata', () => localAlarms().map((moment) => moment.slice(11)).join() === '23:00');
+  await waitUntil('agora com hora exata', () => readAlarms().map(({ when, isExact }) => `${local(when).slice(11)} ${isExact}`).join() === '23:00 true');
 });
 
 test('RF-35: com os nomes desligados, o aviso diz só a hora; desligados os lembretes, nada fica agendado', async () => {
@@ -191,9 +193,9 @@ test('RF-35: com os nomes desligados, o aviso diz só a hora; desligados os lemb
 
   await tap(REMINDERS_ON, isOff(REMINDERS_ON));
   await waitUntil('nada na agenda nem na barra', () => alarms().length === 0 && tray().length === 0);
-  await openToday();
+  await tap('Hoje', shows(HOME));
   await sleep(3000);
-  assert.ok(!shows(INVITE)(readScreen()), 'o convite não volta');
+  assert.ok(isGone(INVITE)(readScreen()), 'o convite não volta');
   await tap('Ajustes', shows(REMINDERS_ON));
   await tap(REMINDERS_ON, isOn(REMINDERS_ON));
   await tap(NAMES, isOn(NAMES));
