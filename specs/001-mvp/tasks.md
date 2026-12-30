@@ -74,7 +74,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [ ] **T-601** 🤖 Módulo `med-reminders`. *Pronto quando* adiar, reiniciar, atualizar, mudar o fuso e filtrar a dose já registrada funcionam no emulador com o app fechado (RF-33, RF-37 e B-21).
 - [ ] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos.
-- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem.
+- [ ] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior.
 - [ ] **T-604** 🤖 Convite, Ajustes, nome na notificação e avisos de bloqueio. *Pronto quando* RF-30, RF-35, RF-36 e RF-38 passam.
 - [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes.
 

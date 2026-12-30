@@ -20,13 +20,13 @@ const local = (millis) => shell('date', '-d', `@${Math.floor(millis / 1000)}`, "
 const setClock = (millis) => shell('date', `@${Math.floor(millis / 1000)}`);
 const setZone = (zone) => shell('cmd', 'alarm', 'set-timezone', zone);
 
-/** Identificadores dos avisos do app na barra. */
+/** Identificadores dos avisos do app na barra, sem o grupo que o Android cria quando há mais de um. */
 const tray = () =>
   shell('dumpsys', 'notification', '--noredact')
     .split('\n')
     .filter((line) => line.includes('NotificationRecord(') && line.includes(`pkg=${PACKAGE}`))
     .map((line) => /tag=(\S+)/.exec(line)?.[1])
-    .filter((tag) => tag && tag !== 'null')
+    .filter((tag) => tag && tag !== 'null' && tag !== 'ranker_group')
     .sort();
 
 /** Instantes dos alarmes que o Android tem de fato, em ordem. */
@@ -66,7 +66,8 @@ async function order({ reminders, fill, doneSlots = [] }) {
   orders += 1;
   const id = `pedido-${orders}`;
   const link = `${SCHEME}:///avisos?order=${encodeURIComponent(JSON.stringify({ id, reminders, fill, doneSlots }))}`;
-  shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', quote(link), PACKAGE);
+  // Numa tarefa nova: com o app encerrado, mas ainda nos recentes, o Android reabriria a tela com o link anterior.
+  shell('am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.VIEW', '-d', quote(link), PACKAGE);
   const result = new RegExp(`^(Pronto ${id},|Falhou:)`);
   const screen = await until(`${id} atendido`, (elements) => pick(elements, result).length > 0, { timeout: 180_000 });
   const [answer] = pick(screen, result)[0].names;
