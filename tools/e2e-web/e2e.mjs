@@ -648,6 +648,8 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     await slot('08:00').getByText('Tomada às 08:10', { exact: true }).waitFor();
     await slot('08:00').getByText('Sem registro', { exact: true }).waitFor();
     await slot('23:50').getByText('Prevista', { exact: true }).waitFor();
+    // Os remédios chegam um a um: este é o último.
+    await page.getByRole('heading', { name: 'Se necessário' }).waitFor();
     assert.deepEqual(await page.getByRole('heading').allTextContents(), ['Hoje', '08:00', '23:50', 'Se necessário']);
     await page.getByText('Ontem, 2 doses ficaram sem registro.').waitFor();
     await capture('hoje');

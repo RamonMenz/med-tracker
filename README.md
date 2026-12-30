@@ -32,6 +32,7 @@ npm run typecheck   # tipos
 npm test            # testes
 npm run test:rules  # regras do banco no emulador do Firestore; pede Java 21 ou mais novo
 npm run test:e2e:web # versão Web no Chromium, com os emuladores; pede Java 21 e o Playwright (tools/e2e-web)
+npm run check:firebase # confere o projeto Firebase de teste (tools/firebase-check)
 ```
 
 O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).
