@@ -1,6 +1,6 @@
 import { type DoseOutcome, recordOf } from '@/domain/dose-record';
 import { expectedDoses } from '@/domain/schedule';
-import { daysOfPart, type HistoryPart, newestPart, onlyMedication, partBefore, withRecent } from '@/features/doses/history-days';
+import { daysOfPart, type HistoryPart, newestPart, onlyMedication, partBefore, type ShownDays, withRecent } from '@/features/doses/history-days';
 import type { MedicationsList } from '@/features/medications/medications.repo';
 import type { Dose, ExpectedDose, Schedule } from '@/types/models';
 
@@ -103,6 +103,39 @@ describe('dias', () => {
     const last = (change: object) => lines(show(newestPart('2026-12-28'), [], [A], undefined, change))[1];
     expect(last({ isConfirmed: false })).toEqual(['2026-12-27', '08:00 Sem registro neste aparelho', '20:00 Sem registro neste aparelho']);
     expect(last({ unreadableCount: 1 })).toEqual(['2026-12-27', '08:00 Situação desconhecida', '20:00 Situação desconhecida']);
+  });
+});
+
+describe('dias que não mudaram são os mesmos objetos', () => {
+  const all = medications([A]);
+  const before = [record('2026-12-26'), record('2026-12-27')];
+  const shownDays: ShownDays = new Map();
+  const again = (items: ReturnType<typeof listed>[], change: { now?: string; medications?: MedicationsList; isConfirmed?: boolean } = {}) => {
+    const input = { part: newestPart('2026-12-28'), list: { items, isConfirmed: change.isConfirmed ?? true, unreadableCount: 0 }, hasFailed: false, medications: change.medications ?? all, now: change.now ?? '2026-12-28T10:00', timeZone: ZONE };
+    const days = daysOfPart(input, shownDays);
+    // O reaproveitado é igual ao que seria refeito.
+    expect(days).toEqual(daysOfPart(input));
+    return days;
+  };
+  /** Os dias refeitos entre uma vez e outra. */
+  const redone = (first: ReturnType<typeof again>, second: ReturnType<typeof again>) => second.filter((day) => !first.includes(day)).map(({ day }) => day);
+
+  it('um registro novo, corrigido ou apagado refaz só o dia dele', () => {
+    const first = again(before);
+    const added = again([...before, record('2026-12-28')]);
+    expect(redone(first, added)).toEqual(['2026-12-28']);
+    const corrected = again([{ ...record('2026-12-26'), note: 'enjoo' }, ...before.slice(1)]);
+    expect(redone(added, corrected)).toEqual(['2026-12-28', '2026-12-26']);
+    expect(redone(corrected, again(before.slice(1)))).toEqual(['2026-12-26']);
+  });
+
+  it('o minuto que passa refaz só hoje; o remédio, a conexão e a virada do dia, todos', () => {
+    const first = again(before);
+    expect(redone(first, again(before, { now: '2026-12-28T10:01' }))).toEqual(['2026-12-28']);
+    const total = first.length;
+    expect(redone(again(before), again(before, { medications: medications([A]) }))).toHaveLength(total);
+    expect(redone(again(before), again(before, { isConfirmed: false }))).toHaveLength(total);
+    expect(redone(again(before), again(before, { now: '2026-12-29T00:00' }))).toHaveLength(total);
   });
 });
 

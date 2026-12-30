@@ -6,23 +6,24 @@ import { type CollectionList, listenToCollection } from '@/features/offline/list
 jest.mock('firebase/firestore', () => ({ onSnapshot: jest.fn(() => () => undefined) }));
 jest.mock('@/features/offline/confirmed-copy', () => ({ readConfirmedCopy: jest.fn(), writeConfirmedCopy: jest.fn(async () => undefined) }));
 
-/** O que o SDK avisa: os documentos e se vieram do servidor. */
-const snapshot = (ids: string[], fromCache: boolean) => ({
+/** O que o SDK avisa: os documentos, se vieram do servidor e quais mudaram. */
+const snapshot = (ids: string[], fromCache: boolean, changed = ids) => ({
   docs: ids.map((id) => ({ id, data: () => ({ id }), metadata: { hasPendingWrites: false } })),
   metadata: { fromCache, hasPendingWrites: false },
+  docChanges: () => changed.map((id) => ({ doc: { id } })),
 });
 
-async function listen(copy: { id: string }[] | null, hasCopy?: boolean) {
+async function listen(copy: { id: string }[] | null, hasCopy?: boolean, parse = (id: string) => ({ id })) {
   jest.mocked(readConfirmedCopy).mockResolvedValue(copy as never);
   const lists: CollectionList<{ id: string }>[] = [];
-  listenToCollection({ uid: 'pessoa', name: 'doses', source: {} as Query, hasCopy, parse: (id) => ({ id }) }, (list) => lists.push(list), jest.fn());
+  listenToCollection({ uid: 'pessoa', name: 'doses', source: {} as Query, hasCopy, parse }, (list) => lists.push(list), jest.fn());
   await Promise.resolve();
   const announce = jest.mocked(onSnapshot).mock.calls.at(-1)?.[2] as unknown as (next: ReturnType<typeof snapshot>) => void;
   const last = () => {
     const list = lists.at(-1);
     return list && { ids: list.items.map(({ id }) => id), isConfirmed: list.isConfirmed };
   };
-  return { announce, last };
+  return { announce, last, lists };
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -57,4 +58,28 @@ it('sem cópia no aparelho: não mistura a dos dados recentes nem grava por cima
   expect(last()).toEqual({ ids: ['antigo'], isConfirmed: true });
   expect(readConfirmedCopy).not.toHaveBeenCalled();
   expect(writeConfirmedCopy).not.toHaveBeenCalled();
+});
+
+it('com a lista já carregada, só o que mudou é lido de novo; o resto continua o mesmo objeto', async () => {
+  const parse = jest.fn((id: string) => ({ id }));
+  const { announce, last, lists } = await listen(null, false, parse);
+  announce(snapshot(['a', 'b', 'c'], true));
+  parse.mockClear();
+  // O servidor confirma sem mudar nada; depois, uma muda, outra entra e outra sai.
+  announce(snapshot(['a', 'b', 'c'], false, []));
+  announce(snapshot(['a', 'b', 'nova'], false, ['b', 'nova', 'c']));
+  expect(parse.mock.calls.map(([id]) => id)).toEqual(['b', 'nova']);
+  expect(last()).toEqual({ ids: ['a', 'b', 'nova'], isConfirmed: true });
+  const [first, , third] = lists;
+  expect(third?.items[0]).toBe(first?.items[0]);
+  expect(third?.items[1]).not.toBe(first?.items[1]);
+});
+
+it('o que foi lido junto com a cópia do aparelho é lido de novo quando o servidor responde', async () => {
+  const parse = jest.fn((id: string) => ({ id }));
+  const { announce } = await listen([{ id: 'a' }], true, parse);
+  announce(snapshot(['a'], true));
+  parse.mockClear();
+  announce(snapshot(['a'], false, []));
+  expect(parse).toHaveBeenCalledTimes(1);
 });
