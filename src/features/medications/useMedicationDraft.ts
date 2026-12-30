@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { useReminders } from '@/features/reminders/RemindersProvider';
 import { logError } from '@/lib/logger';
 
 import { type DraftErrors, type DraftField, hasErrors, type MedicationDraft } from './medication-draft';
@@ -29,6 +30,7 @@ export interface DraftForm {
 /** Estado do formulário, no cadastro e na mudança. Lê `initial` só ao montar. */
 export function useMedicationDraft(initial: MedicationDraft) {
   const uid = useSession().user?.uid ?? null;
+  const { setIsPhoneBehind } = useReminders();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -58,6 +60,7 @@ export function useMedicationDraft(initial: MedicationDraft) {
     setIsSaving(true);
     try {
       await write(uid);
+      setIsPhoneBehind(true);
       return true;
     } catch (error) {
       logError('medications.save', error);

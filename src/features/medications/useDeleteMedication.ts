@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { useReminders } from '@/features/reminders/RemindersProvider';
 import { logError } from '@/lib/logger';
 
 import { countDoses } from './medication-deletion.repo';
@@ -16,6 +17,7 @@ function describeErased(count: number | null): string {
 export function useDeleteMedication(medicationId: string) {
   const uid = useSession().user?.uid ?? null;
   const { deleteMedication } = useMedications();
+  const { setIsPhoneBehind } = useReminders();
   const [isCounting, setIsCounting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
@@ -42,6 +44,7 @@ export function useDeleteMedication(medicationId: string) {
     setIsDeleting(false);
     setIsAsking(false);
     setMessage(failure);
+    if (failure === null) setIsPhoneBehind(true);
     return failure === null;
   }
 

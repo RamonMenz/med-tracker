@@ -4,6 +4,7 @@ import type { Slot } from './reminder-sync';
 
 interface MedRemindersModule {
   canScheduleExactAlarms: () => boolean;
+  openExactAlarmSettings: () => void;
   setDoneSlots: (slots: string[]) => Promise<void>;
   rebuild: () => Promise<void>;
 }
@@ -16,6 +17,9 @@ const nativeModule = () => requireNativeModule<MedRemindersModule>('MedReminders
 
 /** Sem a permissão "Alarmes e lembretes", os avisos ainda tocam, mas podem atrasar. */
 export const canScheduleExactAlarms = () => nativeModule().canScheduleExactAlarms();
+
+/** Abre a tela do Android com essa permissão, já neste app. */
+export const openExactAlarmSettings = () => nativeModule().openExactAlarmSettings();
 
 /** Horários com todas as doses registradas: o aviso deles não aparece, nem com o app fechado. Troca a lista inteira. */
 export const setDoneSlots = (slots: Slot[]) =>
