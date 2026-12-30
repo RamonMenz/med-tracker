@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, becomeRoot, displayWidth, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
+  adb, becomeRoot, displayWidth, findInSettings, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
   pixelsPerDp, press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
   until,
 } from './device.mjs';
@@ -140,8 +140,10 @@ test('fechado e reaberto, o app continua na conta: com rede, com o servidor mudo
 });
 
 test('sair fecha a conta, e ela não volta sozinha; dá para entrar de novo sem reabrir o app', async () => {
-  await tap('Ajustes', shows('Sair da conta'));
+  await tap('Ajustes', shows('Lembretes'));
   capture('ajustes');
+  await findInSettings('Sair da conta');
+  capture('ajustes-conta');
   await tap('Sair da conta', shows(SIGN_IN));
   closeApp();
   openApp();
@@ -150,7 +152,7 @@ test('sair fecha a conta, e ela não volta sozinha; dá para entrar de novo sem 
   await tap(SIGN_IN, shows(HOME));
 
   // Na mesma abertura: a conta passa a usar outra instância do banco.
-  await tap('Ajustes', shows('Sair da conta'));
+  await findInSettings('Sair da conta');
   await tap('Sair da conta', shows(SIGN_IN));
   await tap(SIGN_IN, shows(HOME));
 });
@@ -815,7 +817,7 @@ test('exportar: o Android recebe o arquivo pronto, e a cópia do app é apagada;
     closeApp();
     openApp();
     await until('o app abre na conta', shows('Ajustes'), { timeout: 60_000 });
-    await tap('Ajustes', shows('Exportar o histórico'));
+    await findInSettings('Exportar o histórico');
     return tap('Exportar o histórico', shows('Período'));
   };
   const fitsWidth = () => {
@@ -1011,13 +1013,14 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   closeApp();
   openApp();
   await until('o app abre na conta', shows(HOME), { timeout: 60_000 });
-  await tap('Ajustes', shows('Excluir minha conta'));
+  await findInSettings('Excluir minha conta');
   assert.equal(await profiles(), 1);
   setAirplaneMode(true);
   try {
     await tap('Excluir minha conta', shows('Excluir para sempre'));
     capture('excluir-confirmacao');
-    await tap('Excluir para sempre', shows('Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.'));
+    await tap('Excluir para sempre', isGone('Excluir para sempre'));
+    await until('o motivo', shows('Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.'), { act: scrollDown });
     capture('excluir-sem-rede');
   } finally {
     setAirplaneMode(false);
@@ -1028,7 +1031,8 @@ test('excluir a conta: sem internet não apaga nada; com ela, apaga tudo, e entr
   // O botão que confirma pode estar abaixo do que está à vista.
   const asksIdentity = shows(/^Por segurança, o Google precisa confirmar/);
   // Quem entrou há mais de 4 minutos confirma antes (DEC-34). Aqui, depende da velocidade do emulador.
-  const screen = await tap('Excluir para sempre', (elements) => isErased(elements) || asksIdentity(elements));
+  await tap('Excluir para sempre', isGone('Excluir para sempre'));
+  const screen = await until('o fim ou a confirmação', (elements) => isErased(elements) || asksIdentity(elements), { act: scrollDown });
   if (asksIdentity(screen)) {
     await until('o botão de confirmar', shows('Confirmar com o Google'), { act: scrollDown });
     capture('excluir-identidade');

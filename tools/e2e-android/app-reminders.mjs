@@ -11,7 +11,7 @@ import {
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
-  adb, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
+  adb, findInSettings, find, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
 const APK = process.env.E2E_APK;
@@ -61,11 +61,6 @@ async function seedSchedule(id, times, { weekdays = null, endDate = null } = {})
   });
 }
 
-/** O botão inteiro à vista: tocar numa beirada só rolaria a tela. */
-async function find(label) {
-  const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
-}
 async function take(id, time) {
   await find(`Tomei, Remedio${id}, ${time}`);
   await tap(`Tomei, Remedio${id}, ${time}`, shows(`Corrigir, Remedio${id}, ${time}`));
@@ -442,7 +437,7 @@ test('sair da conta tira os avisos da agenda e da barra', async () => {
   assert.ok(tray().length > 0);
   await openToday();
   await waitUntil('a agenda de volta', () => alarms().length >= 9);
-  await tap('Ajustes', shows('Sair da conta'));
+  await findInSettings('Sair da conta');
   await tap('Sair da conta', shows('Entrar com o Google'));
   await waitUntil('nenhum aviso', () => alarms().length === 0 && tray().length === 0);
 });
