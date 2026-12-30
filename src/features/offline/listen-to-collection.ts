@@ -40,23 +40,31 @@ export function listenToCollection<Item extends { id: string }>(
   let hasAnswered = false;
   let isActive = true;
   let lastSaved = '';
+  /** Os que não mudaram desde a última lista. O SDK entrega sempre a lista inteira, e ler tudo de novo trava a tela. */
+  const known = new Map<string, Listed<Item>>();
 
   const publish = () => {
     // Sem cópia e sem nada do SDK, não dá para dizer que a lista está vazia.
     if (!hasAnswered && (copy === undefined || (copy === null && snapshot === null))) return;
-    const documents = new Map<string, { fields: object; isPending: boolean }>();
+    const documents = new Map<string, { fields: () => object; isPending: boolean }>();
     // Depois da primeira resposta do servidor, o SDK tem tudo na memória, e a cópia não vale mais.
-    if (!hasAnswered) for (const fields of copy ?? []) documents.set(fields.id, { fields, isPending: false });
+    const isMixed = !hasAnswered && copy !== null;
+    if (isMixed) for (const fields of copy ?? []) documents.set(fields.id, { fields: () => fields, isPending: false });
     for (const document of snapshot?.docs ?? []) {
+      const copied = documents.get(document.id)?.fields();
       // Sem a estimativa, a data do servidor seria `null` até a confirmação, e o registro sumiria da tela.
-      const fields = { ...documents.get(document.id)?.fields, ...document.data({ serverTimestamps: 'estimate' }) };
+      const fields = () => ({ ...copied, ...document.data({ serverTimestamps: 'estimate' }) });
       documents.set(document.id, { fields, isPending: document.metadata.hasPendingWrites });
     }
 
     let unreadableCount = 0;
     const items = [...documents].flatMap(([id, { fields, isPending }]) => {
+      const same = known.get(id);
+      if (same) return [same];
       try {
-        return [{ ...parse(id, fields), isPending }];
+        const item = { ...parse(id, fields()), isPending };
+        if (!isMixed) known.set(id, item);
+        return [item];
       } catch (error) {
         logError(`offline.parse.${name}`, error);
         unreadableCount += 1;
@@ -78,6 +86,7 @@ export function listenToCollection<Item extends { id: string }>(
     (next) => {
       snapshot = next;
       hasAnswered ||= !next.metadata.fromCache;
+      for (const change of next.docChanges({ includeMetadataChanges: true })) known.delete(change.doc.id);
       publish();
     },
     onError,

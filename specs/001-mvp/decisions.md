@@ -82,6 +82,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-70 | "Últimos 7 dias" são 7 dias inteiros, com hoje; o mesmo para 30. O arquivo vai do dia mais antigo ao mais novo, como se lê uma tabela | 7 × 24 horas, como no Aferi: o primeiro dia viria pela metade, e as doses da manhã sumiriam sem aviso |
 | DEC-71 | No arquivo, o texto da pessoa que parece fórmula ou data ganha um apóstrofo na frente, que aparece na planilha | Só fórmulas, como no Aferi: a quantidade "1/2" apareceria como 1º de fevereiro |
 | DEC-72 | O app lê o período uma vez, em partes de 30 dias pedidas juntas, e desiste se o servidor passar 10 s sem responder a nenhuma. Se faltar algo, mostra o que e só gera o arquivo com "Exportar mesmo assim". No Android, entram `expo-file-system` e `expo-sharing`, os mesmos do Aferi, sem permissão nova | Prazo único de 10 s: um histórico de anos numa conexão lenta sairia sempre como incompleto |
+| DEC-73 | Ao salvar uma dose, só o dia que mudou é refeito no Histórico. Com um ano aberto nele, a RNF-07 é medida com o servidor calado | Medir com o emulador do banco respondendo: ele reenvia o ano inteiro a cada gravação, o que o servidor de verdade não faz ([explicação](../../tools/emulators/README.md)). Fechar as escutas ao sair do Histórico: baixaria tudo de novo a cada visita |
 
 ## 2. Decisões em aberto
 

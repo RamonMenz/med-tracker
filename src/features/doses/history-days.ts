@@ -1,8 +1,8 @@
-import { addDays } from '@/domain/schedule';
+import { addDays, groupBy } from '@/domain/schedule';
 import type { MedicationsList } from '@/features/medications/medications.repo';
 import type { LocalDateTime, LocalDay } from '@/types/models';
 
-import { dayAsNeeded, type DayDose, dayDoses, type DaySlot, knowledgeOf } from './day-doses';
+import { dayAsNeeded, type DayDose, dayDoses, type DayInput, type DaySlot, knowledgeOf } from './day-doses';
 import type { DosesList } from './doses.repo';
 
 export const PART_DAYS = 30;
@@ -58,6 +58,21 @@ export function withRecent(list: DosesList, recent: DosesList | null): DosesList
   return { ...list, items: [...list.items, ...recent.items.filter(({ id }) => !known.has(id))] };
 }
 
+/** O que cada dia mostrou da última vez. */
+export type ShownDays = Map<LocalDay, { input: DayInput; shown: HistoryDay }>;
+
+const isSameInput = (a: DayInput, b: DayInput): boolean =>
+  a.medications === b.medications && a.knowledge === b.knowledge && a.now === b.now && a.timeZone === b.timeZone &&
+  a.records?.length === b.records?.length && (a.records ?? []).every((record, index) => record === b.records?.[index]);
+
+function showDay(input: DayInput): HistoryDay {
+  const slots = dayDoses(input)
+    // O que ainda não chegou fica em Hoje.
+    .map(({ slotTime, doses }) => ({ slotTime, doses: doses.filter(({ recordable, isPastUnrecorded }) => recordable === null || isPastUnrecorded) }))
+    .filter(({ doses }) => doses.length > 0);
+  return { day: input.day, slots, asNeeded: dayAsNeeded(input) };
+}
+
 interface PartInput {
   part: HistoryPart;
   list: DosesList;
@@ -67,13 +82,17 @@ interface PartInput {
   timeZone: string;
 }
 
-/** Do dia mais novo para o mais antigo, só os que têm dose que já passou ou registro. */
-export function daysOfPart({ part, list, hasFailed, medications, now, timeZone }: PartInput): HistoryDay[] {
+/**
+ * Do dia mais novo para o mais antigo, só os que têm dose que já passou ou registro. Com `shownDays`, um dia em que nada
+ * mudou é o mesmo objeto de antes: refazer e redesenhar um ano a cada dose salva travaria a tela.
+ */
+export function daysOfPart({ part, list, hasFailed, medications, now, timeZone }: PartInput, shownDays: ShownDays = new Map()): HistoryDay[] {
   const today = now.slice(0, 10);
   // Antes da primeira agenda só pode haver registros: um período que começa muito antes não é percorrido dia a dia.
   const firstDay = firstDayOf(medications);
   const start = part.from !== null && firstDay !== null && part.from > firstDay ? part.from : firstDay;
-  const days = new Set(list.items.map(({ day }) => day));
+  const recordsOf = groupBy(list.items, ({ day }) => day);
+  const days = new Set(recordsOf.keys());
   if (start !== null) {
     for (let day = start; day <= (part.to ?? today); day = addDays(day, 1)) days.add(day);
   }
@@ -82,11 +101,13 @@ export function daysOfPart({ part, list, hasFailed, medications, now, timeZone }
   return [...days]
     .sort((a, b) => (a < b ? 1 : -1))
     .map((day) => {
-      const slots = dayDoses({ medications, records: list.items, knowledge, day, now, timeZone })
-        // O que ainda não chegou fica em Hoje.
-        .map(({ slotTime, doses }) => ({ slotTime, doses: doses.filter(({ recordable, isPastUnrecorded }) => recordable === null || isPastUnrecorded) }))
-        .filter(({ doses }) => doses.length > 0);
-      return { day, slots, asNeeded: dayAsNeeded({ medications, records: list.items, day }) };
+      // Num dia que já acabou, a hora não muda nada.
+      const input = { medications, records: recordsOf.get(day) ?? [], knowledge, day, now: day < today ? `${today}T00:00` : now, timeZone };
+      const last = shownDays.get(day);
+      if (last && isSameInput(last.input, input)) return last.shown;
+      const shown = showDay(input);
+      shownDays.set(day, { input, shown });
+      return shown;
     })
     .filter(({ slots, asNeeded }) => slots.length > 0 || asNeeded.length > 0);
 }

@@ -6,7 +6,7 @@ import { useMedications } from '@/features/medications/MedicationsProvider';
 
 import { listenToOlderDoses } from './doses.repo';
 import { useDoses } from './DosesProvider';
-import { daysOfPart, type HistoryDay, type HistoryPart, newestPart, onlyMedication, partBefore, withRecent } from './history-days';
+import { daysOfPart, type HistoryPart, newestPart, onlyMedication, partBefore, type ShownDays, withRecent } from './history-days';
 import { gapOf } from './history-gap';
 import { type Doses, listenWhenReady } from './listen-when-ready';
 
@@ -75,16 +75,21 @@ export function useHistory(medicationId: string | null) {
     };
   }, [uid]);
 
-  // As partes antigas só mudam com os dados e na virada do dia; refazê-las a cada minuto travaria a tela.
-  const newest = useMemo(() => {
-    const [part] = parts;
-    return showPart(part?.list ? { ...part, list: withRecent(part.list, recent) } : part, medications, now, timeZone);
-  }, [parts, recent, medications, now, timeZone]);
-  const older = useMemo(
-    () => parts.slice(1).flatMap((part) => showPart(part, medications, `${today}T00:00`, timeZone)),
-    [parts, medications, today, timeZone],
+  const [shownDays] = useState<ShownDays>(() => new Map());
+  const days = useMemo(
+    () =>
+      medications === null
+        ? []
+        : parts.flatMap(({ from, to, list, hasFailed }, index) =>
+            list === null
+              ? []
+              : daysOfPart(
+                  { part: { from, to }, list: index === 0 ? withRecent(list, recent) : list, hasFailed, medications, now, timeZone },
+                  shownDays,
+                ),
+          ),
+    [parts, recent, medications, now, timeZone, shownDays],
   );
-  const days = useMemo(() => [...newest, ...older], [newest, older]);
 
   const last = parts[parts.length - 1];
   const isLoading = medications === null ? !haveMedicationsFailed : parts.some(({ list, hasFailed }) => list === null && !hasFailed);
@@ -120,9 +125,4 @@ export function useHistory(medicationId: string | null) {
     loadOlder: next === null ? null : loadOlder,
     retry: havePartsFailed ? retry : null,
   };
-}
-
-function showPart(part: LoadedPart | undefined, medications: ReturnType<typeof useMedications>['list'], now: string, timeZone: string): HistoryDay[] {
-  if (part === undefined || part.list === null || medications === null) return [];
-  return daysOfPart({ part, list: part.list, hasFailed: part.hasFailed, medications, now, timeZone });
 }

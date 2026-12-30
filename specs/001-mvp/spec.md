@@ -268,7 +268,7 @@ Só entrariam com nova spec, revisão de profissional de saúde e análise regul
 | RNF-04 | Nenhum dado de saúde em log ou serviço externo | Teste do logger; e2e sem requisição externa |
 | RNF-05 | Isolamento entre contas | Testes das rules |
 | RNF-06 | Uso normal de um usuário bem abaixo da cota diária do Spark | Contagem medida em T-705 |
-| RNF-07 | Salvar uma dose com um ano de histórico não trava a tela por mais de 0,5 s no emulador | Medição em T-803 |
+| RNF-07 | Salvar uma dose com um ano de histórico não trava a tela por mais de 0,5 s no emulador | Teste do Android com 2.912 doses (T-803, DEC-73) |
 | RNF-08 | Android 10 ou mais novo conferido no emulador; Web no Chromium | CI |
 | RNF-09 | O nome do app muda em um só lugar | Teste que procura o nome escrito à mão |
 
