@@ -195,14 +195,14 @@ No aparelho: Samsung SM-S731B com Android 17, 30/12/2026, com a permissão de al
 | Item | Emulador | Aparelho |
 |---|---|---|
 | (a) Fuso com o app fechado | Uma hora para leste: o aviso com data e o diário foram refeitos e tocaram na hora nova | Uma hora para leste: os dois foram refeitos em 0,1 s. O aviso com data tocou na hora nova, sem atraso. O diário foi cancelado 40 s antes da hora, pelo começo do teste seguinte |
-| (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | **Falta:** o aviso tocou, mas nenhum foi adiado |
+| (b) Dois adiados ao mesmo tempo | Os dois voltaram, cada um no seu horário, sem abrir o app | O botão adiou um aviso para 3 min depois, e o outro horário tocou na hora. **Falta ver o adiado voltar:** o diário foi compartilhado antes |
 | (c) 400 avisos | Aceitos em cerca de 2 s; refeitos na mudança de fuso em 0,3 s, depois da atualização e depois de reiniciar, em 0,8 s | Aceitos em 6,8 s. Refazer os 400 não foi medido |
 | (c) Perto de 500 | Exatamente 500 aceitos; ver 3.1 | Igual: o 501º foi recusado com erro, e a biblioteca o guardou |
 | (d) Filtro da dose já registrada | Filtrou o aviso com data, o diário e o repetido pela viagem para oeste; o aviso de controle tocou | Filtrou o aviso com data e o diário; o de controle tocou na hora. Viagem para oeste só no emulador |
 | (e) Sem `google-services.json` | O app compila, abre, agenda e avisa. O Firebase nativo só registra que não foi configurado | Igual: abre, agenda e avisa |
 | Horário que não existe | Ver 3.1 | Só no emulador |
 
-**O desenho está confirmado; falta adiar no aparelho.** O autor viu dois avisos no teste do fuso, mas o diário registra um só, às 11:22. O outro previsto era o das 11:23, já cancelado. A origem do segundo não foi identificada. O APK da prova fica no GitHub Actions até 27/01/2027; depois disso, a mesma branch gera outro.
+**O desenho está confirmado; falta ver um adiado voltar no aparelho.** O autor lembra de dois avisos iguais no teste do fuso, com um minuto entre eles. Eram dois mesmo os previstos, às 11:22 e às 11:23, mas o diário registra só o primeiro e o cancelamento do segundo antes da hora. Pelo código da biblioteca, um aviso cancelado não aparece. A diferença não foi explicada; a T-605 confere de novo. O APK da prova fica no GitHub Actions até 27/01/2027; depois disso, a mesma branch gera outro.
 
 **Consequência para a T-602:** agendar 400 avisos pelo JavaScript levou 6,8 s no aparelho, cerca de 17 ms cada. A agenda precisa ser aplicada por diferença (3.3), sem segurar a tela.
 
