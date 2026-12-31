@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Feedback } from '@/components/ui/Feedback';
 import { Text } from '@/components/ui/Text';
 import { useLocalNow } from '@/features/clock/useLocalNow';
-import { groupMedications } from '@/features/medications/medication-groups';
+import { hasFixedTimes } from '@/features/medications/medication-groups';
 import { useMedications } from '@/features/medications/MedicationsProvider';
 import { useReminders } from '@/features/reminders/RemindersProvider';
 import { useReminderControls } from '@/features/reminders/useReminderControls';
@@ -31,9 +31,7 @@ export function ReminderInvite() {
       />
     );
   }
-  if (preferences?.isOn !== null || list === null) return null;
-  const { inUse, upcoming } = groupMedications(list, now);
-  if (![...inUse, ...upcoming].some(({ use }) => use.stage !== 'unknown' && use.schedule.kind === 'fixed')) return null;
+  if (preferences?.isOn !== null || list === null || !hasFixedTimes(list, now)) return null;
 
   return (
     <Card>
