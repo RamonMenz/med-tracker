@@ -7,7 +7,7 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 ## Situação
 
 - O projeto segue **Spec-Driven Development (SDD)**: primeiro as especificações, depois o código.
-- As especificações do MVP foram **aprovadas**. O código está no começo: o app abre no Android e na Web e tem a entrada com o Google, a autorização de uso dos dados e a apresentação, ainda sem ligação com um projeto real do Firebase.
+- As especificações do MVP foram **aprovadas**. As telas e os lembretes estão no código e passam nos testes com emuladores. Falta ligar a um projeto real do Firebase e conferir no celular.
 - "med-tracker" é um nome provisório: o **nome comercial ainda não foi decidido**.
 
 ## Por onde ler
@@ -36,5 +36,7 @@ npm run check:firebase # confere o projeto Firebase de teste (tools/firebase-che
 ```
 
 O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).
+
+Para publicar a Web e instalar o APK de teste no celular, siga o [primeiro deploy](./docs/primeiro-deploy.md).
 
 Os alertas do `npm audit` estão explicados em [dependências](./docs/dependencias.md).
