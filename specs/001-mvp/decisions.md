@@ -90,6 +90,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-78 | A falta da permissão de alarmes aparece em Ajustes, como diz a RF-36, e na confirmação de quem acabou de ligar. O botão abre a tela do Android já neste app | A lista de todos os apps, como no Aferi: a pessoa teria de procurar o app nela |
 | DEC-79 | Sair ou excluir a conta apaga também a escolha dos lembretes, e o convite volta para quem entrar depois. Era o que o modelo de dados dizia; a T-602 não apagava | Manter ligado: os remédios de outra pessoa apareceriam na notificação sem ela ter escolhido |
 | DEC-80 | Na Web, depois de cadastrar, mudar, encerrar ou apagar um remédio, a lista e Hoje dizem que, no celular, os lembretes só mudam quando a pessoa abrir o app nele, até a pessoa tocar em "Entendi" | Mostrar sempre: viraria parte do fundo |
+| DEC-81 | A explicação da mudança de fuso aparece no alto de Hoje, no Android e na Web, até a pessoa tocar em "Entendi", e de novo só na próxima mudança, inclusive na volta. Não aparece se a hora continuou a mesma (São Paulo e Bahia, por exemplo), no horário de verão ou para quem não tem remédio com horário | Avisar a cada mudança de nome do fuso: diria que algo mudou sem nada ter mudado. Sumir sozinha depois de vista: quem abrisse o app com pressa não leria |
 
 ## 2. Decisões em aberto
 
