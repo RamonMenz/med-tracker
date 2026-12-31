@@ -14,7 +14,8 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório, com os três jobs: "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)".
 - [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.**
 - [ ] **T-004** 👤 Criar o projeto na Vercel, com as variáveis de cada ambiente.
-- [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02).
+- [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02). Só para produção: o APK de teste sai do GitHub (DEC-82).
+- [x] **T-006** 🤖 Preparar o primeiro deploy só pelo navegador: `vercel.json`, página da T-704 na prévia, APK de teste pelo GitHub e [passo a passo](../../docs/primeiro-deploy.md) (DEC-82 e DEC-83). *Pronto quando* a build da Vercel passa aqui com valores de mentira, e o GitHub compila e assina o APK de 64 bits.
 
 **Fase pronta quando:** as specs estão na `staging`, e os dois projetos Firebase existem.
 
@@ -42,7 +43,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 3 — Conta e consentimento
 
 - [x] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
-- [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do APK. *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
+- [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do [APK de teste](../../docs/primeiro-deploy.md). *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
 - [x] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. Textos aprovados pelo autor em 28/12/2026; o responsável e o contato ficam na A-09.
 - [x] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador, inclusive da cópia do aceite. A T-303 fez só a saída simples, para quem não autoriza. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
 - [x] **T-305** 🤖 Excluir a conta, com retomada e nova identificação, também para quem não aceita uma versão nova da política. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
@@ -86,7 +87,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-701** 🤖 Histórico por dia, em partes, com aviso de lista incompleta, ligado à tela do dia, com as doses "se necessário", a correção de registros de qualquer dia e a barra de abas (DEC-63 a DEC-66). *Pronto quando* RF-40 passa.
 - [x] **T-702** 🤖 Filtro por remédio (DEC-67 e DEC-68). *Pronto quando* RF-41 passa, inclusive para remédio encerrado.
 - [x] **T-703** 🤖 CSV na Web e no Android (DEC-69 a DEC-72). *Pronto quando* RF-42 passa, com nome de remédio que começa por `=`.
-- [ ] **T-704** 👤 Com a [página de conferência](../../tools/firebase-check/README.md) (`npm run check:firebase`), depois da T-003 e da T-205: conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. Conferir também que duas criações da mesma dose, enviadas ao mesmo tempo, resultam em uma aceita e uma recusada ([plano §2.3](./plan.md#23-escrita-e-falta-de-rede)). *Pronto quando* a lista abre sem erro, e a segunda criação é recusada.
+- [ ] **T-704** 👤 Com a [página de conferência](../../tools/firebase-check/README.md) (na prévia da Vercel ou com `npm run check:firebase`), depois da T-003 e da T-205: conferir a consulta por remédio no projeto de teste. O emulador não acusa índice faltando. Conferir também que duas criações da mesma dose, enviadas ao mesmo tempo, resultam em uma aceita e uma recusada ([plano §2.3](./plan.md#23-escrita-e-falta-de-rede)). *Pronto quando* a lista abre sem erro, e a segunda criação é recusada.
 - [ ] **T-705** 👤 Medir as leituras de um dia de uso. *Pronto quando* o número real substitui a estimativa do plano §8.
 
 **Fase pronta quando:** dá para levar o histórico a uma consulta.

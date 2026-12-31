@@ -5,7 +5,9 @@ Confere no Firebase real o que o emulador não prova (T-704):
 - o Histórico com o filtro de um remédio encontra o índice publicado;
 - a mesma dose criada em dois aparelhos **ao mesmo tempo**, 300 vezes, tem sempre um registro aceito e um recusado.
 
-Fica fora do app. Usa a sua conta Google, porque as regras não aceitam outro tipo de login.
+**Sem computador:** a prévia da Vercel já traz a página, em `/conferencia/index.html` ([passo a passo](../../docs/primeiro-deploy.md)). O que segue é para rodá-la no próprio computador.
+
+Fica fora do app e da produção. Usa a sua conta Google, porque as regras não aceitam outro tipo de login.
 
 ## Antes
 
