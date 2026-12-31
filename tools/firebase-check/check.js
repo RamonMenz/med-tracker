@@ -20,14 +20,14 @@ const element = (id) => document.getElementById(id);
 const say = (text) => { element('progress').textContent = text; };
 
 const HINTS = {
-  'auth/unauthorized-domain': 'Inclua `localhost` em Authentication > Settings > Authorized domains.',
+  'auth/unauthorized-domain': `Inclua ${location.hostname} em Authentication > Settings > Authorized domains.`,
   'auth/operation-not-allowed': 'Ative o Google em Authentication > Sign-in method.',
   'auth/configuration-not-found': 'Ative o Google em Authentication > Sign-in method.',
   'auth/popup-blocked': 'Permita janelas pop-up para esta página e tente de novo.',
   'auth/popup-closed-by-user': 'A janela do Google foi fechada. Tente de novo.',
   'auth/internal-error': 'O login do Google não abriu. Confira a internet e se algum bloqueador impede o site do Google.',
-  'auth/invalid-api-key': 'Confira a EXPO_PUBLIC_FIREBASE_API_KEY no .env.local.',
-  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Confira a EXPO_PUBLIC_FIREBASE_API_KEY no .env.local.',
+  'auth/invalid-api-key': 'Confira a EXPO_PUBLIC_FIREBASE_API_KEY, no .env.local ou na Vercel.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Confira a EXPO_PUBLIC_FIREBASE_API_KEY, no .env.local ou na Vercel.',
   'permission-denied': 'As regras do banco ainda não foram publicadas (T-205), ou a exclusão desta conta foi começada no app.',
   'failed-precondition': 'O índice ainda não existe ou não terminou de ser criado (T-205).',
   'not-found': 'O banco do Firestore ainda não foi criado (T-003).',
