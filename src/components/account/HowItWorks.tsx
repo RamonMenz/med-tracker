@@ -28,9 +28,12 @@ export function HowItWorks() {
 
   return TOPICS.map(({ icon: Icon, title, text }) => (
     <Card key={title}>
-      <View className="flex-row items-center gap-3">
-        <Icon size={24} color={primary} aria-hidden />
-        <Text variant="section" className="shrink">
+      {/* Com zoom de 200%, os dois não cabem lado a lado: o título desce para a linha de baixo. */}
+      <View className="flex-row flex-wrap items-center gap-3">
+        <View className="shrink-0">
+          <Icon size={24} color={primary} aria-hidden />
+        </View>
+        <Text variant="section" className="shrink grow basis-28">
           {title}
         </Text>
       </View>
