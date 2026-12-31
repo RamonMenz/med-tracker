@@ -25,6 +25,7 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 
 - o convite pede a permissão só depois do toque; negada, Hoje diz que nada vai tocar e leva a ela, pela pergunta ou pelas configurações do Android;
 - sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dada, passam a exatos;
+- mudar de fuso com o app aberto muda a hora da tela e dos avisos, e a explicação aparece uma vez;
 - sem os nomes, o aviso diz só a hora; desligados os lembretes, nada fica agendado;
 - a dose já registrada não avisa; de duas, o aviso cita só a que falta; apagar o registro devolve o aviso; registrar pelo app o tira da barra;
 - um aviso por horário, com todos os remédios; oito semanas sem abrir o app, o contínuo toca e o último com data pede para abrir;

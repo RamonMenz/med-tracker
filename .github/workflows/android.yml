@@ -11,6 +11,7 @@ on:
       - tools/emulators/**
       - src/services/firebase/**
       - src/features/account-deletion/**
+      - src/features/clock/**
       - src/features/auth/**
       - src/features/doses/**
       - src/features/export/**

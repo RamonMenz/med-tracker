@@ -667,6 +667,24 @@ test('Hoje: as doses por horário, as de ontem sem registro, sem internet, com z
     await capture('hoje-escuro');
     await page.emulateMedia({ colorScheme: 'light' });
 
+    // SEG-10 e B-03: da última vez, o aparelho estava noutro fuso. O texto aparece até a pessoa responder.
+    const moved = page.getByText(/^O fuso horário deste aparelho mudou\./);
+    assert.equal(await moved.count(), 0);
+    await page.evaluate(() => localStorage.setItem('known-time-zone', 'Pacific/Kiritimati'));
+    await page.reload();
+    await moved.waitFor();
+    await capture('fuso');
+    await page.setViewportSize({ width: 180, height: 370 });
+    assert.deepEqual(await measureProblems(page), []);
+    await capture('fuso-200');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByRole('button', { name: 'Entendi' }).click();
+    await moved.waitFor({ state: 'detached' });
+    await page.reload();
+    await slot('23:50').getByText('Prevista', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('known-time-zone')), timezoneId);
+    assert.equal(await moved.count(), 0);
+
     // O dia de ontem, também aberto direto no endereço.
     await page.getByRole('button', { name: 'Ver as doses de ontem' }).click();
     await page.reload();
