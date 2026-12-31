@@ -441,9 +441,8 @@ test('SEG-10 e B-03: mudar de fuso com o app aberto muda a hora da tela e dos av
   // A volta, com o app fechado.
   await openToday();
   await until('a explicação da volta', shows(MOVED));
+  // O app fica aberto: o teste seguinte muda a agenda.
   await tap('Entendi', isGone('Entendi'));
-  await sleep(2000);
-  await closeApp();
 });
 
 test('RF-31: um aviso por horário, com todos os remédios; sem abrir o app por 8 semanas, o contínuo toca e o último com data pede para abrir', async () => {
