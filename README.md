@@ -37,6 +37,6 @@ npm run check:firebase # confere o projeto Firebase de teste (tools/firebase-che
 
 O APK é compilado e testado num emulador, no GitHub: veja [teste no Android](./tools/e2e-android/README.md).
 
-Para publicar a Web e instalar o APK de teste no celular, siga o [primeiro deploy](./docs/primeiro-deploy.md).
+Para publicar em homologação (`staging`) e em produção (`main`), siga o [passo a passo pelo navegador](./docs/primeiro-deploy.md).
 
 Os alertas do `npm audit` estão explicados em [dependências](./docs/dependencias.md).

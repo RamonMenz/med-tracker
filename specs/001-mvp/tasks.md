@@ -12,7 +12,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [x] **T-001** 👤 Revisar e aprovar as specs neste PR.
 - [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório, com os três jobs: "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)".
-- [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.**
+- [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.** O de teste primeiro; o de produção, só depois da homologação (DEC-84).
 - [ ] **T-004** 👤 Criar o projeto na Vercel, com as variáveis de cada ambiente.
 - [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02). Só para produção: o APK de teste sai do GitHub (DEC-82).
 - [x] **T-006** 🤖 Preparar o primeiro deploy só pelo navegador: `vercel.json`, página da T-704 na prévia, APK de teste pelo GitHub e [passo a passo](../../docs/primeiro-deploy.md) (DEC-82 e DEC-83). *Pronto quando* a build da Vercel passa aqui com valores de mentira, e o GitHub compila e assina o APK de 64 bits.
@@ -99,7 +99,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-803** 🤖 Medir com um ano de histórico (RNF-07, DEC-73). *Pronto quando* o teste do Android com 2.912 doses passa.
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
 - [ ] **T-805** 👤 Decidir App Check (A-08), preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.
-- [ ] **T-806** 👤 Primeiro release (antes, 🤖 bloquear as [permissões que sobram](./plan.md#36-permissões-e-play-store)): `staging` → `main`, rules em produção, Web e APK.
+- [ ] **T-806** 👤 Primeiro release (antes, 🤖 bloquear as [permissões que sobram](./plan.md#36-permissões-e-play-store)): `staging` → `main`, rules em produção, Web e APK com a chave própria ([passo a passo](../../docs/primeiro-deploy.md)).
 - [ ] **T-807** 📱 Catorze dias de uso. *Pronto quando* o [critério de aceite](./spec.md#8-critério-de-aceite-do-mvp) foi preenchido.
 
 **Fase pronta quando:** o MVP foi aceito.
