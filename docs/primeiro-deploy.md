@@ -8,6 +8,7 @@
 | Web na Vercel | Prévia (Preview), fechada pelo seu login | Production, aberta a quem tiver o endereço |
 | Variáveis na Vercel | As cinco, marcadas só em **Preview** | As mesmas cinco, com outros valores, só em **Production** |
 | APK | GitHub, com a chave pública de teste | Com uma chave só sua. **Ainda não existe** (passo 13) |
+| No celular | "Teste med-tracker", pacote `com.ramonmenz.medtracker.teste` | "med-tracker", pacote `com.ramonmenz.medtracker` |
 | O que publica | Merge de um PR na `staging` | Merge do PR `staging` → `main` |
 
 Nada passa de um projeto Firebase para o outro: nem contas, nem remédios, nem regras.
@@ -77,7 +78,7 @@ Espere o estado mudar para **Ativado**. Leva alguns minutos; pode seguir enquant
 ### 1.7 App Android: para o login funcionar no celular
 
 1. **⚙ → Configurações do projeto → Geral → Adicionar app → Android**.
-2. Nome do pacote: `com.ramonmenz.medtracker`
+2. Nome do pacote: `com.ramonmenz.medtracker.teste`, com o **`.teste`** no fim
 3. Certificado SHA-1: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
 4. **Registrar app**. Pule o download do `google-services.json` e os passos seguintes: o app não os usa.
 
@@ -194,7 +195,7 @@ Confira no endereço de produção:
 
 **Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua, o lugar onde ela será gerada e guardada (T-005) e um PR que tire as permissões que sobram (T-806). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
 
-Os dois APKs usam o pacote `com.ramonmenz.medtracker`. Por isso, **não cabem juntos no mesmo celular**: para trocar um pelo outro, é preciso desinstalar, o que apaga o que ainda não foi enviado.
+Os dois apps cabem no mesmo celular, cada um com os próprios dados e lembretes (DEC-85). Para não receber avisos de mentira no dia a dia, desligue os lembretes do "Teste med-tracker" quando não estiver testando.
 
 # Depois do primeiro deploy
 

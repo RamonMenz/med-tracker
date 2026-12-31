@@ -94,6 +94,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-82 | O APK de teste sai do GitHub, a cada merge na `staging`, assinado com a chave padrão do Expo. A chave é pública: serve só para o projeto Firebase de teste | EAS, como no Aferi: pede uma primeira build pelo terminal, e o autor configura tudo pelo tablet ou celular. Fica para produção, com uma chave própria |
 | DEC-83 | A Vercel publica a `staging` como prévia, fechada por login da Vercel, e a `main` como produção. A página de conferência da T-704 vai junto só na prévia | Publicar a prévia aberta: ninguém além do autor precisa dela |
 | DEC-84 | Produção só é montada depois da homologação aprovada e da T-805. O release é o PR `staging` → `main`, com merge commit | Montar os dois ambientes de uma vez: as regras publicadas em produção ficariam velhas antes do primeiro uso, e a política ainda é um rascunho |
+| DEC-85 | O APK de homologação é outro app para o Android: pacote `com.ramonmenz.medtracker.teste`, nome com "Teste" na frente e link `medtracker-teste`. Pedido pelo autor em 31/12/2026 | O mesmo pacote nos dois: conferir uma versão nova exigiria desinstalar o app de uso diário |
 
 ## 2. Decisões em aberto
 
