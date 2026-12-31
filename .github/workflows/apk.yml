@@ -38,6 +38,9 @@ jobs:
       EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
       EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      # Outro pacote e outro nome: cabe no mesmo celular que o app de produção (DEC-85).
+      APP_VARIANT: teste
+      TEST_PACKAGE: com.ramonmenz.medtracker.teste
       # A chave padrão do Expo, que é pública: serve só para o projeto de teste (DEC-82).
       TEST_KEY_SHA1: 5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25
     steps:
@@ -98,17 +101,20 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/med-tracker-teste.apk"
 
-      # Com outra chave, o login com o Google falharia no aparelho, sem dizer o motivo.
-      - name: Conferir a assinatura
+      # Com outra chave ou outro pacote, o login com o Google falharia no aparelho, sem dizer o motivo.
+      - name: Conferir a assinatura e o pacote
         if: steps.config.outputs.ready == 'true'
         run: |
           signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           expected=$(echo "$TEST_KEY_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           "$signer" verify --print-certs "$RUNNER_TEMP/med-tracker-teste.apk" | grep -q "SHA-1 digest: $expected" || { echo "::error::O APK não foi assinado com a chave de teste"; exit 1; }
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump badging "$RUNNER_TEMP/med-tracker-teste.apk" > badging.txt
+          grep -q "^package: name='$TEST_PACKAGE' " badging.txt || { echo "::error::O APK não tem o pacote de teste"; exit 1; }
           {
             echo "### APK de teste pronto"
             echo "Baixe **med-tracker-teste.apk**, em *Artifacts*, abaixo. Vale por 30 dias e serve para celulares de 64 bits."
-            echo "SHA-1 para o Firebase: \`$TEST_KEY_SHA1\`"
+            echo "No Firebase: pacote \`$TEST_PACKAGE\`, SHA-1 \`$TEST_KEY_SHA1\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Sem zip: no celular, o arquivo já abre o instalador.

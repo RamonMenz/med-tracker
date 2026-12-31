@@ -62,3 +62,17 @@ test('o .env.example lista exatamente as variáveis exigidas, sem valores', () =
 test('o backup do Android está desligado', () => {
   expect(appConfig(context).android?.allowBackup).toBe(false);
 });
+
+test('o APK de homologação tem nome, link e pacote próprios, e o resto igual', () => {
+  const { extra, ...real } = appConfig(context);
+  setEnv({ ...allValues, APP_VARIANT: 'teste' });
+
+  expect(appConfig(context)).toEqual({
+    ...real,
+    extra,
+    name: `Teste ${appJson.expo.name}`,
+    scheme: 'medtracker-teste',
+    android: { ...appJson.expo.android, package: 'com.ramonmenz.medtracker.teste' },
+  });
+  expect(real.android?.package).toBe('com.ramonmenz.medtracker');
+});
