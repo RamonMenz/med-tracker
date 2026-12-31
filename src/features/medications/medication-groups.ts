@@ -24,3 +24,9 @@ export function groupMedications({ medications, schedules }: MedicationsList, no
   }
   return groups;
 }
+
+/** Se algum remédio, em uso ou que ainda vai começar, tem horário. */
+export function hasFixedTimes(list: MedicationsList, now: LocalDateTime): boolean {
+  const { inUse, upcoming } = groupMedications(list, now);
+  return [...inUse, ...upcoming].some(({ use }) => use.stage !== 'unknown' && use.schedule.kind === 'fixed');
+}

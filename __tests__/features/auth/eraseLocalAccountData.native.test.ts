@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { eraseLocalAccountData } from '@/features/auth/eraseLocalAccountData';
+import { KNOWN_TIME_ZONE_KEY } from '@/features/clock/known-time-zone.storage';
 import { clearDeviceReminders } from '@/features/reminders/device-reminders';
 import { REMINDER_PREFERENCES_KEY } from '@/features/reminders/reminder-preferences.storage';
 import { clearSavedCsv } from '@/lib/file';
@@ -16,6 +17,7 @@ beforeEach(async () => {
     ['tema-de-teste', 'dark'],
     // Quem entrar depois escolhe por si.
     [REMINDER_PREFERENCES_KEY, '{}'],
+    [KNOWN_TIME_ZONE_KEY, 'America/Sao_Paulo'],
   ]);
 });
 

@@ -70,13 +70,16 @@ async function openToday() {
   await until('Hoje', shows(HOME), { timeout: 90_000 });
 }
 
+/** Horas de diferença para o UTC. Nos nomes deste grupo, o sinal é o contrário. */
+const zoneAt = (offset) => `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+const NOON_OFFSET = 12 - new Date().getUTCHours();
+
 before(async () => {
   await installApp(APK, { hasPermissions: false });
   prepareClock();
   realTime();
   // Meio-dia no aparelho: longe da virada do dia, com a hora certa para o servidor.
-  const offset = 12 - new Date().getUTCHours();
-  setZone(`Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`);
+  setZone(zoneAt(NOON_OFFSET));
 });
 
 afterEach((context) => {
@@ -403,6 +406,43 @@ test('lista que ainda não carregou não apaga avisos: sem internet, com a cópi
   await until('a internet voltou', shows('RemedioC'), { timeout: 120_000, act: scrollDown });
   await sleep(3000);
   assert.deepEqual(localAlarms(), planned);
+});
+
+test('SEG-10 e B-03: mudar de fuso com o app aberto muda a hora da tela e dos avisos, e a explicação aparece uma vez', async () => {
+  const MOVED = /^O fuso horário deste aparelho mudou\./;
+  await openToday();
+  await sleep(3000);
+  assert.ok(isGone(MOVED)(readScreen()));
+  const before = processId();
+  await goHome();
+  try {
+    setZone(zoneAt(NOON_OFFSET + 1));
+    const slot = slotIn(3);
+    await seedSchedule('D', [slot]);
+    shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
+    await until('a explicação', shows(MOVED));
+    await sleep(2000);
+    capture('mudanca-de-fuso');
+    assert.equal(processId(), before, 'o app continuou no mesmo processo');
+    await waitUntil('o aviso na hora daqui', () => todayAlarms().includes(slot));
+    await tap('Entendi', isGone('Entendi'));
+    // A hora do registro também é a daqui.
+    await take('D', slot);
+    const times = [0, -1, -2].map((minutes) => slotIn(minutes));
+    assert.ok(times.some((time) => shows(`Tomada às ${time}`)(readScreen())), `nenhuma dose tomada às ${times.join(' ou ')}`);
+    await closeApp();
+    await openToday();
+    await sleep(3000);
+    assert.ok(isGone(MOVED)(readScreen()), 'uma vez só');
+    await closeApp();
+  } finally {
+    setZone(zoneAt(NOON_OFFSET));
+  }
+  // A volta, com o app fechado.
+  await openToday();
+  await until('a explicação da volta', shows(MOVED));
+  // O app fica aberto: o teste seguinte muda a agenda.
+  await tap('Entendi', isGone('Entendi'));
 });
 
 test('RF-31: um aviso por horário, com todos os remédios; sem abrir o app por 8 semanas, o contínuo toca e o último com data pede para abrir', async () => {
