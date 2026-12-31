@@ -169,7 +169,7 @@ Tudo em `src/lib/firestore-paths.ts`, como no Aferi. Nenhum outro arquivo monta 
 
 O índice composto está em [`firestore.indexes.json`](../../firestore.indexes.json).
 
-O emulador não acusa índice composto faltando. Um teste compara a consulta com o arquivo do índice, mas não substitui o servidor de verdade. A consulta por remédio precisa ser conferida no projeto Firebase de teste (T-704).
+O emulador não acusa índice composto faltando. Um teste compara a consulta com o arquivo do índice, mas não substitui o servidor de verdade. A consulta por remédio foi conferida no projeto Firebase de teste em 31/12/2026 (T-704). O projeto de produção precisa do mesmo índice.
 
 ## 7. Security Rules
 

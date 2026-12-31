@@ -112,14 +112,14 @@ Daqui em diante, cada merge na `staging` atualiza os dois. Se só mudaram textos
 ## 6. Conferir a Web
 
 1. Abra o endereço `git-staging`, no mesmo navegador em que você entrou na Vercel.
-2. Entre com o Google, autorize, cadastre um remédio e registre uma dose.
-3. Em **Histórico**, filtre por esse remédio. A lista precisa abrir sem dizer que pode estar incompleta.
+2. Entre com o Google, autorize, cadastre **dois** remédios e registre uma dose de cada. Com um só, o Histórico não mostra o filtro (DEC-67).
+3. Em **Histórico**, toque em **Todos os remédios**, no alto, e escolha um deles. A lista precisa abrir só com ele, sem dizer que pode estar incompleta.
 
 ## 7. Conferir o banco (T-704)
 
 1. Abra o mesmo endereço, com `/conferencia/index.html` no fim.
 2. Confira que o nome é o do projeto de **teste**, toque em **Entrar com o Google e conferir** e deixe a aba à vista até o fim. Leva alguns minutos.
-3. Faça **três vezes** e copie os resultados. Eles não têm conta, e-mail nem nome do projeto.
+3. Faça **três vezes**, copiando o resultado **a cada vez**: o seguinte apaga o anterior da tela. Eles não têm conta, e-mail nem nome do projeto.
 
 ## 8. Instalar no celular (T-302)
 
@@ -188,7 +188,7 @@ Confira no endereço de produção:
 - Abre numa aba anônima, sem pedir o login da Vercel.
 - O login funciona, e o remédio de mentira da homologação **não** aparece.
 - A política de privacidade não diz "Rascunho".
-- Um remédio, uma dose e o filtro do Histórico funcionam.
+- Dois remédios, uma dose de cada e o filtro do Histórico funcionam.
 - `/conferencia/index.html` dá **404**: essa página só existe na homologação.
 
 ## 13. APK de produção
