@@ -45,6 +45,8 @@ export function readScreen() {
         package: attribute('package'),
         left, top, right, bottom,
         isField: attribute('class') === 'android.widget.EditText',
+        // Pelo papel, e não pela classe: ela muda de uma tela do Android para outra.
+        isCheckable: attribute('checkable') === 'true',
         isFocused: attribute('focused') === 'true',
         isTouchable: attribute('clickable') === 'true',
         isChecked: attribute('checked') === 'true',
@@ -143,6 +145,16 @@ export function tap(target, isDone, { timeout = 90_000, repeatAfter = 10_000 } =
 
 /** Marca uma opção ou caixa e espera ela constar como marcada: com o emulador lento, o Android às vezes perde o toque. */
 export const mark = (target) => tap(target, (screen) => pick(screen, target).some(({ isChecked }) => isChecked));
+
+/** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. */
+export async function find(label) {
+  const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
+  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
+}
+export async function findInSettings(label) {
+  await tap('Ajustes', shows('Lembretes'));
+  await find(label);
+}
 
 /** Toca num campo até o teclado abrir. */
 export const focus = (label) => tap(label, () => keyboardTop() !== null);

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { MedicationCard } from '@/components/med/MedicationCard';
 import { RefusalNotice } from '@/components/med/RefusalNotice';
+import { ReminderNotices } from '@/components/reminders/ReminderNotices';
 import { Button } from '@/components/ui/Button';
 import { Feedback } from '@/components/ui/Feedback';
 import { Screen } from '@/components/ui/Screen';
@@ -30,6 +31,7 @@ export default function MedicationsRoute() {
     <Screen isTab>
       <Text variant="title">Remédios</Text>
       <RefusalNotice />
+      <ReminderNotices />
       {hasFailed ? (
         <Feedback tone="notice" message="Não foi possível ler seus remédios. Verifique a conexão e abra o app de novo." />
       ) : null}

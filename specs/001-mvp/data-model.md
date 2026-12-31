@@ -119,7 +119,7 @@ Ficam no armazenamento local, não no Firestore. O lembrete é local, e a permis
 |---|---|---|
 | Gravações não confirmadas (Android) | Até o servidor confirmar | Confirmar, sair ou excluir a conta |
 | Cópia da agenda e das doses já vistas (Android) | Sempre | Sair ou excluir a conta |
-| Lembretes ligados, nome na notificação | Sempre | Sair ou excluir a conta |
+| Resposta ao convite dos lembretes, nome na notificação | Da primeira resposta em diante | Sair ou excluir a conta |
 | Conta e versão da política aceita, depois de o servidor confirmar | Do aceite em diante. Sem ela, o app não abriria sem internet | Sair ou excluir a conta |
 | Tema e "apresentação já vista" | Sempre | Não são dados da conta |
 

@@ -34,14 +34,18 @@ export function trayTexts() {
 /** Os identificadores. */
 export const tray = () => [...trayTexts().keys()].sort();
 
-/** Instantes dos alarmes que o Android tem de fato, em ordem. */
-export function alarms() {
+/** Os alarmes que o Android tem de fato, em ordem: o instante de cada um e se é exato. */
+export function readAlarms() {
   const found = new Map();
   for (const block of shell('dumpsys', 'alarm').split(/(?=Alarm\{)/)) {
     const [, id, when] = new RegExp(`^Alarm\\{(\\w+) [^}]*(?:origWhen|when) (\\d+) [^}]*${PACKAGE.replaceAll('.', '\\.')}\\}`).exec(block) ?? [];
     if (when && /tag=.*NOTIFICATION_EVENT/.test(block)) found.set(id, { when: Number(when), isExact: /\bwindow=0\b/.test(block) });
   }
-  const all = [...found.values()].sort((a, b) => a.when - b.when);
+  return [...found.values()].sort((a, b) => a.when - b.when);
+}
+/** Os instantes. */
+export function alarms() {
+  const all = readAlarms();
   assert.ok(all.every(({ isExact }) => isExact), 'todos os alarmes são exatos');
   return all.map(({ when }) => when);
 }
@@ -71,15 +75,15 @@ export async function advanceTo(when) {
   await sleep(6000);
 }
 
-/** Do zero, com as duas permissões dadas. */
-export async function installApp(apk) {
+/** Do zero. Sem as permissões, é como numa instalação nova. */
+export async function installApp(apk, { hasPermissions = true } = {}) {
   assert.ok(apk, 'defina E2E_APK com o caminho do APK');
   mkdirSync(EVIDENCE, { recursive: true });
   await becomeRoot();
   adb('install', '-r', apk);
   shell('pm', 'clear', PACKAGE);
-  shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
-  shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow');
+  shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', hasPermissions ? 'allow' : 'default');
+  if (hasPermissions) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
 }
 
 /** O relógio e o fuso passam a ser do teste. */

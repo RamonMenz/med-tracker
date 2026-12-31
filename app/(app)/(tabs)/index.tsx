@@ -8,6 +8,7 @@ import { DoubtNotice } from '@/components/med/DoubtNotice';
 import { RefusalNotice } from '@/components/med/RefusalNotice';
 import { SlotGroup } from '@/components/med/SlotGroup';
 import { YesterdayNotice } from '@/components/med/YesterdayNotice';
+import { ReminderNotices } from '@/components/reminders/ReminderNotices';
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
@@ -41,6 +42,7 @@ export default function TodayRoute() {
         <Text>{describeDay(today)}</Text>
       </View>
       <RefusalNotice />
+      <ReminderNotices />
       {list === null && !hasFailed ? <Text accessibilityLiveRegion="polite">Carregando…</Text> : null}
       {slots?.map((slot) => <SlotGroup key={slot.slotTime} {...slot} />)}
       {isSure && list.medications.length === 0 ? (

@@ -18,6 +18,7 @@ on:
       - src/features/offline/**
       - src/features/privacy/**
       - src/features/reminders/**
+      - src/components/reminders/**
       - app/(app)/_layout.tsx
       - app/(app)/slot/**
       - src/domain/reminder-plan.ts

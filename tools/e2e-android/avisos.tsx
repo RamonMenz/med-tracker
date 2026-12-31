@@ -16,7 +16,7 @@ type Order = {
   fill?: { total: number; from: string };
   /** Sem ela, o que já está registrado no aparelho continua. */
   doneSlots?: Slot[];
-  /** Liga os lembretes de verdade, que a T-604 porá em Ajustes. Vale quando o app for aberto de novo. */
+  /** Liga os lembretes de verdade, sem passar por Ajustes. Vale quando o app for aberto de novo. */
   preferences?: ReminderPreferences;
 };
 

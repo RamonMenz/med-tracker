@@ -65,7 +65,7 @@ it('tudo: uma linha por dose até agora, da mais antiga para a mais nova', async
     "28/12/2026;08:00;'=Remédio A;'1/2;Sem registro;;;",
     '',
   ]);
-  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Tudo' })).toBeNull();
 });
 
 it('os dias escolhidos: diz o que falta antes de ler, e os dois dias vêm inteiros', async () => {
@@ -174,7 +174,7 @@ it('se o arquivo falhar, diz isso sem mostrar o erro, e dá para tentar de novo'
   await userEvent.press(button('Exportar'));
   await answerOlder(NEWEST, doses(TAKEN));
   expect(saved()).toHaveLength(2);
-  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Tudo' })).toBeNull();
 });
 
 it('trocar de conta no meio da leitura não gera arquivo; as cópias que sobraram saem ao abrir o app', async () => {

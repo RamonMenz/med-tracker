@@ -1,6 +1,7 @@
 import { eraseAccountData } from '@/features/offline/account-data.storage';
 import { eraseAcceptedConsent } from '@/features/privacy/accepted-consent.storage';
 import { clearDeviceReminders } from '@/features/reminders/device-reminders';
+import { eraseReminderPreferences } from '@/features/reminders/reminder-preferences.storage';
 import { clearSavedCsv } from '@/lib/file';
 import { replaceFirestore } from '@/services/firebase';
 
@@ -8,6 +9,7 @@ import { replaceFirestore } from '@/services/firebase';
 export async function eraseLocalAccountData(): Promise<void> {
   // Primeiro: é o que continuaria aparecendo na tela depois de a conta sair.
   await clearDeviceReminders();
+  await eraseReminderPreferences();
   await replaceFirestore({ eraseLocalCopy: true });
   // Depois de encerrar o banco: nada mais chega para ser guardado.
   await eraseAccountData();

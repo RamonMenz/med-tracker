@@ -3,17 +3,18 @@ import { z } from 'zod';
 
 import { logError } from '@/lib/logger';
 
-/** Vale por aparelho: não é dado da conta, e sair ou excluir a conta não a apaga (DEC-21). */
+/** Vale por aparelho, e não por conta (DEC-21). Some ao sair: quem entrar depois escolhe por si. */
 export const REMINDER_PREFERENCES_KEY = 'reminder-preferences';
 
 const preferencesSchema = z.object({
-  isOn: z.boolean(),
+  /** `null`: a pessoa ainda não respondeu ao convite. */
+  isOn: z.boolean().nullable(),
   /** Nome e quantidade no aviso (RF-35). */
   showsMedications: z.boolean(),
 });
 export type ReminderPreferences = z.infer<typeof preferencesSchema>;
 
-const INITIAL: ReminderPreferences = { isOn: false, showsMedications: true };
+const INITIAL: ReminderPreferences = { isOn: null, showsMedications: true };
 
 /** `null` se não puder ser lida: não é o mesmo que lembretes desligados, e os avisos ficam como estão. */
 export async function readReminderPreferences(): Promise<ReminderPreferences | null> {
@@ -30,3 +31,5 @@ export async function readReminderPreferences(): Promise<ReminderPreferences | n
 export async function writeReminderPreferences(preferences: ReminderPreferences): Promise<void> {
   await AsyncStorage.setItem(REMINDER_PREFERENCES_KEY, JSON.stringify(preferences));
 }
+
+export const eraseReminderPreferences = (): Promise<void> => AsyncStorage.removeItem(REMINDER_PREFERENCES_KEY);

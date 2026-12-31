@@ -7,11 +7,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, saveLog, SCHEME, setClock, setZone, tray,
+  advanceTo, alarms, capture, closeApp, HOUR, installApp, local, localAlarms, MINUTE, now, PACKAGE, prepareClock, readAlarms, saveLog, SCHEME, setClock, setZone, tray,
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
-  adb, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, setAirplaneMode, shell, shows, sleep, tap, until,
+  adb, findInSettings, find, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
 const APK = process.env.E2E_APK;
@@ -19,6 +19,13 @@ const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(
 const HOME = /^(domingo|segunda|terça|quarta|quinta|sexta|sábado), \d\d\/\d\d\/\d{4}$/;
 const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
 const DAY = 24 * HOUR;
+const SETTINGS = 'com.android.settings';
+const REMINDERS_ON = 'Lembretes neste celular';
+const NAMES = 'Mostrar os remédios na notificação';
+// O texto dentro da chave tem o mesmo nome dela, e nunca consta como marcado.
+const findSwitch = (screen, label) => pick(screen, label).find(({ isCheckable }) => isCheckable);
+const isOn = (label) => (screen) => findSwitch(screen, label)?.isChecked === true;
+const isOff = (label) => (screen) => findSwitch(screen, label)?.isChecked === false;
 
 /** Numa tarefa nova: a que começou por um link reabriria nele. */
 const openApp = () => shell('am', 'start', '-W', '--activity-clear-task', '-n', `${PACKAGE}/.MainActivity`);
@@ -54,11 +61,6 @@ async function seedSchedule(id, times, { weekdays = null, endDate = null } = {})
   });
 }
 
-/** O botão inteiro à vista: tocar numa beirada só rolaria a tela. */
-async function find(label) {
-  const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
-}
 async function take(id, time) {
   await find(`Tomei, Remedio${id}, ${time}`);
   await tap(`Tomei, Remedio${id}, ${time}`, shows(`Corrigir, Remedio${id}, ${time}`));
@@ -69,7 +71,7 @@ async function openToday() {
 }
 
 before(async () => {
-  await installApp(APK);
+  await installApp(APK, { hasPermissions: false });
   prepareClock();
   realTime();
   // Meio-dia no aparelho: longe da virada do dia, com a hora certa para o servidor.
@@ -89,7 +91,7 @@ after(() => {
   shell('pm', 'clear', PACKAGE);
 });
 
-test('entrar e ligar os lembretes', async () => {
+test('entrar', async () => {
   const signIn = 'Entrar com o Google';
   openApp();
   // O primeiro toque usa o login de verdade, que aqui falha (tools/emulators/google.native.ts).
@@ -105,12 +107,95 @@ test('entrar e ligar os lembretes', async () => {
   const response = await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } });
   uid = (await response.json()).documents[0].name.split('/').at(-1);
 
-  // Com o processo vivo e a tela recriada, o link não chegaria ao app.
-  await closeApp();
-  const order = encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }));
-  shell('am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.VIEW', '-d', quote(`${SCHEME}:///avisos?order=${order}`), PACKAGE);
-  await until('os lembretes ligados', shows(/^Pronto ligar, alarmes exatos: sim/));
+  assert.ok(!shows(INVITE)(readScreen()), 'sem remédio, não há convite');
+});
+
+const INVITE = 'Quer receber lembretes?';
+const BLOCKED = 'Os lembretes não vão tocar: as notificações deste app estão bloqueadas no celular.';
+const LATE = 'Os lembretes podem atrasar: falta permitir alarmes e lembretes no Android.';
+const DENY = /^Don.t allow$/i;
+const ALLOW = /^Allow$/i;
+/** Liga a primeira chave da tela do Android, que deve ser a deste app. */
+async function turnOnInSettings() {
+  const theSwitch = (screen) => screen.find(({ isCheckable }) => isCheckable);
+  const screen = await until('a chave, na tela deste app', (elements) => theSwitch(elements)?.isChecked === false && shows(/med-tracker/)(elements));
+  press(theSwitch(screen));
+  await until('a chave ligada', (elements) => theSwitch(elements)?.isChecked === true);
+}
+/** A pergunta do Android sobre as notificações. */
+const isAsking = (screen) => shows(ALLOW)(screen) && shows(DENY)(screen);
+
+test('RF-30 e RF-36: o convite pede a permissão só depois do toque; negada, Hoje diz e leva a ela', async () => {
   for (const id of ['A', 'B', 'C', 'D']) await seedMedication(id);
+  await seedSchedule('A', ['23:00']);
+  await until('o convite', shows(INVITE));
+  await sleep(2000);
+  capture('convite');
+  assert.ok(!isAsking(readScreen()), 'o Android só pergunta depois do toque');
+  assert.deepEqual(readAlarms(), []);
+
+  await tap('Ligar lembretes', isAsking);
+  capture('permissao-do-android');
+  await tap(DENY, shows(BLOCKED));
+  capture('bloqueados');
+  assert.ok(!shows(INVITE)(readScreen()));
+
+  // Negada de novo, o Android não pergunta mais: o botão passa a abrir as configurações dele.
+  await tap('Permitir notificações', isAsking);
+  await tap(DENY, (screen) => shows(BLOCKED)(screen) && !isAsking(screen));
+  await tap('Permitir notificações', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
+  await sleep(2000);
+  capture('configuracoes-de-notificacoes');
+  report(readScreen().flatMap(({ names }) => names).join(' | '));
+  await turnOnInSettings();
+  await sleep(1500);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('de volta a Hoje, sem o aviso', (screen) => shows(HOME)(screen) && !shows(BLOCKED)(screen));
+});
+
+test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dada, passam a exatos', async () => {
+  await waitUntil('o aviso agendado, sem hora exata', () => readAlarms().length === 1 && !readAlarms()[0].isExact);
+  await tap('Ajustes', shows('Lembretes neste celular'));
+  await until('o motivo do atraso', shows(LATE), { act: scrollDown });
+  capture('ajustes-podem-atrasar');
+  await find('Permitir alarmes');
+  await tap('Permitir alarmes', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
+  await sleep(2000);
+  capture('configuracoes-de-alarmes');
+  await turnOnInSettings();
+  await sleep(1500);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('de volta a Ajustes, sem o aviso', (screen) => shows(REMINDERS_ON)(screen) && !shows(LATE)(screen), { act: scrollUp });
+  await waitUntil('agora com hora exata', () => readAlarms().map(({ when, isExact }) => `${local(when).slice(11)} ${isExact}`).join() === '23:00 true');
+});
+
+test('RF-35: com os nomes desligados, o aviso diz só a hora; desligados os lembretes, nada fica agendado', async () => {
+  const slot = slotIn(5);
+  await seedSchedule('A', [slot]);
+  await waitUntil('o horário novo', () => todayAlarms().join() === slot);
+  await tap(NAMES, isOff(NAMES));
+  await sleep(3000);
+  await advanceTo(alarms()[0]);
+  await waitUntil('tocou', () => tray().join() === `daily-${slot}`);
+  assert.deepEqual([...trayTexts().values()], [null]);
+  shell('cmd', 'statusbar', 'expand-notifications');
+  await sleep(2000);
+  capture('aviso-sem-nome');
+  assert.ok(shows(`Hora do remédio: ${slot}`)(readScreen()));
+  shell('cmd', 'statusbar', 'collapse');
+  await sleep(1500);
+  realTime();
+
+  await tap(REMINDERS_ON, isOff(REMINDERS_ON));
+  await waitUntil('nada na agenda nem na barra', () => alarms().length === 0 && tray().length === 0);
+  await tap('Hoje', shows(HOME));
+  await sleep(3000);
+  assert.ok(isGone(INVITE)(readScreen()), 'o convite não volta');
+  await tap('Ajustes', shows(REMINDERS_ON));
+  await tap(REMINDERS_ON, isOn(REMINDERS_ON));
+  await tap(NAMES, isOn(NAMES));
+  await waitUntil('a agenda de volta', () => todayAlarms().length <= 1 && alarms().length === 1);
+  await sleep(3000);
   await closeApp();
 });
 
@@ -352,7 +437,7 @@ test('sair da conta tira os avisos da agenda e da barra', async () => {
   assert.ok(tray().length > 0);
   await openToday();
   await waitUntil('a agenda de volta', () => alarms().length >= 9);
-  await tap('Ajustes', shows('Sair da conta'));
+  await findInSettings('Sair da conta');
   await tap('Sair da conta', shows('Entrar com o Google'));
   await waitUntil('nenhum aviso', () => alarms().length === 0 && tray().length === 0);
 });

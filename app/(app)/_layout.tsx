@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 
 import { DosesProvider } from '@/features/doses/DosesProvider';
 import { MedicationsProvider } from '@/features/medications/MedicationsProvider';
-import { ReminderSchedule } from '@/features/reminders/ReminderSchedule';
+import { RemindersProvider } from '@/features/reminders/RemindersProvider';
 import { useOpenTappedReminder } from '@/features/reminders/useOpenTappedReminder';
 import { usePalette } from '@/theme/useColorScheme';
 
@@ -13,8 +13,9 @@ export default function AppLayout() {
   return (
     <MedicationsProvider>
       <DosesProvider>
-        <ReminderSchedule />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: usePalette().bg } }} />
+        <RemindersProvider>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: usePalette().bg } }} />
+        </RemindersProvider>
       </DosesProvider>
     </MedicationsProvider>
   );

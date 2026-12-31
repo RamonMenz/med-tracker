@@ -5,14 +5,12 @@ import { z } from 'zod';
 import { slotDayOf } from '@/domain/reminder-plan';
 import { readTimeZone } from '@/features/clock/useLocalNow';
 
-import { canScheduleExactAlarms, rebuildAlarms, setDoneSlots, SNOOZE_ACTION, SNOOZED_PREFIX } from './med-reminders';
+import { canScheduleExactAlarms, rebuildAlarms, setDoneSlots, SNOOZED_PREFIX } from './med-reminders';
+import { CATEGORY, CHANNEL, prepareChannel } from './reminder-channel';
 import type { ReminderContent } from './reminder-content';
 import type { DeviceReminder, ReminderData, ReminderSync, TappedReminder } from './reminder-sync';
 
 export const HAS_REMINDERS = true;
-
-const CHANNEL = 'reminders';
-const CATEGORY = 'reminder';
 
 // Sem isto, o aviso que chega com o app aberto não aparece.
 Notifications.setNotificationHandler({
@@ -33,19 +31,6 @@ function enqueue(change: () => Promise<void>): Promise<void> {
   const result = queue.then(change);
   queue = result.catch(() => undefined);
   return result;
-}
-
-let isPrepared = false;
-async function prepare(): Promise<void> {
-  if (isPrepared) return;
-  await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: 'Lembretes de remédios',
-    importance: Notifications.AndroidImportance.HIGH,
-  });
-  await Notifications.setNotificationCategoryAsync(CATEGORY, [
-    { identifier: SNOOZE_ACTION, buttonTitle: 'Lembrar em 15 min', options: { opensAppToForeground: false } },
-  ]);
-  isPrepared = true;
 }
 
 /** A permissão com que os alarmes foram entregues ao Android. `null`: ainda não foram, desde que o app abriu. */
@@ -82,7 +67,7 @@ const isScheduled = (request: Notifications.NotificationRequest | undefined, { c
 /** Troca só o que mudou: agendar os 400 levou quase 7 s num celular (T-106). */
 async function applySync({ uid, reminders, missingAt }: ReminderSync, isLatest: () => boolean): Promise<void> {
   if (!isLatest()) return;
-  await prepare();
+  await prepareChannel();
   await restoreAlarms();
   const wanted = new Set(reminders.map(({ id }) => id));
   const now = Date.now();

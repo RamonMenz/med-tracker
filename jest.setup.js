@@ -65,3 +65,11 @@ jest.mock('./src/features/reminders/device-reminders', () => ({
   useTappedReminder: jest.fn(() => null),
   forgetTappedReminder: jest.fn(),
 }));
+
+// As permissões do Android. A versão de verdade é testada em __tests__/features/reminders.
+jest.mock('./src/features/reminders/reminder-access', () => ({
+  readReminderAccess: jest.fn(async () => ({ isBlocked: false, canBeLate: false })),
+  askToNotify: jest.fn(async () => true),
+  allowNotifications: jest.fn(async () => undefined),
+  allowExactAlarms: jest.fn(async () => undefined),
+}));

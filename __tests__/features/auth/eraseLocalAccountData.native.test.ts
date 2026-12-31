@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { eraseLocalAccountData } from '@/features/auth/eraseLocalAccountData';
 import { clearDeviceReminders } from '@/features/reminders/device-reminders';
+import { REMINDER_PREFERENCES_KEY } from '@/features/reminders/reminder-preferences.storage';
 import { clearSavedCsv } from '@/lib/file';
 import { replaceFirestore } from '@/services/firebase';
 
@@ -13,6 +14,8 @@ beforeEach(async () => {
     ['account/pessoa/unsent/1', '[]'],
     ['account/pessoa/confirmed/medications', '[]'],
     ['tema-de-teste', 'dark'],
+    // Quem entrar depois escolhe por si.
+    [REMINDER_PREFERENCES_KEY, '{}'],
   ]);
 });
 
