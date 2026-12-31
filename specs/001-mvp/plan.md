@@ -85,7 +85,7 @@ Base: `bp-tracker/src/features/readings/reading-outbox.ts`, `useResumeInterrupte
 - Na Web, a DEC-47 não vale: o que esperasse se perderia ao fechar a página. Corrigir ou desfazer sem internet vale sobre o registro que outro aparelho fez nesse meio-tempo.
 - Na Web, uma gravação recusada depois de recarregar a página some sem aviso: o SDK não informa.
 
-**A conferir no Firebase real (T-704):** quando duas criações da mesma dose chegam ao mesmo tempo, o emulador às vezes aceita as duas, e fica a última (17 de 300 tentativas em 29/12/2026). As rules proíbem isso. O teste ao acaso evita esse caso fazendo um aparelho enviar por vez. A conferência é a de [`tools/firebase-check`](../../tools/firebase-check/README.md).
+**Conferido no Firebase real (T-704), em 31/12/2026:** de 300 criações da mesma dose enviadas ao mesmo tempo por dois aparelhos, 300 tiveram uma aceita e uma recusada, e ficou no banco a aceita. Um aparelho venceu 198 vezes, e o outro, 102: os pedidos chegaram mesmo juntos. No emulador, às vezes as duas são aceitas (17 de 300 em 29/12/2026), embora as rules proíbam. Por isso o teste ao acaso faz um aparelho enviar por vez. A conferência é a de [`tools/firebase-check`](../../tools/firebase-check/README.md).
 
 Apagar um remédio e excluir a conta **exigem internet**, porque o app precisa do servidor para achar todos os registros. Sem ela, o app diz isso e não começa.
 
