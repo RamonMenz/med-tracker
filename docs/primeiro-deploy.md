@@ -1,12 +1,24 @@
-# Primeiro deploy, só pelo navegador
+# Homologação e produção, só pelo navegador
 
-Leva o app ao **ambiente de teste**: a Web na Vercel e o APK no celular, falando com um projeto Firebase de teste. Produção vem depois (T-806).
+| | Homologação (nas specs, "teste") | Produção |
+|---|---|---|
+| Para quê | Conferir cada mudança, com dados de mentira | Uso de verdade |
+| Branch | `staging` | `main` |
+| Projeto Firebase | `med-tracker-teste` | `med-tracker-producao` |
+| Web na Vercel | Prévia (Preview), fechada pelo seu login | Production, aberta a quem tiver o endereço |
+| Variáveis na Vercel | As cinco, marcadas só em **Preview** | As mesmas cinco, com outros valores, só em **Production** |
+| APK | GitHub, com a chave pública de teste | Com uma chave só sua. **Ainda não existe** (passo 13) |
+| O que publica | Merge de um PR na `staging` | Merge do PR `staging` → `main` |
+
+Nada passa de um projeto Firebase para o outro: nem contas, nem remédios, nem regras.
+
+**Faça a Parte 1 agora e a Parte 2 só depois que a homologação estiver aprovada** (DEC-84). Montar produção antes não adianta nada: as regras mudariam até lá, e o app ainda mostra a política de privacidade como rascunho.
 
 Dá para fazer num tablet ou celular. No Chrome, ligue **⋮ → Versão para computador**. Os nomes dos menus vêm da documentação e podem variar um pouco: ninguém abriu estes painéis num tablet antes de escrever isto.
 
 **Nunca cole os valores num chat ou no repositório.** Copie de um painel e cole direto no outro.
 
-**A ordem importa:** o merge do PR que trouxe este arquivo é o passo 4. É ele que dispara a Web e o APK.
+# Parte 1: homologação
 
 ## 1. Firebase
 
@@ -82,14 +94,14 @@ Espere o estado mudar para **Ativado**. Leva alguns minutos; pode seguir enquant
 1. No repositório, **Settings → Secrets and variables → Actions → New repository secret**.
 2. Cadastre os **mesmos cinco** nomes e valores.
 
-## 4. Mesclar
+## 4. Publicar
 
-Mescle o PR. Começam sozinhos:
+Na primeira vez, os dois são disparados à mão, porque o código já está na `staging`:
 
-- **Vercel → Deployments:** a `staging`, em alguns minutos.
-- **GitHub → Actions → APK para o celular:** cerca de 20 minutos.
+- **Web:** na Vercel, **Deployments → ⋯ (no alto) → Create Deployment** → digite `staging` → confirme.
+- **APK:** no GitHub, **Actions → APK para o celular →** a rodada mais recente da `staging` → **Re-run jobs → Re-run all jobs**. Leva de 15 a 20 minutos.
 
-Daqui em diante, cada merge na `staging` atualiza os dois.
+Daqui em diante, cada merge na `staging` atualiza os dois. Se só mudaram textos `.md` ou testes, o APK não é refeito.
 
 ## 5. Liberar o endereço no Firebase
 
@@ -110,7 +122,7 @@ Daqui em diante, cada merge na `staging` atualiza os dois.
 
 ## 8. Instalar no celular (T-302)
 
-1. No celular, entre no GitHub pelo **navegador**: **Actions → APK para o celular →** a rodada mais recente → **Artifacts → med-tracker-teste.apk**.
+1. No celular, entre no GitHub pelo **navegador**: **Actions → APK para o celular →** a rodada mais recente da branch `staging` → **Artifacts → med-tracker-teste.apk**.
 2. Abra o arquivo e permita a instalação por aquele navegador, se o Android pedir.
 3. Entre com o Google, com a mesma conta da Web. O remédio cadastrado lá precisa aparecer.
 4. Toque em **Ligar lembretes** e, em **Ajustes**, em **Permitir alarmes**.
@@ -124,21 +136,83 @@ Daqui em diante, cada merge na `staging` atualiza os dois.
 
 Se algo parar, mande **o texto da tela ou um print sem os valores**.
 
+# Parte 2: produção
+
+## Antes de começar
+
+- [ ] A Parte 1 passou inteira: Web, celular e as três conferências (T-302 e T-704).
+- [ ] Responsável, contato e App Check decididos (T-805). O nome e o contato **ficam públicos** na política de privacidade.
+
+## 9. Firebase de produção (T-003)
+
+Repita os passos 1.1 a 1.6, com estas diferenças:
+
+| Passo | Em produção |
+|---|---|
+| 1.1 Projeto | Nome `med-tracker-producao` |
+| 1.3 Banco | A mesma região. **Também não muda depois** |
+| 1.4 Regras | Copie da `staging` outra vez, **no dia do release**, e publique antes do passo 12 |
+| 1.5 Índice | Igual |
+| 1.6 App da Web | Outros valores. Não reaproveite nenhum do projeto de teste |
+| 1.7 App Android | **Pule.** O SHA-1 de teste não serve aqui: o de produção vem da chave própria (passo 13) |
+
+## 10. Vercel de produção (T-004)
+
+O projeto da Vercel é o mesmo. Em **Settings → Environments → Production**, confira que a branch é a `main`.
+
+1. **Settings → Environment Variables:** cadastre as cinco variáveis **de novo**, com os valores de produção, marcando **só Production**. Cada nome aparece duas vezes na lista.
+2. Confira `EXPO_PUBLIC_FIREBASE_PROJECT_ID`: em Preview, o projeto de teste; em Production, o de produção. **Trocados, os dados de verdade iriam para o banco de teste.**
+3. **Settings → Domains:** copie o endereço de produção, que termina em `.vercel.app` e **não** tem `git-staging`.
+4. No Firebase **de produção**, **Authentication → Settings → Authorized domains → Add domain:** cole sem `https://` e sem barra no fim. Não inclua ali o endereço da homologação.
+
+Os cinco segredos do GitHub não mudam: são só do APK de teste.
+
+## 11. Proteger as branches (T-002)
+
+No GitHub, **Settings → Rules → Rulesets → New branch ruleset:**
+
+1. Estado **Active**; alvos `main` e `staging`.
+2. Exija PR, com **0 aprovações**: o GitHub não deixa aprovar o próprio PR.
+3. Exija as verificações "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)". Não exija as do Android, que não rodam em todo PR.
+
+## 12. Release (T-806)
+
+1. Confira que as regras de hoje da `staging` estão publicadas no Firebase de produção, e que o índice está **Ativado**.
+2. Abra [`main` ← `staging`](https://github.com/RamonMenz/med-tracker/compare/main...staging) e crie o PR.
+3. Com as verificações verdes, use **Create a merge commit**. Com "Squash", as duas branches deixariam de ter o mesmo histórico, e o próximo release poderia dar conflito.
+4. Em **Vercel → Deployments**, espere o da `main` ficar pronto, marcado como **Production**.
+
+Confira no endereço de produção:
+
+- Abre numa aba anônima, sem pedir o login da Vercel.
+- O login funciona, e o remédio de mentira da homologação **não** aparece.
+- A política de privacidade não diz "Rascunho".
+- Um remédio, uma dose e o filtro do Histórico funcionam.
+- `/conferencia/index.html` dá **404**: essa página só existe na homologação.
+
+## 13. APK de produção
+
+**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua, o lugar onde ela será gerada e guardada (T-005) e um PR que tire as permissões que sobram (T-806). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
+
+Os dois APKs usam o pacote `com.ramonmenz.medtracker`. Por isso, **não cabem juntos no mesmo celular**: para trocar um pelo outro, é preciso desinstalar, o que apaga o que ainda não foi enviado.
+
+# Depois do primeiro deploy
+
+1. Cada mudança entra por PR na `staging`, e você a confere na homologação.
+2. **Se `firestore.rules` ou `firestore.indexes.json` mudou,** publique no projeto de teste antes desse merge, e no de produção antes do release. O app que já está no ar precisa continuar funcionando com as regras novas.
+3. Aprovada, vai para produção pelo PR `staging` → `main` (passo 12). Não publique em produção por outro caminho.
+
+**Se a Web de produção quebrar:** na Vercel, **Deployments →** a versão anterior da `main` → **⋯ → Instant Rollback**. Depois disso, versões novas não entram no ar sozinhas, até você promover uma. As regras do banco não voltam junto.
+
 ## Se der errado
 
 | O que aparece | O que fazer |
 |---|---|
-| Vercel: "Variáveis de ambiente ausentes" | Falta alguma, ou não está marcada em **Preview**. Corrija e, em **Deployments → ⋯ → Redeploy** |
-| Web: o login abre e fecha, ou diz que não foi possível entrar | O endereço falta nos **Authorized domains** (passo 5) |
+| Vercel: "Variáveis de ambiente ausentes" | Falta alguma, ou não está marcada no ambiente certo: **Preview** na homologação, **Production** na produção. Corrija e, em **Deployments → ⋯ → Redeploy** |
+| Web: o login abre e fecha, ou diz que não foi possível entrar | O endereço falta nos **Authorized domains** do projeto daquele ambiente (passo 5 ou 10) |
 | Conferência: `permission-denied` | As regras não foram publicadas (1.4) |
 | Conferência: `failed-precondition` | O índice falta ou ainda está sendo criado (1.5) |
 | Actions: verde em segundos, sem APK | Os segredos não existiam. Cadastre-os e, na rodada, **Re-run all jobs** |
 | Actions: "Faltam os segredos" | O erro diz quais. Cadastre e rode de novo |
 | Celular: o login falha | Confira o pacote e o SHA-1 (1.7) e o ID do cliente **da Web** (1.6). A mudança no Firebase pode levar alguns minutos |
 | Celular: "App não instalado" | Há uma versão assinada com outra chave. Desinstale-a antes |
-
-## Antes de produção
-
-- Projeto Firebase de produção e as cinco variáveis em **Production**, na Vercel.
-- **Chave de assinatura só sua.** A do APK de teste é a padrão do Expo, que é pública (DEC-82). Com a troca, é preciso desinstalar o app de teste.
-- Responsável, contato e App Check (T-805), e a lista da T-806.

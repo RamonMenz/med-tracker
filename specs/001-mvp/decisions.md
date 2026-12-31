@@ -93,6 +93,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-81 | A explicação da mudança de fuso aparece no alto de Hoje, no Android e na Web, até a pessoa tocar em "Entendi", e de novo só na próxima mudança, inclusive na volta. Não aparece se a hora continuou a mesma (São Paulo e Bahia, por exemplo), no horário de verão ou para quem não tem remédio com horário | Avisar a cada mudança de nome do fuso: diria que algo mudou sem nada ter mudado. Sumir sozinha depois de vista: quem abrisse o app com pressa não leria |
 | DEC-82 | O APK de teste sai do GitHub, a cada merge na `staging`, assinado com a chave padrão do Expo. A chave é pública: serve só para o projeto Firebase de teste | EAS, como no Aferi: pede uma primeira build pelo terminal, e o autor configura tudo pelo tablet ou celular. Fica para produção, com uma chave própria |
 | DEC-83 | A Vercel publica a `staging` como prévia, fechada por login da Vercel, e a `main` como produção. A página de conferência da T-704 vai junto só na prévia | Publicar a prévia aberta: ninguém além do autor precisa dela |
+| DEC-84 | Produção só é montada depois da homologação aprovada e da T-805. O release é o PR `staging` → `main`, com merge commit | Montar os dois ambientes de uma vez: as regras publicadas em produção ficariam velhas antes do primeiro uso, e a política ainda é um rascunho |
 
 ## 2. Decisões em aberto
 
