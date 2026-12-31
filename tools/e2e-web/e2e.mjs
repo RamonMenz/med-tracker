@@ -504,7 +504,8 @@ test('cadastrar remédios: horários e dias, a cada 8 horas, começo, fim e se n
 function middayZone() {
   const offset = 12 - new Date().getUTCHours();
   // Nestes nomes o sinal é ao contrário.
-  return `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+  // O navegador chama `Etc/GMT+0` de `UTC`.
+  return offset === 0 ? 'UTC' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
 }
 
 test('mudar, encerrar e retomar: a escolha entre agora e amanhã, dois remédios seguidos, sem internet e com zoom', () =>
