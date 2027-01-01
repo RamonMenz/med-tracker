@@ -131,7 +131,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
         await until('a pergunta fecha', (screen) => screen.length > 0 && countWindows() === before);
       }
       /** Toca até o botão dar lugar a outra coisa. */
-      async function use(label) {
+      async function tapAway(label) {
         await find(label);
         await tap(label, isGone(label));
       }
@@ -164,7 +164,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await measure('(app)/(tabs)/index');
       await measureQuestion('Registrar antes do horário?', `Tomei, RemedioC, ${LATE_SLOT}`);
       await measureQuestion('Quando você tomou?', 'Tomei, RemedioC, 00:00', () => tap('Outro horário', shows(/^A que horas/)));
-      await use('Pular, RemedioC, 00:00');
+      await tapAway('Pular, RemedioC, 00:00');
       await tap('Corrigir, RemedioC, 00:00', shows('Corrigir registro'));
       await mark('Tomada');
       await goToTop();
@@ -200,7 +200,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await goToTop();
       await measure('(app)/medications/new');
       shell('input', 'keyevent', KEYCODE_BACK);
-      await use('Mudar, RemedioC');
+      await tapAway('Mudar, RemedioC');
       await measure('(app)/medications/[id]');
       await measureQuestion('Encerrar o uso de RemedioC?', 'Encerrar uso');
       await measureQuestion('Apagar RemedioC?', 'Apagar remédio');
@@ -218,7 +218,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       setAirplaneMode(true);
       try {
         await openToday();
-        await use('Pular, RemedioD, 12:00');
+        await tapAway('Pular, RemedioD, 12:00');
         await tap('Ajustes', shows('Lembretes'));
         await measureQuestion('Há registros não enviados', 'Sair da conta');
       } finally {
