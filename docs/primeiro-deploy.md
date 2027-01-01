@@ -193,7 +193,7 @@ Confira no endereço de produção:
 
 ## 13. APK de produção
 
-**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua, o lugar onde ela será gerada e guardada (T-005) e um PR que tire as permissões que sobram (T-806). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
+**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua e o lugar onde ela será gerada e guardada (T-005). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
 
 Os dois apps cabem no mesmo celular, cada um com os próprios dados e lembretes (DEC-85). Para não receber avisos de mentira no dia a dia, desligue os lembretes do "Teste med-tracker" quando não estiver testando.
 
