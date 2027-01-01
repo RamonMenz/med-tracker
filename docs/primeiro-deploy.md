@@ -142,7 +142,7 @@ Se algo parar, mande **o texto da tela ou um print sem os valores**.
 ## Antes de começar
 
 - [ ] A Parte 1 passou inteira: Web, celular e as três conferências (T-302 e T-704).
-- [ ] Responsável, contato e App Check decididos (T-805). O nome e o contato **ficam públicos** na política de privacidade.
+- [ ] Responsável e contato decididos (T-805). O App Check fica fora (DEC-86). O nome e o contato **ficam públicos** na política de privacidade.
 
 ## 9. Firebase de produção (T-003)
 
@@ -193,7 +193,7 @@ Confira no endereço de produção:
 
 ## 13. APK de produção
 
-**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua, o lugar onde ela será gerada e guardada (T-005) e um PR que tire as permissões que sobram (T-806). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
+**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua e o lugar onde ela será gerada e guardada (T-005). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
 
 Os dois apps cabem no mesmo celular, cada um com os próprios dados e lembretes (DEC-85). Para não receber avisos de mentira no dia a dia, desligue os lembretes do "Teste med-tracker" quando não estiver testando.
 

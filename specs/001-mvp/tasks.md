@@ -98,8 +98,8 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas. *Pronto quando* tudo passa no Android 14 e no 10 (RNF-08), e todas as telas e perguntas são medidas com a letra no máximo, em pé e deitado, nos dois temas.
 - [x] **T-803** 🤖 Medir com um ano de histórico (RNF-07, DEC-73). *Pronto quando* o teste do Android com 2.912 doses passa.
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
-- [ ] **T-805** 👤 Decidir App Check (A-08), preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.
-- [ ] **T-806** 👤 Primeiro release (antes, 🤖 bloquear as [permissões que sobram](./plan.md#36-permissões-e-play-store)): `staging` → `main`, rules em produção, Web e APK com a chave própria ([passo a passo](../../docs/primeiro-deploy.md)).
+- [ ] **T-805** 👤 App Check decidido: fica fora (DEC-86). Falta preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.
+- [ ] **T-806** 👤 Primeiro release (🤖 as [permissões que sobravam](./plan.md#36-permissões-e-play-store) já estão bloqueadas): `staging` → `main`, rules em produção, Web e APK com a chave própria ([passo a passo](../../docs/primeiro-deploy.md)).
 - [ ] **T-807** 📱 Catorze dias de uso. *Pronto quando* o [critério de aceite](./spec.md#8-critério-de-aceite-do-mvp) foi preenchido.
 
 **Fase pronta quando:** o MVP foi aceito.

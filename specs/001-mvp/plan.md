@@ -179,8 +179,12 @@ Parte de `bp-tracker/native-modules/aferi-reminders/`:
 | `POST_NOTIFICATIONS` | Pedida só depois do toque no convite (RF-30). Negada duas vezes, o Android não pergunta mais, e o botão abre as configurações |
 | `SCHEDULE_EXACT_ALARM` | Autorizada pela pessoa nas configurações; o app funciona sem ela |
 | `RECEIVE_BOOT_COMPLETED` | Restaurar a agenda |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Login e banco; a segunda vem das bibliotecas |
+| `VIBRATE`, `WAKE_LOCK` | Avisos. Vêm das bibliotecas, e não há prova de que sobrem: tirá-las poria os lembretes em risco sem ganho, porque o Android as concede sem perguntar |
 
-O projeto gerado pelo Expo já traz `SYSTEM_ALERT_WINDOW`, `VIBRATE` e leitura e escrita de arquivos em versões antigas. As que o app não usar devem ser bloqueadas no `app.json` antes do primeiro release (T-806).
+As outras 21 que o Expo e as bibliotecas trazem estão em `blockedPermissions`, no `app.json`: desenhar sobre outros apps, ler e gravar arquivos, o número no ícone em cada fabricante, mensagens push e a origem da instalação. O número no ícone e o push precisariam voltar se um dia o app os usasse (3.7).
+
+`tools/check-apk-permissions.mjs` lê o APK pronto, no GitHub, e reprova se ele pedir algo fora desta tabela.
 
 `USE_EXACT_ALARM` não é usada: a política a reserva a alarmes, timers e calendários. Os pontos de loja (declaração de saúde, política de privacidade, teste fechado) vieram de trechos de busca e precisam ser conferidos na fonte ([A-04](./decisions.md#2-decisões-em-aberto)).
 
@@ -301,7 +305,7 @@ Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;obse
 - **Segredos:** `.env.local` e variáveis da Vercel e segredos do GitHub, usados só pelo APK de teste. `.env.example` sem valores.
 - **Aparelho:** `allowBackup: false`, e `tools/with-private-data.js` tira tudo também da cópia direta de um celular para outro. O app do Aferi só tem o primeiro; as demonstrações dele já faziam isso (`bp-tracker/demos/android-capture/plugins/with-no-backup.js`). Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
 - **Web:** a cópia do Firestore fica no navegador (IndexedDB) e é apagada ao sair (DEC-33). No Aferi isso ficou pendente (Q-067). O SDK só deixa apagá-la com a instância encerrada; por isso, o banco é pedido a `currentFirestore()` a cada uso, e nunca guardado em variável.
-- **App Check** (barreira contra uso da API fora do app): decisão A-08. No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
+- **App Check** (barreira contra uso da API fora do app): fora do MVP (DEC-86). No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
 
 ## 8. Uso da cota gratuita
 

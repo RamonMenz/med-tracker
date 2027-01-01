@@ -117,6 +117,10 @@ jobs:
             echo "No Firebase: pacote \`$TEST_PACKAGE\`, SHA-1 \`$TEST_KEY_SHA1\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Conferir as permissões
+        if: steps.config.outputs.ready == 'true'
+        run: node tools/check-apk-permissions.mjs "$RUNNER_TEMP/med-tracker-teste.apk"
+
       # Sem zip: no celular, o arquivo já abre o instalador.
       - name: Guardar o APK
         if: steps.config.outputs.ready == 'true'
