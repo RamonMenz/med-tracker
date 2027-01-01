@@ -361,8 +361,9 @@ test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque 
       }, takeG(time), 'G');
     }
     assert.equal(processId(), before, 'o app continuou no mesmo processo');
-    report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch/.test(line) && line.includes(PACKAGE)).slice(-3).join('\n# '));
   } finally {
+    // Quando o Android refez a tela, e em que ordem.
+    report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch|resume_activity|resume_called|destroy/.test(line) && line.includes(PACKAGE)).slice(-20).join('\n# '));
     shell('wm', 'density', 'reset');
   }
 });

@@ -1,6 +1,7 @@
 // Lê e toca a tela de um aparelho Android só com `adb`. Adaptado de tools/e2e-android/e2e.mjs do Aferi.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 export const KEYCODE_BACK = '4';
 /** Login e banco, no computador. */
@@ -168,10 +169,30 @@ export function tap(target, isDone, { timeout = 90_000, repeatAfter = 10_000 } =
 /** Marca uma opção ou caixa e espera ela constar como marcada: com o emulador lento, o Android às vezes perde o toque. */
 export const mark = (target) => tap(target, (screen) => pick(screen, target).some(({ isChecked }) => isChecked));
 
-/** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. */
+/**
+ * O desenho da tela, sem a barra de status, que tem o relógio. Dois iguais: a tela parou de andar. Os nomes não
+ * bastam: um texto mais alto que a tela ocupa o mesmo lugar depois de rolar.
+ */
+export function readPicture() {
+  const pixels = readBytes('screencap');
+  const rowBytes = pixels.readUInt32LE(0) * 4;
+  return createHash('sha1').update(pixels.subarray(16 + rowBytes * Math.round(40 * pixelsPerDp()))).digest('hex');
+}
+
+/** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. No fim da tela, volta procurando. */
 export async function find(label) {
   const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown, timeout: 180_000 });
+  let scroll = scrollDown;
+  let previous = '';
+  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), {
+    timeout: 180_000,
+    act: () => {
+      const picture = readPicture();
+      if (picture === previous) scroll = scroll === scrollDown ? scrollUp : scrollDown;
+      previous = picture;
+      scroll();
+    },
+  });
 }
 export async function findInSettings(label) {
   await tap('Ajustes', shows('Lembretes'));

@@ -9,7 +9,7 @@ import {
   setSystemTheme, SIGN_IN,
 } from './app.mjs';
 import {
-  adb, displayWidth, find, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, notRespondingReports, pick, pixelsPerDp, report, scrollDown, scrollUp, setAirplaneMode,
+  adb, displayWidth, find, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, notRespondingReports, pick, pixelsPerDp, readPicture, report, scrollDown, scrollUp, setAirplaneMode,
   setLandscape, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
@@ -38,9 +38,9 @@ async function measureScreen(isLandscape) {
   for (let step = 0; repeated < 2; step += 1) {
     assert.ok(step < 150, 'a tela não acaba');
     const screen = await until('a tela à vista', (elements) => elements.some(({ names }) => names.length > 0));
-    const seen = JSON.stringify(screen);
-    repeated = seen === previous ? repeated + 1 : 0;
-    previous = seen;
+    const picture = readPicture();
+    repeated = picture === previous ? repeated + 1 : 0;
+    previous = picture;
     for (const { names, isTouchable, isField, left, top, right, bottom, package: owner } of screen) {
       if (!names.length || owner !== PACKAGE) continue;
       if (left < 0 || right > limit) problems.add(`${names[0]} sai da tela: ${left} a ${right}, de ${limit}`);
@@ -201,7 +201,8 @@ for (const [shape, options] of Object.entries(SHAPES)) {
 
       await openToday(options.isLandscape);
       await openTab('Histórico');
-      await until('os dias', shows(/^Abrir /), { act: scrollDown });
+      // Até o fim: o botão de buscar mais dias aparece e some enquanto a lista ainda cresce.
+      await until('todos os dias', shows('Não há dias mais antigos.'), { act: scrollDown });
       await goToTop();
       await measure('(app)/(tabs)/history');
       await measureQuestion('Filtrar por remédio', /^Filtrar por remédio\./);
