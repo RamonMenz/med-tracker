@@ -316,7 +316,16 @@ test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque 
     await prepare();
     await advanceTo(alarms()[0]);
     await tapReminder(time);
-    await until(`${state}: as doses das ${time}`, showsSlot(today(), time), { timeout: 90_000 });
+    const tapped = Date.now();
+    await until(`${state}: as doses das ${time}`, showsSlot(today(), time), {
+      timeout: 90_000,
+      act: (screen) => {
+        // Visto no Android 10, logo depois de mudar o tamanho da tela: o toque vale, e o painel fica aberto por cima do app.
+        if (Date.now() - tapped < 15_000 || !shows(/^(Manage|Clear all)$/i)(screen)) return;
+        report(`${state}: o painel de avisos continuou aberto depois do toque`);
+        shell('cmd', 'statusbar', 'collapse');
+      },
+    });
     capture(`toque-${state}`);
     realTime();
     await tap(button, shows(`Corrigir, Remedio${id}, ${time}`));
