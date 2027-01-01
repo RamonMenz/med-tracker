@@ -1,6 +1,6 @@
 # Teste no emulador Android
 
-Compila o APK, instala em seis emuladores e confere, só com `adb`: cada um dos três grupos abaixo roda no Android 14 e no Android 10, o mais antigo que o app promete.
+Compila o APK, instala em oito emuladores e confere, só com `adb`: cada um dos três grupos abaixo roda no Android 14 e no Android 10, o mais antigo que o app promete. O das telas ocupa dois em cada versão, um por formato.
 
 O Android 10 não tem permissão de notificações (veio no 13) nem de alarmes (veio no 12). Nele, os testes conferem que os avisos já vêm permitidos e exatos, e que bloqueá-los nas configurações aparece em Hoje.
 

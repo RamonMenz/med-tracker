@@ -9,7 +9,7 @@ import {
   setSystemTheme, SIGN_IN,
 } from './app.mjs';
 import {
-  adb, displayWidth, find, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, notRespondingReports, pick, pixelsPerDp, readPicture, report, scrollDown, scrollUp, setAirplaneMode,
+  adb, displayWidth, find, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, notRespondingReports, pick, pixelsPerDp, readPicture, report, scrollDown, scrollUp, searchSlowly, setAirplaneMode,
   setLandscape, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
@@ -53,7 +53,15 @@ async function measureScreen(isLandscape) {
     await sleep(500);
   }
   // Meio dp de folga: o Android arredonda para pixels inteiros.
-  for (const [name, [width, height]] of sizes) if (Math.min(width, height) < 47.5) problems.add(`${name} tem ${width.toFixed(1)} × ${height.toFixed(1)} dp`);
+  const SMALLEST = 47.5;
+  for (const [name, [width, height]] of sizes) {
+    if (Math.min(width, height) >= SMALLEST) continue;
+    // Pode ter passado cortado pela borda em todas as leituras: procura de novo, devagar.
+    const isBigEnough = (element) => element.names[0] === name && Math.min(element.right - element.left, element.bottom - element.top) / scale >= SMALLEST;
+    await searchSlowly(`${name} inteiro à vista`, (screen) => screen.some(isBigEnough)).catch(() =>
+      problems.add(`${name} tem ${width.toFixed(1)} × ${height.toFixed(1)} dp`),
+    );
+  }
   assert.ok(sizes.size > 0, 'toda tela tem algo que se toca');
   return [...problems];
 }
@@ -68,8 +76,8 @@ async function goToTop() {
 }
 
 const SHAPES = {
-  'letra no máximo': { isLandscape: false, fontScale: '2.0', theme: 'escuro' },
-  'deitado, com a letra no máximo': { isLandscape: true, fontScale: '2.0', theme: 'claro' },
+  'em pé': { isLandscape: false, fontScale: '2.0', theme: 'escuro' },
+  deitado: { isLandscape: true, fontScale: '2.0', theme: 'claro' },
 };
 
 /** Tela de 360 dp na menor medida. */
@@ -114,8 +122,11 @@ const openTab = (name) => tap(name, (screen) => {
   return named.some(({ top }) => top < Math.max(...named.map(({ bottom }) => bottom)) / 2);
 });
 
-for (const [shape, options] of Object.entries(SHAPES)) {
-  test(`${shape}: todas as telas e perguntas cabem, e o que se toca tem 48 dp`, () =>
+// No GitHub, cada formato roda num emulador: os dois juntos levam quase uma hora.
+const chosen = process.env.E2E_SHAPE;
+if (chosen) assert.ok(SHAPES[chosen], `formato desconhecido: ${chosen}`);
+for (const [shape, options] of Object.entries(SHAPES).filter(([name]) => !chosen || name === chosen)) {
+  test(`${shape}, com a letra no máximo: todas as telas e perguntas cabem, e o que se toca tem 48 dp`, () =>
     withShape(options, async () => {
       const found = [];
       const measured = new Set();
@@ -255,7 +266,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       assert.ok(marked.ok);
       await until('a exclusão pela metade', shows('A exclusão da conta não terminou'), { timeout: 90_000 });
       await measure('delete-account');
-      await findAndTap('Sair da conta', shows(SIGN_IN));
+      await findAndTap('Sair da conta', shows(/^Você saiu da conta\./));
 
       assert.deepEqual(found, []);
       // Tela nova sem medida reprova aqui. As duas de teste só existem neste APK.

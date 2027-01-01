@@ -138,6 +138,9 @@ function drag(from, to) {
 }
 export const scrollDown = () => drag(0.6, 0.35);
 export const scrollUp = () => drag(0.35, 0.6);
+/** Passos curtos, para nenhum botão passar direto entre duas leituras de uma tela baixa. */
+const creepDown = () => drag(0.6, 0.48);
+const creepUp = () => drag(0.48, 0.6);
 /** Um arremesso, para atravessar uma lista longa; com -1, para cima. */
 export function fling(direction = 1, fromLeft = displaySize().width / 2) {
   const { height } = displaySize();
@@ -180,15 +183,21 @@ export function readPicture() {
 }
 
 /** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. No fim da tela, volta procurando. */
-export async function find(label) {
+export function find(label) {
   const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  let scroll = scrollDown;
+  return search(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), scrollDown, scrollUp);
+}
+/** O mesmo, em passos curtos, até `isDone`. */
+export const searchSlowly = (description, isDone) => search(description, isDone, creepDown, creepUp);
+
+async function search(description, isDone, down, up) {
+  let scroll = down;
   let previous = '';
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), {
-    timeout: 180_000,
+  await until(description, isDone, {
+    timeout: 240_000,
     act: () => {
       const picture = readPicture();
-      if (picture === previous) scroll = scroll === scrollDown ? scrollUp : scrollDown;
+      if (picture === previous) scroll = scroll === down ? up : down;
       previous = picture;
       scroll();
     },

@@ -65,8 +65,11 @@ const isRunning = () => shell(`pidof ${PACKAGE} || true`).trim() !== '';
 export async function closeApp() {
   shell('input', 'keyevent', '3');
   await sleep(2500);
-  shell('am', 'kill', PACKAGE);
-  await waitUntil('o app está fechado', () => !isRunning(), 20_000);
+  await waitUntil('o app está fechado', () => {
+    // De novo a cada vez: o Android não encerra quem ainda está terminando algo.
+    shell('am', 'kill', PACKAGE);
+    return !isRunning();
+  });
 }
 
 /** Relógio 3 s antes do instante, para o alarme vencer de verdade. */

@@ -126,7 +126,7 @@ jobs:
       # Um não depende do outro: os lembretes mudam o relógio e reiniciam o aparelho.
       fail-fast: false
       matrix:
-        suite: [App, Lembretes, Telas]
+        suite: [App, Lembretes, Telas em pé, Telas deitado]
         # O 10 é o mais antigo que o app promete (RNF-08).
         android: [14, 10]
         include:
@@ -138,8 +138,12 @@ jobs:
             files: tools/e2e-android/e2e.mjs
           - suite: Lembretes
             files: tools/e2e-android/app-reminders.mjs tools/e2e-android/reminders.mjs
-          - suite: Telas
+          - suite: Telas em pé
             files: tools/e2e-android/screens.mjs
+            shape: em pé
+          - suite: Telas deitado
+            files: tools/e2e-android/screens.mjs
+            shape: deitado
     env:
       EVIDENCE: e2e-${{ matrix.suite }}-android-${{ matrix.android }}
     steps:
@@ -178,6 +182,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_APK: ${{ runner.temp }}/apk/app-release.apk
+          E2E_SHAPE: ${{ matrix.shape }}
           E2E_EVIDENCE: ${{ runner.temp }}/${{ env.EVIDENCE }}
         with:
           api-level: ${{ matrix.api }}
