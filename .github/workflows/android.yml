@@ -117,6 +117,9 @@ jobs:
           path: ${{ runner.temp }}/apk
           key: ${{ steps.apk.outputs.cache-primary-key }}
 
+      - name: Conferir as permissões
+        run: node tools/check-apk-permissions.mjs "$RUNNER_TEMP/apk/app-release.apk"
+
   emulador:
     name: ${{ matrix.name }}
     needs: apk
