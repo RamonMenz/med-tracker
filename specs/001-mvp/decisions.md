@@ -97,13 +97,13 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-85 | O APK de homologação é outro app para o Android: pacote `com.ramonmenz.medtracker.teste`, nome com "Teste" na frente e link `medtracker-teste`. Pedido pelo autor em 31/12/2026 | O mesmo pacote nos dois: conferir uma versão nova exigiria desinstalar o app de uso diário |
 | DEC-86 | O App Check fica fora do MVP. Quem protege os dados são as regras do banco. Decidido pelo autor em 01/01/2027 | Ligar agora: mais uma configuração em cada ambiente, para um app de uso pessoal. Rever antes de abrir o app para outras pessoas |
 | DEC-87 | A chave do APK de produção é criada no aparelho do autor, por uma página da prévia que não consegue enviar nada. A cópia fica com o autor (arquivo e senha em lugares diferentes), e o GitHub a guarda no ambiente `producao`, que só a `main` abre. O APK sai do GitHub: um trabalho compila, sem acesso à chave, e outro só assina | EAS, como no Aferi: a busca de 01/01/2027 não confirmou que dá para pôr a chave nela sem terminal. Criar a chave no GitHub: num repositório público, qualquer conta poderia baixar o arquivo. Assinar junto da compilação: centenas de pacotes do npm rodariam com a chave à mão |
+| DEC-88 | O pacote do app de produção é `com.ramonmenz.medtracker`. Não muda depois de publicado. Confirmado pelo autor em 01/01/2027 (era a A-02) | Outro nome, sem o do autor: o pacote não aparece na tela do app |
 
 ## 2. Decisões em aberto
 
 | ID | Pergunta | Quem | Até quando | Se nada for decidido |
 |---|---|---|---|---|
 | A-01 | **Nome comercial** do app | Autor | Antes da Play Store | Segue "med-tracker", no `app.json` |
-| A-02 | Confirmar o pacote `com.ramonmenz.medtracker` | Autor | T-005; **não muda depois de publicado** | Usa esse |
 | A-03 | Tipo da conta da Play (pessoal ou empresa) e data de criação | Autor | T-902 | Supor a regra mais rígida: 12 testadores por 14 dias |
 | A-04 | Conferir na fonte as políticas da Play: alarmes exatos, declaração de saúde, política de privacidade | Autor e assistente | T-902 | Não publicar |
 | A-05 | Conferir na Anvisa se o app fica fora da RDC 657/2022 | Autor | Antes de qualquer divulgação | Não publicar na loja |
