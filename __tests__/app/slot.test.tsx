@@ -6,6 +6,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { acceptTap } from '@/features/doses/accept-tap';
 import { recordDose } from '@/features/doses/doses.repo';
 import { forgetTappedReminder, useTappedReminder } from '@/features/reminders/device-reminders';
+import { rememberOpened } from '@/features/reminders/recently-opened';
 import type { TappedReminder } from '@/features/reminders/reminder-sync';
 
 import { auditAccessibility } from '../../test-utils/audit-accessibility';
@@ -38,6 +39,7 @@ const SLOT = 'Doses do horário';
 beforeEach(async () => {
   await startDay();
   device.tapped = null;
+  rememberOpened(null);
   jest.mocked(acceptTap).mockReturnValue(true);
   jest.mocked(forgetTappedReminder).mockImplementation(() => setTapped(null));
   jest.mocked(useTappedReminder).mockImplementation(() =>
@@ -129,6 +131,17 @@ describe('tocar no aviso', () => {
     await setAppState('active');
     expect(screen.getByText('segunda, 28/12/2026, 08:00')).toBeOnTheScreen();
     expect(device.tapped).toBeNull();
+  });
+
+  it('se o Android recriar a tela logo depois de abrir, a nova abre o mesmo aviso, uma vez só', async () => {
+    const old = await open('/', BOTH, doses());
+    await tapReminder('08:00');
+    expect(title()).toBe(SLOT);
+    await old.unmount();
+    await open('/medications', BOTH, doses());
+    expect(screen.getByText('segunda, 28/12/2026, 08:00')).toBeOnTheScreen();
+    await userEvent.press(button('Voltar'));
+    expect(title()).toBe('Remédios');
   });
 
   it('de outra conta, não abre nada, nem depois', async () => {

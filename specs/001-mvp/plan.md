@@ -152,7 +152,7 @@ O que a T-602 definiu (`src/features/reminders/`):
 - Com o nome desligado, nem o texto **nem os dados internos** do aviso levam o nome. A biblioteca guarda esse conteúdo no armazenamento do app.
 - Dados internos: dono (`uid`), horário e, se houver, o dia.
 - O aviso repetido tem sempre o mesmo conteúdo e não sabe o dia. O app usa a hora de entrega: vale a ocorrência mais recente daquele horário até aquele momento. Um aviso das 23:50 entregue às 00:02 é do dia anterior.
-- O toque abre `/slot/2026-12-28/0800`, com só as doses daquele horário. O dia e o horário vêm dos dados do aviso, sem passar por um link (DEC-75), e o endereço nunca leva nome de remédio. Aviso de outra conta não abre nada; sem conta aberta, o toque espera a entrada. O toque só é atendido com o app à frente: ele chega antes, e o Android pode estar para recriar a tela, que se perderia (visto no emulador). Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
+- O toque abre `/slot/2026-12-28/0800`, com só as doses daquele horário. O dia e o horário vêm dos dados do aviso, sem passar por um link (DEC-75), e o endereço nunca leva nome de remédio. Aviso de outra conta não abre nada; sem conta aberta, o toque espera a entrada. O toque só é atendido com o app à frente: ele chega antes, e o Android pode estar para recriar a tela, que se perderia (visto no emulador). Se ela for recriada até 10 s depois de o aviso abrir, a nova o abre de novo (`recently-opened.ts`; visto no Android 10). Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
 
 ### 3.5 Módulo Android `med-reminders`
 
