@@ -301,7 +301,7 @@ Colunas: `data;horario_previsto;remedio;quantidade;situacao;hora_registrada;obse
 - **Segredos:** `.env.local` e variáveis da Vercel e segredos do GitHub, usados só pelo APK de teste. `.env.example` sem valores.
 - **Aparelho:** `allowBackup: false`, e `tools/with-private-data.js` tira tudo também da cópia direta de um celular para outro. O app do Aferi só tem o primeiro; as demonstrações dele já faziam isso (`bp-tracker/demos/android-capture/plugins/with-no-backup.js`). Os dados locais ficam na área privada do app, sem criptografia própria, como em D-048.
 - **Web:** a cópia do Firestore fica no navegador (IndexedDB) e é apagada ao sair (DEC-33). No Aferi isso ficou pendente (Q-067). O SDK só deixa apagá-la com a instância encerrada; por isso, o banco é pedido a `currentFirestore()` a cada uso, e nunca guardado em variável.
-- **App Check** (barreira contra uso da API fora do app): decisão A-08. No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
+- **App Check** (barreira contra uso da API fora do app): fora do MVP (DEC-86). No Aferi, o Android em produção está sem ele (`bp-tracker/RELEASE_CHECKLIST.md` §5).
 
 ## 8. Uso da cota gratuita
 

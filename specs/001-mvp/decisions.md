@@ -95,6 +95,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | DEC-83 | A Vercel publica a `staging` como prévia, fechada por login da Vercel, e a `main` como produção. A página de conferência da T-704 vai junto só na prévia | Publicar a prévia aberta: ninguém além do autor precisa dela |
 | DEC-84 | Produção só é montada depois da homologação aprovada e da T-805. O release é o PR `staging` → `main`, com merge commit | Montar os dois ambientes de uma vez: as regras publicadas em produção ficariam velhas antes do primeiro uso, e a política ainda é um rascunho |
 | DEC-85 | O APK de homologação é outro app para o Android: pacote `com.ramonmenz.medtracker.teste`, nome com "Teste" na frente e link `medtracker-teste`. Pedido pelo autor em 31/12/2026 | O mesmo pacote nos dois: conferir uma versão nova exigiria desinstalar o app de uso diário |
+| DEC-86 | O App Check fica fora do MVP. Quem protege os dados são as regras do banco. Decidido pelo autor em 01/01/2027 | Ligar agora: mais uma configuração em cada ambiente, para um app de uso pessoal. Rever antes de abrir o app para outras pessoas |
 
 ## 2. Decisões em aberto
 
@@ -106,7 +107,6 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-04 | Conferir na fonte as políticas da Play: alarmes exatos, declaração de saúde, política de privacidade | Autor e assistente | T-902 | Não publicar |
 | A-05 | Conferir na Anvisa se o app fica fora da RDC 657/2022 | Autor | Antes de qualquer divulgação | Não publicar na loja |
 | A-06 | Botão "Tomei" na própria notificação | Autor | Depois do MVP | Continua com dois toques |
-| A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
 | A-09 | Quem é o controlador e qual o contato. O texto da política e da autorização foi aprovado pelo autor em 28/12/2026 | Autor | T-805 | A política aparece como rascunho (`PRIVACY_CONTROLLER` em `src/lib/legal.ts`), e o app não vai para outras pessoas |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
 | A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`). Confirmada no banco de teste em 31/12/2026; falta a produção, que deve usar a mesma |

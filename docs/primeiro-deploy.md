@@ -142,7 +142,7 @@ Se algo parar, mande **o texto da tela ou um print sem os valores**.
 ## Antes de começar
 
 - [ ] A Parte 1 passou inteira: Web, celular e as três conferências (T-302 e T-704).
-- [ ] Responsável, contato e App Check decididos (T-805). O nome e o contato **ficam públicos** na política de privacidade.
+- [ ] Responsável e contato decididos (T-805). O App Check fica fora (DEC-86). O nome e o contato **ficam públicos** na política de privacidade.
 
 ## 9. Firebase de produção (T-003)
 
