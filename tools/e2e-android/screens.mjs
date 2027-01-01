@@ -61,9 +61,9 @@ async function measureScreen(isLandscape) {
 /** Janelas do app. Cada pergunta é uma a mais: o título dela pode ser igual ao do botão que a abriu. */
 const countWindows = () => (shell('dumpsys', 'window', 'windows').match(new RegExp(`^ *Window #\\d+ Window\\{[^}]*${PACKAGE.replaceAll('.', '\\.')}`, 'gm')) ?? []).length;
 
-/** Volta ao alto da tela. */
+/** Volta ao alto da tela. Pela margem, onde não há botão: o Android 10, lento, às vezes lê um arremesso como toque. */
 async function goToTop() {
-  for (let count = 0; count < 4; count += 1) fling(-1);
+  for (let count = 0; count < 4; count += 1) fling(-1, 4 * pixelsPerDp());
   await sleep(800);
 }
 
@@ -108,6 +108,12 @@ async function openToday(isLandscape) {
   await setLandscape(isLandscape);
 }
 
+/** Troca de aba e espera o título dela, no alto: o nome também está no botão, embaixo. */
+const openTab = (name) => tap(name, (screen) => {
+  const named = pick(screen, name);
+  return named.some(({ top }) => top < Math.max(...named.map(({ bottom }) => bottom)) / 2);
+});
+
 for (const [shape, options] of Object.entries(SHAPES)) {
   test(`${shape}: todas as telas e perguntas cabem, e o que se toca tem 48 dp`, () =>
     withShape(options, async () => {
@@ -124,7 +130,6 @@ for (const [shape, options] of Object.entries(SHAPES)) {
         }
         capture(`${file}-fim`);
         measured.add(name);
-        await goToTop();
         report(`medida: ${name}`);
       }
       /** Abre a pergunta, mede e desiste dela. */
@@ -138,11 +143,11 @@ for (const [shape, options] of Object.entries(SHAPES)) {
         shell('input', 'keyevent', KEYCODE_BACK);
         await until('a pergunta fecha', (screen) => screen.length > 0 && countWindows() === before);
       }
-      /** Toca até o botão dar lugar a outra coisa. */
-      async function tapAway(label) {
+      /** Procura do alto até o fim da tela, e toca. Sem `isDone`, até o botão dar lugar a outra coisa. */
+      async function findAndTap(label, isDone = isGone(label)) {
         await goToTop();
         await find(label);
-        await tap(label, isGone(label));
+        await tap(label, isDone);
       }
 
       await startOver(options.isLandscape);
@@ -153,15 +158,17 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       openLink(`${SCHEME}:///nao-existe`);
       await until('a página que não existe', shows('Página não encontrada'));
       await measure('+not-found');
-      await tap('Ir para o início', shows(SIGN_IN));
+      await findAndTap('Ir para o início', shows(SIGN_IN));
       await failRealSignIn();
       await tap(SIGN_IN, shows(/^Sua autorização/));
       await measure('consent');
       await measureQuestion('Sair sem autorizar?', 'Não autorizo');
+      await goToTop();
+      await find(CONSENT);
       await mark(CONSENT);
-      await tap('Continuar', shows('Como funciona'));
+      await findAndTap('Continuar', shows('Como funciona'));
       await measure('onboarding');
-      await tap('Começar', shows(HOME));
+      await findAndTap('Começar', shows(HOME));
 
       await seedMedication('C', 'RemedioC');
       await seedSchedule('C', 2, ['00:00', LATE_SLOT]);
@@ -173,8 +180,9 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await measure('(app)/(tabs)/index');
       await measureQuestion('Registrar antes do horário?', `Tomei, RemedioC, ${LATE_SLOT}`);
       await measureQuestion('Quando você tomou?', 'Tomei, RemedioC, 00:00', () => tap('Outro horário', shows(/^A que horas/)));
-      await tapAway('Pular, RemedioC, 00:00');
+      await findAndTap('Pular, RemedioC, 00:00');
       await tap('Corrigir, RemedioC, 00:00', shows('Corrigir registro'));
+      await find('Tomada');
       await mark('Tomada');
       await goToTop();
       await measure('(app)/dose/[id]');
@@ -192,43 +200,44 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await measure('(app)/history/[day]');
 
       await openToday(options.isLandscape);
-      await tap('Histórico', shows(/^Filtrar por remédio\./));
+      await openTab('Histórico');
       await until('os dias', shows(/^Abrir /), { act: scrollDown });
       await goToTop();
       await measure('(app)/(tabs)/history');
       await measureQuestion('Filtrar por remédio', /^Filtrar por remédio\./);
 
-      await tap('Remédios', isGone(/^Filtrar por remédio\./));
+      await openTab('Remédios');
       await until('os remédios', shows('Mudar, RemedioC'), { act: scrollDown });
       await goToTop();
       await measure('(app)/(tabs)/medications');
-      await tap('Cadastrar remédio', shows('Novo remédio'));
+      await findAndTap('Cadastrar remédio', shows('Novo remédio'));
+      await find('Em horários fixos');
       await mark('Em horários fixos');
-      await until('os dias', shows('Só em alguns dias'), { act: scrollDown });
+      await find('Só em alguns dias');
       await mark('Só em alguns dias');
       await goToTop();
       await measure('(app)/medications/new');
       shell('input', 'keyevent', KEYCODE_BACK);
-      await tapAway('Mudar, RemedioC');
+      await findAndTap('Mudar, RemedioC');
       await measure('(app)/medications/[id]');
       await measureQuestion('Encerrar o uso de RemedioC?', 'Encerrar uso');
       await measureQuestion('Apagar RemedioC?', 'Apagar remédio');
 
       await openToday(options.isLandscape);
-      await tap('Ajustes', shows('Lembretes'));
+      await openTab('Ajustes');
       await measure('(app)/(tabs)/settings');
       await measureQuestion('Exportar o histórico', 'Exportar o histórico', () => mark('Escolher os dias'));
-      await tap('Rever como funciona', shows('Como funciona'));
+      await findAndTap('Rever como funciona', shows('Como funciona'));
       await measure('(app)/how-it-works');
-      await tap('Voltar', shows('Ajustes'));
+      await findAndTap('Voltar', shows('Ajustes'));
       await measureQuestion('Excluir a conta para sempre?', 'Excluir minha conta');
 
       // Com algo por enviar, sair pergunta.
       setAirplaneMode(true);
       try {
         await openToday(options.isLandscape);
-        await tapAway('Pular, RemedioD, 12:00');
-        await tap('Ajustes', shows('Lembretes'));
+        await findAndTap('Pular, RemedioD, 12:00');
+        await openTab('Ajustes');
         await measureQuestion('Há registros não enviados', 'Sair da conta');
       } finally {
         setAirplaneMode(false);
@@ -245,7 +254,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       assert.ok(marked.ok);
       await until('a exclusão pela metade', shows('A exclusão da conta não terminou'), { timeout: 90_000 });
       await measure('delete-account');
-      await tap('Sair da conta', shows(SIGN_IN));
+      await findAndTap('Sair da conta', shows(SIGN_IN));
 
       assert.deepEqual(found, []);
       // Tela nova sem medida reprova aqui. As duas de teste só existem neste APK.

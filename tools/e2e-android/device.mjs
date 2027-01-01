@@ -138,9 +138,9 @@ function drag(from, to) {
 export const scrollDown = () => drag(0.6, 0.35);
 export const scrollUp = () => drag(0.35, 0.6);
 /** Um arremesso, para atravessar uma lista longa; com -1, para cima. */
-export function fling(direction = 1) {
-  const { width, height } = displaySize();
-  const x = String(Math.round(width / 2));
+export function fling(direction = 1, fromLeft = displaySize().width / 2) {
+  const { height } = displaySize();
+  const x = String(Math.round(fromLeft));
   const [from, to] = [0.5 + 0.3 * direction, 0.5 - 0.3 * direction].map((part) => String(Math.round(part * height)));
   shell('input', 'swipe', x, from, x, to, '60');
 }
