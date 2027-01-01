@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <!-- A página não consegue enviar nada: nem ela, nem o que a Vercel põe nas prévias. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Chave do APK de produção</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { font: 18px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #1e293b; background: #f8fafc; }
+      button, .button { display: inline-block; box-sizing: border-box; font: inherit; font-weight: 600; min-height: 48px; padding: 0.6rem 1.25rem; border: 0; border-radius: 12px; color: #fff; background: #2563eb; text-decoration: none; }
+      button:disabled { background: #64748b; }
+      label { display: block; font-weight: 600; margin-top: 1rem; }
+      input { display: block; box-sizing: border-box; font: inherit; width: 100%; min-height: 48px; padding: 0.5rem; margin: 0.25rem 0 1rem; border: 1px solid #64748b; border-radius: 12px; background: #fff; }
+      pre { font: 16px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow-y: auto; padding: 1rem; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+      [hidden] { display: none; }
+    </style>
+    <script src="./forge.js" defer></script>
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body>
+    <h1>Chave do APK de produção</h1>
+    <p>
+      A chave é criada neste aparelho, e esta página não a envia a lugar nenhum. <strong>Não mande o arquivo, a senha nem um print
+      desta página a ninguém, nem num chat.</strong>
+    </p>
+
+    <h2>1. Criar</h2>
+    <p>Só uma vez. Se a chave já existe, vá para a parte 2: uma chave nova não atualiza o app já instalado.</p>
+    <button id="create" type="button">Criar a chave</button>
+    <p id="creating" role="status"></p>
+    <section id="created" hidden>
+      <p>Guarde os dois em lugares <strong>diferentes</strong>: o arquivo no Google Drive, por exemplo, e a senha no gerenciador de senhas.</p>
+      <p><a id="download" class="button" download="med-tracker-chave.p12">Baixar o arquivo</a></p>
+      <h3>Senha</h3>
+      <pre id="password"></pre>
+      <button type="button" data-copy="password">Copiar a senha</button>
+    </section>
+
+    <h2>2. Conferir a cópia</h2>
+    <p>Escolha o arquivo de onde você o guardou e cole a senha guardada.</p>
+    <form id="check">
+      <label for="file">Arquivo</label>
+      <input id="file" type="file" />
+      <label for="typed">Senha</label>
+      <input id="typed" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      <button type="submit">Conferir</button>
+    </form>
+    <p id="checked" role="status"></p>
+
+    <section id="ready" hidden>
+      <h2>3. Copiar para o GitHub</h2>
+      <p>No ambiente <strong>producao</strong>, crie os dois segredos.</p>
+      <h3>APK_KEY_BASE64</h3>
+      <pre id="base64"></pre>
+      <button type="button" data-copy="base64">Copiar o valor</button>
+      <h3>APK_KEY_PASSWORD</h3>
+      <p>A mesma senha da parte 2.</p>
+
+      <h2>4. Copiar para o Firebase</h2>
+      <p>O SHA-1 é público. Ele vai no app Android do projeto de produção.</p>
+      <pre id="sha1"></pre>
+      <button type="button" data-copy="sha1">Copiar o SHA-1</button>
+    </section>
+  </body>
+</html>

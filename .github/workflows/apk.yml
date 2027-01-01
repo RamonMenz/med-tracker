@@ -16,8 +16,10 @@ on:
       - tools/e2e-*/**
       - tools/emulators/**
       - tools/firebase-check/**
+      - tools/signing-key/**
       - .github/workflows/ci.yml
       - .github/workflows/android.yml
+      - .github/workflows/apk-producao.yml
 
 permissions:
   contents: read

@@ -48,6 +48,11 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test -- --ci
 
+      # O caminho do release, com uma chave descartável: sem isto, um defeito só apareceria no dia dele.
+      - name: Assinatura do APK de produção
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test tools/signing-key/test.mjs
+
   rules:
     # Este nome também é para a proteção das branches exigir.
     name: Regras do banco (emulador do Firestore)

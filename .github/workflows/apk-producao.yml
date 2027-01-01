@@ -1,0 +1,167 @@
+name: APK de produção
+
+# Gera o APK que fala com o projeto Firebase de produção (docs/primeiro-deploy.md, passo 12). Só roda na main.
+# São dois trabalhos, para os pacotes do npm e do Gradle nunca rodarem perto da chave: o primeiro compila e não
+# tem acesso a ela; o segundo a recebe do ambiente "producao" e só assina (DEC-87).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - specs/**
+      - __tests__/**
+      - tests/**
+      - test-utils/**
+      - tools/e2e-*/**
+      - tools/emulators/**
+      - tools/firebase-check/**
+      - .github/workflows/ci.yml
+      - .github/workflows/android.yml
+      - .github/workflows/apk.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      ready: ${{ steps.config.outputs.ready }}
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      # Com o mesmo nome dos de teste, um valor esquecido viraria o de teste, sem aviso.
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY_PRODUCAO }}
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN_PRODUCAO }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID_PRODUCAO }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID_PRODUCAO }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID_PRODUCAO }}
+    steps:
+      # Enquanto a produção não existir, não há o que compilar, e isso não é uma falha.
+      - name: Conferir os segredos
+        id: config
+        env:
+          TEST_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          TEST_AUTH_DOMAIN: ${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          TEST_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
+          TEST_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+          TEST_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          missing=(); repeated=()
+          check() {
+            if [ -z "${!1}" ]; then missing+=("$1_PRODUCAO"); elif [ "${!1}" = "${!2}" ]; then repeated+=("$1_PRODUCAO"); fi
+          }
+          check EXPO_PUBLIC_FIREBASE_API_KEY TEST_API_KEY
+          check EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN TEST_AUTH_DOMAIN
+          check EXPO_PUBLIC_FIREBASE_PROJECT_ID TEST_PROJECT_ID
+          check EXPO_PUBLIC_FIREBASE_APP_ID TEST_APP_ID
+          check EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID TEST_CLIENT_ID
+          if [ ${#missing[@]} -eq 5 ]; then
+            echo "::notice::Sem APK: os segredos de produção ainda não foram cadastrados (docs/primeiro-deploy.md, passo 12)."
+            exit 0
+          fi
+          [ ${#missing[@]} -eq 0 ] || echo "::error::Faltam os segredos: ${missing[*]}"
+          [ ${#repeated[@]} -eq 0 ] || echo "::error::Estes segredos têm o valor do projeto de teste: ${repeated[*]}"
+          [ $((${#missing[@]} + ${#repeated[@]})) -eq 0 ] || exit 1
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+        if: steps.config.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        if: steps.config.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        if: steps.config.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Compilar
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/nao-instale.apk"
+
+      # Ainda com a assinatura de teste, só para o trabalho seguinte.
+      - name: Entregar para assinar
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nao-instale
+          path: ${{ runner.temp }}/nao-instale.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  assinar:
+    name: Assinar
+    needs: compilar
+    if: needs.compilar.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: producao
+    env:
+      PACKAGE: com.ramonmenz.medtracker
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: nao-instale
+          path: ${{ runner.temp }}
+
+      - name: Assinar
+        id: sign
+        env:
+          APK_KEY_BASE64: ${{ secrets.APK_KEY_BASE64 }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+        run: |
+          [ -n "$APK_KEY_BASE64" ] && [ -n "$APK_KEY_PASSWORD" ] || { echo "::error::Faltam APK_KEY_BASE64 ou APK_KEY_PASSWORD no ambiente producao"; exit 1; }
+          node tools/signing-key/sign-apk.mjs "$RUNNER_TEMP/nao-instale.apk" "$RUNNER_TEMP/med-tracker.apk" | tee sha1.txt
+          echo "sha1=$(tail -1 sha1.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Conferir o pacote e as permissões
+        run: |
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump badging "$RUNNER_TEMP/med-tracker.apk" > badging.txt
+          grep -q "^package: name='$PACKAGE' " badging.txt || { echo "::error::O APK não tem o pacote de produção"; exit 1; }
+          node tools/check-apk-permissions.mjs "$RUNNER_TEMP/med-tracker.apk"
+
+      # Sem zip: no celular, o arquivo já abre o instalador.
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/med-tracker.apk
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Resumo
+        env:
+          SHA1: ${{ steps.sign.outputs.sha1 }}
+        run: |
+          {
+            echo "### APK de produção pronto"
+            echo "Baixe **med-tracker.apk**, em *Artifacts*, abaixo. Vale por 90 dias e serve para celulares de 64 bits."
+            echo "Confira no Firebase de produção: pacote \`$PACKAGE\`, SHA-1 \`$SHA1\`"
+          } >> "$GITHUB_STEP_SUMMARY"

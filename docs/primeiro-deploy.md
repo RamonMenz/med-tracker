@@ -7,7 +7,7 @@
 | Projeto Firebase | `med-tracker-teste` | `med-tracker-producao` |
 | Web na Vercel | Prévia (Preview), fechada pelo seu login | Production, aberta a quem tiver o endereço |
 | Variáveis na Vercel | As cinco, marcadas só em **Preview** | As mesmas cinco, com outros valores, só em **Production** |
-| APK | GitHub, com a chave pública de teste | Com uma chave só sua. **Ainda não existe** (passo 13) |
+| APK | GitHub, com a chave pública de teste | GitHub, com uma chave só sua (passo 12) |
 | No celular | "Teste med-tracker", pacote `com.ramonmenz.medtracker.teste` | "med-tracker", pacote `com.ramonmenz.medtracker` |
 | O que publica | Merge de um PR na `staging` | Merge do PR `staging` → `main` |
 
@@ -152,10 +152,10 @@ Repita os passos 1.1 a 1.6, com estas diferenças:
 |---|---|
 | 1.1 Projeto | Nome `med-tracker-producao` |
 | 1.3 Banco | A mesma região. **Também não muda depois** |
-| 1.4 Regras | Copie da `staging` outra vez, **no dia do release**, e publique antes do passo 12 |
+| 1.4 Regras | Copie da `staging` outra vez, **no dia do release**, e publique antes do passo 13 |
 | 1.5 Índice | Igual |
 | 1.6 App da Web | Outros valores. Não reaproveite nenhum do projeto de teste |
-| 1.7 App Android | **Pule.** O SHA-1 de teste não serve aqui: o de produção vem da chave própria (passo 13) |
+| 1.7 App Android | **Pule por enquanto.** O SHA-1 de teste não serve aqui: o de produção vem da sua chave (passo 12) |
 
 ## 10. Vercel de produção (T-004)
 
@@ -166,7 +166,7 @@ O projeto da Vercel é o mesmo. Em **Settings → Environments → Production**,
 3. **Settings → Domains:** copie o endereço de produção, que termina em `.vercel.app` e **não** tem `git-staging`.
 4. No Firebase **de produção**, **Authentication → Settings → Authorized domains → Add domain:** cole sem `https://` e sem barra no fim. Não inclua ali o endereço da homologação.
 
-Os cinco segredos do GitHub não mudam: são só do APK de teste.
+Os cinco segredos que já estão no GitHub não mudam: são do APK de teste. Os de produção têm outros nomes (passo 12).
 
 ## 11. Proteger as branches (T-002)
 
@@ -176,7 +176,36 @@ No GitHub, **Settings → Rules → Rulesets → New branch ruleset:**
 2. Exija PR, com **0 aprovações**: o GitHub não deixa aprovar o próprio PR.
 3. Exija as verificações "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)". Não exija as do Android, que não rodam em todo PR.
 
-## 12. Release (T-806)
+## 12. Chave do APK (T-005)
+
+O Android só aceita a atualização de um app se ela vier assinada com a mesma chave. **Se você perder a chave,** terá de desinstalar o app para instalar uma versão nova. Os remédios e o histórico continuam no banco. **Se outra pessoa a tiver,** poderá fazer um app falso que entra no lugar do seu.
+
+### 12.1 Criar e guardar
+
+1. No endereço da **homologação** (o que tem `git-staging`), abra `/chave/index.html`.
+2. **Criar a chave → Baixar o arquivo → Copiar a senha.**
+3. Guarde o arquivo num lugar e a senha em **outro**: o Google Drive e um gerenciador de senhas, por exemplo. O GitHub não mostra o que foi guardado nele, então esta é a única cópia.
+4. Na parte 2 da página, escolha o arquivo **de onde você o guardou**, cole a senha guardada e toque em **Conferir**. Só então aparecem os valores dos passos seguintes.
+
+**Não mande a ninguém, nem num chat, o arquivo, a senha ou um print da página.** Só o SHA-1 é público.
+
+### 12.2 Guardar no GitHub
+
+1. No repositório, **Settings → Environments → New environment** → nome `producao`, sem acento → **Configure environment**.
+2. Em **Deployment branches and tags**, troque para **Selected branches and tags → Add deployment branch or tag rule** → `main` → **Add rule**. Assim, nenhuma outra branch chega à chave.
+3. Na mesma tela, em **Environment secrets**, crie `APK_KEY_BASE64` e `APK_KEY_PASSWORD`, com os valores da página.
+4. Em **Settings → Secrets and variables → Actions → New repository secret**, cadastre os cinco valores do Firebase de **produção**, com `_PRODUCAO` no fim do nome:
+   - `EXPO_PUBLIC_FIREBASE_API_KEY_PRODUCAO`
+   - `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN_PRODUCAO`
+   - `EXPO_PUBLIC_FIREBASE_PROJECT_ID_PRODUCAO`
+   - `EXPO_PUBLIC_FIREBASE_APP_ID_PRODUCAO`
+   - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID_PRODUCAO`
+
+### 12.3 Cadastrar no Firebase
+
+No Firebase **de produção**, faça o passo 1.7 com o pacote `com.ramonmenz.medtracker`, **sem** `.teste`, e com o SHA-1 que a página mostra.
+
+## 13. Release (T-806)
 
 1. Confira que as regras de hoje da `staging` estão publicadas no Firebase de produção, e que o índice está **Ativado**.
 2. Abra [`main` ← `staging`](https://github.com/RamonMenz/med-tracker/compare/main...staging) e crie o PR.
@@ -189,11 +218,15 @@ Confira no endereço de produção:
 - O login funciona, e o remédio de mentira da homologação **não** aparece.
 - A política de privacidade não diz "Rascunho".
 - Dois remédios, uma dose de cada e o filtro do Histórico funcionam.
-- `/conferencia/index.html` dá **404**: essa página só existe na homologação.
+- `/conferencia/index.html` e `/chave/index.html` dão **404**: essas páginas só existem na homologação.
 
-## 13. APK de produção
+## 14. Instalar o APK de produção
 
-**Ainda não dá para fazer**, e a Web de produção não depende dele. Faltam a chave só sua e o lugar onde ela será gerada e guardada (T-005). A chave de teste é pública e não pode assinar o app de verdade (DEC-82).
+1. No celular, **Actions → APK de produção →** a rodada mais recente **→ Artifacts → med-tracker.apk**. O `nao-instale` é uma etapa interna e some em um dia.
+2. Confira que o SHA-1 do resumo da rodada é o mesmo que você cadastrou no Firebase (12.3).
+3. Instale, entre com o Google, ligue os lembretes e permita os alarmes.
+
+Como o repositório é público, qualquer pessoa com conta no GitHub pode baixar este APK. Isso não dá acesso aos seus dados: cada conta só lê os próprios.
 
 Os dois apps cabem no mesmo celular, cada um com os próprios dados e lembretes (DEC-85). Para não receber avisos de mentira no dia a dia, desligue os lembretes do "Teste med-tracker" quando não estiver testando.
 
@@ -201,7 +234,7 @@ Os dois apps cabem no mesmo celular, cada um com os próprios dados e lembretes 
 
 1. Cada mudança entra por PR na `staging`, e você a confere na homologação.
 2. **Se `firestore.rules` ou `firestore.indexes.json` mudou,** publique no projeto de teste antes desse merge, e no de produção antes do release. O app que já está no ar precisa continuar funcionando com as regras novas.
-3. Aprovada, vai para produção pelo PR `staging` → `main` (passo 12). Não publique em produção por outro caminho.
+3. Aprovada, vai para produção pelo PR `staging` → `main` (passo 13). Não publique em produção por outro caminho.
 
 **Se a Web de produção quebrar:** na Vercel, **Deployments →** a versão anterior da `main` → **⋯ → Instant Rollback**. Depois disso, versões novas não entram no ar sozinhas, até você promover uma. As regras do banco não voltam junto.
 
