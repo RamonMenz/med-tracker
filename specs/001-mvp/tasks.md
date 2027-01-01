@@ -95,7 +95,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 8 — Robustez e entrega
 
 - [x] **T-801** 🤖 e2e da Web completo no CI: 360 px, 200%, celular deitado, servidor mudo, alvos de 48 px. *Pronto quando* todas as telas e perguntas são medidas nos cinco formatos, e nenhuma ação fica presa com o servidor mudo. O teclado aberto (RNF-02) não existe no Chromium: fica com o teste do Android.
-- [ ] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas.
+- [x] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas. *Pronto quando* tudo passa no Android 14 e no 10 (RNF-08), e todas as telas e perguntas são medidas com a letra no máximo, em pé e deitado, nos dois temas.
 - [x] **T-803** 🤖 Medir com um ano de histórico (RNF-07, DEC-73). *Pronto quando* o teste do Android com 2.912 doses passa.
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
 - [ ] **T-805** 👤 Decidir App Check (A-08), preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.
