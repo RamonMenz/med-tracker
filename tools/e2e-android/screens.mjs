@@ -33,11 +33,13 @@ async function measureScreen(isLandscape) {
   const problems = new Set();
   const sizes = new Map();
   let previous = '';
-  for (let step = 0; ; step += 1) {
-    assert.ok(step < 40, 'a tela não acaba');
+  // Duas vezes, porque o emulador lento às vezes perde um arrasto.
+  let repeated = 0;
+  for (let step = 0; repeated < 2; step += 1) {
+    assert.ok(step < 150, 'a tela não acaba');
     const screen = await until('a tela à vista', (elements) => elements.some(({ names }) => names.length > 0));
     const seen = JSON.stringify(screen);
-    if (seen === previous) break;
+    repeated = seen === previous ? repeated + 1 : 0;
     previous = seen;
     for (const { names, isTouchable, isField, left, top, right, bottom, package: owner } of screen) {
       if (!names.length || owner !== PACKAGE) continue;
@@ -71,13 +73,12 @@ const SHAPES = {
 };
 
 /** Tela de 360 dp na menor medida. */
-async function withShape({ isLandscape, fontScale, theme }, run) {
+async function withShape({ fontScale, theme }, run) {
   try {
     shell('wm', 'size', '720x1520');
     shell('wm', 'density', '320');
     shell('settings', 'put', 'system', 'font_scale', fontScale);
     setSystemTheme(theme);
-    await setLandscape(isLandscape);
     await run();
   } finally {
     await setLandscape(false);
@@ -89,20 +90,22 @@ async function withShape({ isLandscape, fontScale, theme }, run) {
 }
 
 /** O app e o servidor como na primeira vez. */
-async function startOver() {
+async function startOver(isLandscape = false) {
   await fetch(DATABASE.replace('/v1/', '/emulator/v1/'), { method: 'DELETE' });
   shell('pm', 'clear', PACKAGE);
   openApp();
   await until('a entrada', shows(SIGN_IN), { timeout: 120_000 });
+  await setLandscape(isLandscape);
 }
 
 const TODAY = () => shell('date', '+%Y-%m-%d').trim();
 const LATE_SLOT = '23:59';
 /** Hoje aberta, pelo alto, numa tarefa nova. */
-async function openToday() {
+async function openToday(isLandscape) {
   closeApp();
   openApp();
   await until('Hoje', shows(HOME), { timeout: 90_000 });
+  await setLandscape(isLandscape);
 }
 
 for (const [shape, options] of Object.entries(SHAPES)) {
@@ -115,7 +118,10 @@ for (const [shape, options] of Object.entries(SHAPES)) {
         await sleep(1200);
         const file = `${options.isLandscape ? 'deitado' : 'em-pe'}-${name.replace(/[^\p{L}\d]+/gu, '-')}`;
         capture(`${file}-topo`);
-        for (const problem of await measureScreen(options.isLandscape)) found.push(`${name}: ${problem}`);
+        for (const problem of await measureScreen(options.isLandscape)) {
+          found.push(`${name}: ${problem}`);
+          report(`problema: ${found.at(-1)}`);
+        }
         capture(`${file}-fim`);
         measured.add(name);
         await goToTop();
@@ -123,6 +129,8 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       }
       /** Abre a pergunta, mede e desiste dela. */
       async function measureQuestion(title, opener, prepare = async () => undefined) {
+        await goToTop();
+        await find(opener);
         const before = countWindows();
         await tap(opener, (screen) => shows(title)(screen) && countWindows() > before);
         await prepare();
@@ -132,11 +140,12 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       }
       /** Toca até o botão dar lugar a outra coisa. */
       async function tapAway(label) {
+        await goToTop();
         await find(label);
         await tap(label, isGone(label));
       }
 
-      await startOver();
+      await startOver(options.isLandscape);
       await measure('(auth)/sign-in');
       openLink(`${SCHEME}:///privacy`);
       await until('a política', shows('Política de privacidade'));
@@ -182,7 +191,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await goToTop();
       await measure('(app)/history/[day]');
 
-      await openToday();
+      await openToday(options.isLandscape);
       await tap('Histórico', shows(/^Filtrar por remédio\./));
       await until('os dias', shows(/^Abrir /), { act: scrollDown });
       await goToTop();
@@ -205,7 +214,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       await measureQuestion('Encerrar o uso de RemedioC?', 'Encerrar uso');
       await measureQuestion('Apagar RemedioC?', 'Apagar remédio');
 
-      await openToday();
+      await openToday(options.isLandscape);
       await tap('Ajustes', shows('Lembretes'));
       await measure('(app)/(tabs)/settings');
       await measureQuestion('Exportar o histórico', 'Exportar o histórico', () => mark('Escolher os dias'));
@@ -217,7 +226,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       // Com algo por enviar, sair pergunta.
       setAirplaneMode(true);
       try {
-        await openToday();
+        await openToday(options.isLandscape);
         await tapAway('Pular, RemedioD, 12:00');
         await tap('Ajustes', shows('Lembretes'));
         await measureQuestion('Há registros não enviados', 'Sair da conta');
@@ -226,7 +235,7 @@ for (const [shape, options] of Object.entries(SHAPES)) {
       }
 
       // Outro aparelho começou a excluir a conta.
-      await openToday();
+      await openToday(options.isLandscape);
       const doses = `users/${await readUid()}/doses`;
       for (let wait = 0; (await countOnServer(doses)) < 2; wait += 1) {
         assert.ok(wait < 120, 'a dose registrada sem internet deveria subir');

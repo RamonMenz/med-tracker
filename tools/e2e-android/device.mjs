@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 export const KEYCODE_BACK = '4';
 /** Login e banco, no computador. */
-const EMULATOR_PORTS = '9099,8080';
+const EMULATOR_PORTS = ['9099', '8080'];
 
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 export const shell = (...args) => adb('shell', ...args);
@@ -105,14 +105,20 @@ export async function until(description, isDone, { timeout = 60_000, act = () =>
 }
 
 let isLandscape = false;
-/** Deita ou levanta o aparelho. O Android informa o tamanho sempre em pé. */
+/**
+ * Deita ou levanta o aparelho, com o app já na frente. Sempre que o app fecha, a tela inicial, que só fica em pé,
+ * levanta o aparelho e muda a escolha: depois de abrir o app, é preciso chamar de novo.
+ */
 export async function setLandscape(isOn) {
-  shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
-  shell('settings', 'put', 'system', 'user_rotation', isOn ? '1' : '0');
+  for (let attempt = 1; ; attempt += 1) {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', isOn ? '1' : '0');
+    await sleep(3000);
+    const pixels = readBytes('screencap');
+    if (pixels.readUInt32LE(0) > pixels.readUInt32LE(4) === isOn) break;
+    assert.ok(attempt < 10, `a tela deveria ter ficado ${isOn ? 'deitada' : 'em pé'}`);
+  }
   isLandscape = isOn;
-  await sleep(3000);
-  const pixels = readBytes('screencap');
-  assert.equal(pixels.readUInt32LE(0) > pixels.readUInt32LE(4), isOn, 'a tela deveria ter girado');
 }
 
 function displaySize() {
@@ -165,7 +171,7 @@ export const mark = (target) => tap(target, (screen) => pick(screen, target).som
 /** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. */
 export async function find(label) {
   const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
+  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown, timeout: 180_000 });
 }
 export async function findInSettings(label) {
   await tap('Ajustes', shows('Lembretes'));
@@ -215,14 +221,18 @@ export async function becomeRoot() {
     await sleep(3000);
   }
 }
+
 /** Os servidores param de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
-export const muteServer = (isOn) =>
-  shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', EMULATOR_PORTS, '-j', 'DROP');
-/** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
-export function mutedPackets() {
-  const rule = shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x').split('\n').find((line) => line.includes(EMULATOR_PORTS));
-  return Number(rule?.trim().split(/\s+/)[0]);
+export function muteServer(isOn) {
+  // Uma regra por porta: o Android 10 não sabe juntar as duas.
+  for (const port of EMULATOR_PORTS) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
 }
+/** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
+export const mutedPackets = () =>
+  shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x')
+    .split('\n')
+    .filter((line) => EMULATOR_PORTS.includes(/dpt:(\d+)/.exec(line)?.[1]))
+    .reduce((sum, line) => sum + Number(line.trim().split(/\s+/)[0]), 0);
 
 const luminance = (color) =>
   [16, 8, 0]
