@@ -14,6 +14,10 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** `adb shell` junta os argumentos numa linha só: sem aspas, `&` e `?` seriam lidos pelo shell. */
 export const quote = (text) => `'${text}'`;
 
+let version = 0;
+/** Nível da API: 29 é o Android 10; 34, o 14. */
+export const sdk = () => (version ||= Number(shell('getprop', 'ro.build.version.sdk')));
+
 const decode = (value) =>
   value
     .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
@@ -100,10 +104,21 @@ export async function until(description, isDone, { timeout = 60_000, act = () =>
   return assert.fail(`tempo esgotado: ${description}. Visível: ${screen.flatMap(({ names }) => names).join(' | ')}`);
 }
 
+let isLandscape = false;
+/** Deita ou levanta o aparelho. O Android informa o tamanho sempre em pé. */
+export async function setLandscape(isOn) {
+  shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+  shell('settings', 'put', 'system', 'user_rotation', isOn ? '1' : '0');
+  isLandscape = isOn;
+  await sleep(3000);
+  const pixels = readBytes('screencap');
+  assert.equal(pixels.readUInt32LE(0) > pixels.readUInt32LE(4), isOn, 'a tela deveria ter girado');
+}
+
 function displaySize() {
   const sizes = [...shell('wm', 'size').matchAll(/(\d+)x(\d+)/g)];
-  const [, width, height] = sizes.at(-1).map(Number);
-  return { width, height };
+  const [, short, long] = sizes.at(-1).map(Number);
+  return isLandscape ? { width: long, height: short } : { width: short, height: long };
 }
 export const displayWidth = () => displaySize().width;
 /** Pixels por dp. O valor trocado pelo teste vem depois do original. */
@@ -116,11 +131,12 @@ function drag(from, to) {
 }
 export const scrollDown = () => drag(0.6, 0.35);
 export const scrollUp = () => drag(0.35, 0.6);
-/** Um arremesso, para atravessar uma lista longa. */
-export function fling() {
+/** Um arremesso, para atravessar uma lista longa; com -1, para cima. */
+export function fling(direction = 1) {
   const { width, height } = displaySize();
   const x = String(Math.round(width / 2));
-  shell('input', 'swipe', x, String(Math.round(0.8 * height)), x, String(Math.round(0.2 * height)), '60');
+  const [from, to] = [0.5 + 0.3 * direction, 0.5 - 0.3 * direction].map((part) => String(Math.round(part * height)));
+  shell('input', 'swipe', x, from, x, to, '60');
 }
 
 /** Procura rolando para baixo e, se não achar, para cima; repete o toque se nada mudar em `repeatAfter` ms. */
@@ -161,11 +177,27 @@ export const focus = (label) => tap(label, () => keyboardTop() !== null);
 
 /** Topo do teclado, em pixels, ou `null` com ele fechado. */
 export function keyboardTop() {
+  if (sdk() < 30) {
+    if (!/mInputShown=true/.test(shell('dumpsys', 'input_method'))) return null;
+    // A janela do teclado ocupa a tela toda, e diz quanto dela, no alto, não é teclado.
+    const keyboard = shell('dumpsys', 'window', 'InputMethod');
+    const [, offset] = /mGivenContentInsets=\[\d+,(\d+)\]/.exec(keyboard) ?? [];
+    const [, start] = /\bmFrame=\[\d+,(\d+)\]/.exec(keyboard) ?? [];
+    return offset === undefined || start === undefined ? assert.fail(`teclado aberto, e posição não lida: ${keyboard}`) : Number(start) + Number(offset);
+  }
   const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
   return top === undefined ? null : Number(top);
 }
 
-export const setAirplaneMode = (isOn) => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+/** Antes do Android 11, exige root. */
+export function setAirplaneMode(isOn) {
+  if (sdk() >= 30) {
+    shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+    return;
+  }
+  shell('settings', 'put', 'global', 'airplane_mode_on', isOn ? '1' : '0');
+  shell('am', 'broadcast', '-a', 'android.intent.action.AIRPLANE_MODE', '--ez', 'state', String(isOn));
+}
 
 /** O adb reinicia ao mudar. */
 export async function becomeRoot() {

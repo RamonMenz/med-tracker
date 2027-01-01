@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { adb, becomeRoot, readBytes, report, shell, sleep } from './device.mjs';
+import { adb, becomeRoot, readBytes, report, sdk, shell, sleep } from './device.mjs';
 
 const { android, name, scheme } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
 export const PACKAGE = android.package;
@@ -82,8 +82,9 @@ export async function installApp(apk, { hasPermissions = true } = {}) {
   await becomeRoot();
   adb('install', '-r', apk);
   shell('pm', 'clear', PACKAGE);
-  shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', hasPermissions ? 'allow' : 'default');
-  if (hasPermissions) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
+  // Antes do Android 12 e do 13, elas não existem, e o que pedem já vem permitido.
+  if (sdk() >= 31) shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', hasPermissions ? 'allow' : 'default');
+  if (sdk() >= 33 && hasPermissions) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
 }
 
 /** O relógio e o fuso passam a ser do teste. */

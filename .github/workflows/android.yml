@@ -118,7 +118,7 @@ jobs:
           key: ${{ steps.apk.outputs.cache-primary-key }}
 
   emulador:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.suite }} no emulador (Android ${{ matrix.android }})
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -126,13 +126,22 @@ jobs:
       # Um não depende do outro: os lembretes mudam o relógio e reiniciam o aparelho.
       fail-fast: false
       matrix:
+        suite: [App, Lembretes, Telas]
+        # O 10 é o mais antigo que o app promete (RNF-08).
+        android: [14, 10]
         include:
-          - name: App no emulador
-            evidence: e2e-android
-            script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test tools/e2e-android/e2e.mjs"
-          - name: Lembretes no emulador
-            evidence: e2e-lembretes
-            script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test --test-concurrency=1 tools/e2e-android/app-reminders.mjs tools/e2e-android/reminders.mjs"
+          - android: 14
+            api: 34
+          - android: 10
+            api: 29
+          - suite: App
+            files: tools/e2e-android/e2e.mjs
+          - suite: Lembretes
+            files: tools/e2e-android/app-reminders.mjs tools/e2e-android/reminders.mjs
+          - suite: Telas
+            files: tools/e2e-android/screens.mjs
+    env:
+      EVIDENCE: e2e-${{ matrix.suite }}-android-${{ matrix.android }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -169,9 +178,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_APK: ${{ runner.temp }}/apk/app-release.apk
-          E2E_EVIDENCE: ${{ runner.temp }}/${{ matrix.evidence }}
+          E2E_EVIDENCE: ${{ runner.temp }}/${{ env.EVIDENCE }}
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           # Sem os serviços do Google, que travavam num emulador recém-criado (visto no Aferi).
           target: default
           arch: x86_64
@@ -180,14 +189,14 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ${{ matrix.script }}
+          script: npx firebase emulators:exec --only auth,firestore --project demo-med-tracker "node --test --test-concurrency=1 ${{ matrix.files }}"
 
       - name: Guardar capturas e log
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.evidence }}
-          path: ${{ runner.temp }}/${{ matrix.evidence }}
+          name: ${{ env.EVIDENCE }}
+          path: ${{ runner.temp }}/${{ env.EVIDENCE }}
           retention-days: 7
           if-no-files-found: ignore
 
@@ -196,7 +205,7 @@ jobs:
       - name: Capturas no log
         if: always()
         run: |
-          cd "$RUNNER_TEMP/${{ matrix.evidence }}" || exit 0
+          cd "$RUNNER_TEMP/${{ env.EVIDENCE }}" || exit 0
           echo "::group::capturas.tar.gz em base64"
           tar cz *.png | base64 -w 20000
           echo "::endgroup::"
