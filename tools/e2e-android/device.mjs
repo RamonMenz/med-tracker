@@ -199,11 +199,21 @@ export function setAirplaneMode(isOn) {
   shell('am', 'broadcast', '-a', 'android.intent.action.AIRPLANE_MODE', '--ez', 'state', String(isOn));
 }
 
-/** O adb reinicia ao mudar. */
+/** O adb reinicia ao mudar. Logo depois de o aparelho ligar, ele às vezes recusa o pedido ou cai: então, pede de novo. */
 export async function becomeRoot() {
-  adb('root');
-  await sleep(3000);
-  adb('wait-for-device');
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      adb('root');
+      await sleep(3000);
+      adb('wait-for-device');
+      if (shell('id', '-u').trim() === '0') return;
+    } catch (error) {
+      if (attempt === 10) throw error;
+      report(`adb root, tentativa ${attempt}: ${error.message.trim().replaceAll('\n', ' ')}`);
+    }
+    assert.ok(attempt < 10, 'o aparelho deveria aceitar o root');
+    await sleep(3000);
+  }
 }
 /** Os servidores param de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
 export const muteServer = (isOn) =>
