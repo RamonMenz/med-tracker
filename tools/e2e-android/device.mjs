@@ -1,10 +1,11 @@
 // Lê e toca a tela de um aparelho Android só com `adb`. Adaptado de tools/e2e-android/e2e.mjs do Aferi.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 export const KEYCODE_BACK = '4';
 /** Login e banco, no computador. */
-const EMULATOR_PORTS = '9099,8080';
+const EMULATOR_PORTS = ['9099', '8080'];
 
 export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 export const shell = (...args) => adb('shell', ...args);
@@ -13,6 +14,10 @@ export const report = (text) => process.stdout.write(`# ${text}\n`);
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** `adb shell` junta os argumentos numa linha só: sem aspas, `&` e `?` seriam lidos pelo shell. */
 export const quote = (text) => `'${text}'`;
+
+let version = 0;
+/** Nível da API: 29 é o Android 10; 34, o 14. */
+export const sdk = () => (version ||= Number(shell('getprop', 'ro.build.version.sdk')));
 
 const decode = (value) =>
   value
@@ -100,10 +105,27 @@ export async function until(description, isDone, { timeout = 60_000, act = () =>
   return assert.fail(`tempo esgotado: ${description}. Visível: ${screen.flatMap(({ names }) => names).join(' | ')}`);
 }
 
+let isLandscape = false;
+/**
+ * Deita ou levanta o aparelho, com o app já na frente. Sempre que o app fecha, a tela inicial, que só fica em pé,
+ * levanta o aparelho e muda a escolha: depois de abrir o app, é preciso chamar de novo.
+ */
+export async function setLandscape(isOn) {
+  for (let attempt = 1; ; attempt += 1) {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', isOn ? '1' : '0');
+    await sleep(3000);
+    const pixels = readBytes('screencap');
+    if (pixels.readUInt32LE(0) > pixels.readUInt32LE(4) === isOn) break;
+    assert.ok(attempt < 10, `a tela deveria ter ficado ${isOn ? 'deitada' : 'em pé'}`);
+  }
+  isLandscape = isOn;
+}
+
 function displaySize() {
   const sizes = [...shell('wm', 'size').matchAll(/(\d+)x(\d+)/g)];
-  const [, width, height] = sizes.at(-1).map(Number);
-  return { width, height };
+  const [, short, long] = sizes.at(-1).map(Number);
+  return isLandscape ? { width: long, height: short } : { width: short, height: long };
 }
 export const displayWidth = () => displaySize().width;
 /** Pixels por dp. O valor trocado pelo teste vem depois do original. */
@@ -116,11 +138,15 @@ function drag(from, to) {
 }
 export const scrollDown = () => drag(0.6, 0.35);
 export const scrollUp = () => drag(0.35, 0.6);
-/** Um arremesso, para atravessar uma lista longa. */
-export function fling() {
-  const { width, height } = displaySize();
-  const x = String(Math.round(width / 2));
-  shell('input', 'swipe', x, String(Math.round(0.8 * height)), x, String(Math.round(0.2 * height)), '60');
+/** Passos curtos, para nenhum botão passar direto entre duas leituras de uma tela baixa. */
+const creepDown = () => drag(0.6, 0.48);
+const creepUp = () => drag(0.48, 0.6);
+/** Um arremesso, para atravessar uma lista longa; com -1, para cima. */
+export function fling(direction = 1, fromLeft = displaySize().width / 2) {
+  const { height } = displaySize();
+  const x = String(Math.round(fromLeft));
+  const [from, to] = [0.5 + 0.3 * direction, 0.5 - 0.3 * direction].map((part) => String(Math.round(part * height)));
+  shell('input', 'swipe', x, from, x, to, '60');
 }
 
 /** Procura rolando para baixo e, se não achar, para cima; repete o toque se nada mudar em `repeatAfter` ms. */
@@ -146,10 +172,36 @@ export function tap(target, isDone, { timeout = 90_000, repeatAfter = 10_000 } =
 /** Marca uma opção ou caixa e espera ela constar como marcada: com o emulador lento, o Android às vezes perde o toque. */
 export const mark = (target) => tap(target, (screen) => pick(screen, target).some(({ isChecked }) => isChecked));
 
-/** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. */
-export async function find(label) {
+/**
+ * O desenho da tela, sem a barra de status, que tem o relógio. Dois iguais: a tela parou de andar. Os nomes não
+ * bastam: um texto mais alto que a tela ocupa o mesmo lugar depois de rolar.
+ */
+export function readPicture() {
+  const pixels = readBytes('screencap');
+  const rowBytes = pixels.readUInt32LE(0) * 4;
+  return createHash('sha1').update(pixels.subarray(16 + rowBytes * Math.round(40 * pixelsPerDp()))).digest('hex');
+}
+
+/** Rola até o botão estar inteiro à vista: tocar numa beirada só rolaria a tela. No fim da tela, volta procurando. */
+export function find(label) {
   const isWhole = ({ top, bottom }) => bottom - top >= 40 * pixelsPerDp();
-  await until(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), { act: scrollDown });
+  return search(`o botão ${label}`, (elements) => pick(elements, label).some(isWhole), scrollDown, scrollUp);
+}
+/** O mesmo, em passos curtos, até `isDone`. */
+export const searchSlowly = (description, isDone) => search(description, isDone, creepDown, creepUp);
+
+async function search(description, isDone, down, up) {
+  let scroll = down;
+  let previous = '';
+  await until(description, isDone, {
+    timeout: 240_000,
+    act: () => {
+      const picture = readPicture();
+      if (picture === previous) scroll = scroll === down ? up : down;
+      previous = picture;
+      scroll();
+    },
+  });
 }
 export async function findInSettings(label) {
   await tap('Ajustes', shows('Lembretes'));
@@ -161,26 +213,56 @@ export const focus = (label) => tap(label, () => keyboardTop() !== null);
 
 /** Topo do teclado, em pixels, ou `null` com ele fechado. */
 export function keyboardTop() {
+  if (sdk() < 30) {
+    if (!/mInputShown=true/.test(shell('dumpsys', 'input_method'))) return null;
+    // A janela do teclado ocupa a tela toda, e diz quanto dela, no alto, não é teclado.
+    const keyboard = shell('dumpsys', 'window', 'InputMethod');
+    const [, offset] = /mGivenContentInsets=\[\d+,(\d+)\]/.exec(keyboard) ?? [];
+    const [, start] = /\bmFrame=\[\d+,(\d+)\]/.exec(keyboard) ?? [];
+    return offset === undefined || start === undefined ? assert.fail(`teclado aberto, e posição não lida: ${keyboard}`) : Number(start) + Number(offset);
+  }
   const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
   return top === undefined ? null : Number(top);
 }
 
-export const setAirplaneMode = (isOn) => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+/** Antes do Android 11, exige root. */
+export function setAirplaneMode(isOn) {
+  if (sdk() >= 30) {
+    shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+    return;
+  }
+  shell('settings', 'put', 'global', 'airplane_mode_on', isOn ? '1' : '0');
+  shell('am', 'broadcast', '-a', 'android.intent.action.AIRPLANE_MODE', '--ez', 'state', String(isOn));
+}
 
-/** O adb reinicia ao mudar. */
+/** O adb reinicia ao mudar. Logo depois de o aparelho ligar, ele às vezes recusa o pedido ou cai: então, pede de novo. */
 export async function becomeRoot() {
-  adb('root');
-  await sleep(3000);
-  adb('wait-for-device');
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      adb('root');
+      await sleep(3000);
+      adb('wait-for-device');
+      if (shell('id', '-u').trim() === '0') return;
+    } catch (error) {
+      if (attempt === 10) throw error;
+      report(`adb root, tentativa ${attempt}: ${error.message.trim().replaceAll('\n', ' ')}`);
+    }
+    assert.ok(attempt < 10, 'o aparelho deveria aceitar o root');
+    await sleep(3000);
+  }
 }
+
 /** Os servidores param de responder, sem recusar a conexão, como com sinal fraco. Exige root. */
-export const muteServer = (isOn) =>
-  shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', EMULATOR_PORTS, '-j', 'DROP');
-/** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
-export function mutedPackets() {
-  const rule = shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x').split('\n').find((line) => line.includes(EMULATOR_PORTS));
-  return Number(rule?.trim().split(/\s+/)[0]);
+export function muteServer(isOn) {
+  // Uma regra por porta: o Android 10 não sabe juntar as duas.
+  for (const port of EMULATOR_PORTS) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
 }
+/** Pacotes que ficaram sem resposta desde `muteServer(true)`. */
+export const mutedPackets = () =>
+  shell('iptables', '-L', 'OUTPUT', '-v', '-n', '-x')
+    .split('\n')
+    .filter((line) => EMULATOR_PORTS.includes(/dpt:(\d+)/.exec(line)?.[1]))
+    .reduce((sum, line) => sum + Number(line.trim().split(/\s+/)[0]), 0);
 
 const luminance = (color) =>
   [16, 8, 0]

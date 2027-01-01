@@ -77,7 +77,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 - [x] **T-602** 🤖 Aplicar o plano ao aparelho. *Pronto quando* RF-31 e RF-34 passam no emulador, e lista ainda não carregada não apaga avisos. Incluir o ícone da notificação: sem ele, aparece um quadrado branco na barra (visto na T-601).
 - [x] **T-603** 🤖 Toque na notificação e tela do horário. *Pronto quando* RF-32 e META-1 passam com o app aberto, em segundo plano e fechado, e com aviso de ontem. Incluir o app encerrado pelo Android, mas ainda nos recentes: visto na T-601, um link novo reabre a tela com o link anterior. E o app com o processo vivo e a tela recriada: visto na T-602, o link não chega, e ele abre em Hoje.
 - [x] **T-604** 🤖 Convite, Ajustes completos (RF-50), nome na notificação e avisos de bloqueio (DEC-77 a DEC-80). *Pronto quando* RF-30, RF-35, RF-36, RF-38 e RF-50 passam, e a tela diz quando um aviso não pôde ser agendado.
-- [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes. O app de prova já deu dois avisos na hora, depois de cerca de 65 minutos fora do carregador e com pouco uso (plano, 3.8); falta com o app de verdade, durante a noite, parado e fora do carregador, com e sem a permissão.
+- [ ] **T-605** 📱 Um dia inteiro no aparelho, com o celular parado. *Pronto quando* há uma tabela com hora prevista e hora real de cada aviso, com e sem a permissão de alarmes. O app de prova já deu dois avisos na hora, depois de cerca de 65 minutos fora do carregador e com pouco uso (plano, 3.8). No app de verdade, um aviso das 07:00 tocou na hora (01/01/2027). Falta durante a noite, parado e fora do carregador, com e sem a permissão.
 - [x] **T-606** 🤖 Dizer uma vez, depois de uma mudança de fuso, que os horários seguem a hora do celular (DEC-81). *Pronto quando* SEG-10 e B-03 passam na tela. Os avisos já seguem o fuso novo (T-601); faltava uma tarefa para o texto.
 
 **Fase pronta quando:** os avisos chegam no aparelho do autor, e cada atraso está anotado.
@@ -95,7 +95,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 8 — Robustez e entrega
 
 - [x] **T-801** 🤖 e2e da Web completo no CI: 360 px, 200%, celular deitado, servidor mudo, alvos de 48 px. *Pronto quando* todas as telas e perguntas são medidas nos cinco formatos, e nenhuma ação fica presa com o servidor mudo. O teclado aberto (RNF-02) não existe no Chromium: fica com o teste do Android.
-- [ ] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas.
+- [x] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas. *Pronto quando* tudo passa no Android 14 e no 10 (RNF-08), e todas as telas e perguntas são medidas com a letra no máximo, em pé e deitado, nos dois temas.
 - [x] **T-803** 🤖 Medir com um ano de histórico (RNF-07, DEC-73). *Pronto quando* o teste do Android com 2.912 doses passa.
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.
 - [ ] **T-805** 👤 App Check decidido: fica fora (DEC-86). Falta preencher o responsável e o contato (A-09) e conferir a política de privacidade publicada.

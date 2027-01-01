@@ -1,29 +1,23 @@
 // Abre o APK de teste num emulador Android e confere as peças de tela. Uso: ver README.md.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  adb, becomeRoot, displayWidth, findInSettings, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
-  pixelsPerDp, press, quote, readBytes, readColors, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap,
+  APP_NAME, capture, closeApp, CONSENT, countOnServer, DATABASE, daysAgo, EVIDENCE, failRealSignIn, HOME, none, openApp, openLink, PACKAGE, prepareDevice, readUid,
+  SCHEME, seedMedication, seedSchedule, setSystemTheme, SIGN_IN, text, withLargestText,
+} from './app.mjs';
+import {
+  adb, displayWidth, findInSettings, fling, focus, isGone, KEYCODE_BACK, keyboardTop, mark, mutedPackets, muteServer, notRespondingReports, pick,
+  pixelsPerDp, press, readBytes, readColors, readScreen, report, scrollDown, scrollUp, sdk, setAirplaneMode, shell, shows, sleep, tap,
   until,
 } from './device.mjs';
 
-const { android, name: APP_NAME, scheme: SCHEME } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
-const PACKAGE = android.package;
-const APK = process.env.E2E_APK;
-const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 /** `bg` de src/theme/colors.ts. */
 const BACKGROUND = { claro: '#F8FAFC', escuro: '#0B1220' };
 
-const capture = (name) => writeFileSync(path.join(EVIDENCE, `${name}.png`), readBytes('screencap', '-p'));
-const closeApp = () => shell('am', 'force-stop', PACKAGE);
-const openApp = () => shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
-const openLink = (link) =>
-  shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', quote(link), PACKAGE);
-const setSystemTheme = (theme) => shell('cmd', 'uimode', 'night', theme === 'escuro' ? 'yes' : 'no');
 const isFromApp = (screen) => screen.some((element) => element.package === PACKAGE && element.names.length > 0);
 
 async function openShowcase() {
@@ -31,25 +25,7 @@ async function openShowcase() {
   await until('o mostruário abre', shows('Mostruário'), { timeout: 90_000 });
 }
 
-/** Há doses às 00:00 e às 23:59: perto da meia-noite, o app não pergunta nada, e a que falta já passou. */
-function setClockToMidday() {
-  const offset = 12 - new Date().getUTCHours();
-  // Nestes nomes o sinal é ao contrário.
-  const zone = `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
-  shell('settings', 'put', 'global', 'auto_time_zone', '0');
-  shell('cmd', 'alarm', 'set-timezone', zone);
-  assert.match(shell('date', '+%H').trim(), /^1[23]$/, `o aparelho deveria estar em ${zone}`);
-}
-
-before(async () => {
-  assert.ok(APK, 'defina E2E_APK com o caminho do APK');
-  mkdirSync(EVIDENCE, { recursive: true });
-  // O emulador tem teclado físico: sem isto, o da tela não aparece.
-  shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
-  setSystemTheme('claro');
-  setClockToMidday();
-  adb('install', '-r', APK);
-});
+before(prepareDevice);
 
 afterEach((context) => capture(`fim-${context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 50)}`));
 
@@ -58,31 +34,11 @@ after(() => {
   report(shell('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split('\n').slice(-40).join('\n# '));
 });
 
-const SIGN_IN = 'Entrar com o Google';
-const CONSENT = 'Autorizo o uso dos meus dados de remédios, horários e doses para registro e lembretes.';
-/** A data por extenso, no alto de Hoje: o nome da aba está sempre à vista. */
-const HOME = /^(domingo|segunda|terça|quarta|quinta|sexta|sábado), \d\d\/\d\d\/\d{4}$/;
-
 test('sem conta, o app abre na tela de entrada', async () => {
   report(openApp().trim().replaceAll('\n', '; '));
   await until('a tela de entrada aparece', shows(SIGN_IN), { timeout: 120_000 });
   capture('entrada');
 });
-
-/** O primeiro toque depois de abrir usa o login de verdade (tools/emulators/google.native.ts), que aqui falha. */
-async function failRealSignIn() {
-  const message = 'Não foi possível entrar. Tente de novo.';
-  press(pick(readScreen(), SIGN_IN)[0]);
-  await until('a mensagem de falha', shows(message), {
-    act: (screen) => {
-      // O Android pode cobrir a tela com um aviso próprio sobre os serviços que faltam.
-      if (screen.length === 0 || shows(SIGN_IN)(screen)) return;
-      capture('servicos-do-google');
-      report(`aviso do Android: ${screen.flatMap(({ names }) => names).join(' | ')}`);
-      shell('input', 'keyevent', KEYCODE_BACK);
-    },
-  });
-}
 
 test('sem os serviços do Google, entrar vira uma mensagem', failRealSignIn);
 
@@ -113,7 +69,6 @@ test('sem internet, autorizar diz que o servidor não respondeu; com ela, mostra
 });
 
 test('fechado e reaberto, o app continua na conta: com rede, com o servidor mudo e sem rede', async () => {
-  await becomeRoot();
   const states = {
     'com rede': () => {},
     'servidor mudo': muteServer,
@@ -310,21 +265,6 @@ test('Voltar fecha o diálogo sem confirmar', async () => {
   await until('nada foi confirmado, e o app continua aberto', shows('Confirmações: 0'), { act: scrollUp });
 });
 
-/** Letra no máximo do Android 14 e tela de 360 dp de largura. */
-async function withLargestText(run) {
-  try {
-    shell('wm', 'size', '720x1520');
-    shell('wm', 'density', '320');
-    shell('settings', 'put', 'system', 'font_scale', '2.0');
-    await sleep(3000);
-    await run();
-  } finally {
-    shell('wm', 'size', 'reset');
-    shell('wm', 'density', 'reset');
-    shell('settings', 'put', 'system', 'font_scale', '1.0');
-  }
-}
-
 test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado', async () => {
   await withLargestText(async () => {
     closeApp();
@@ -338,15 +278,6 @@ test('com a letra no máximo e 360 dp de largura, o diálogo pode ser confirmado
   });
 });
 
-const DATABASE = 'http://127.0.0.1:8080/v1/projects/demo-med-tracker/databases/(default)/documents';
-async function countOnServer(collection) {
-  const response = await fetch(`${DATABASE}/${collection}`, { headers: { Authorization: 'Bearer owner' } });
-  return (await response.json()).documents?.length ?? 0;
-}
-async function readUid() {
-  const [{ name }] = (await (await fetch(`${DATABASE}/users`, { headers: { Authorization: 'Bearer owner' } })).json()).documents;
-  return name.split('/').at(-1);
-}
 async function countMedications() {
   const uid = await readUid();
   return Promise.all(['medications', 'schedules'].map((collection) => countOnServer(`users/${uid}/${collection}`)));
@@ -574,30 +505,6 @@ test('apagar um remédio: sem internet não apaga nada; com ela, some da lista e
   await waitForCounts(0, 0);
   await until('a lista vazia', shows('Nenhum remédio cadastrado.'));
 });
-
-const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
-const text = (value) => ({ stringValue: value });
-const none = { nullValue: null };
-
-/** Grava direto no servidor, como se viesse de outro aparelho. */
-async function saveOnServer(document, fields) {
-  const response = await fetch(`${DATABASE}/users/${await readUid()}/${document}`, {
-    method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
-  });
-  assert.ok(response.ok);
-}
-
-const seedMedication = (id, name) =>
-  saveOnServer(`medications/${id}`, {
-    name: text(name), note: none, status: text('active'), createdAt: { timestampValue: daysAgo(10) }, updatedAt: { timestampValue: daysAgo(10) },
-  });
-
-/** Uma versão da agenda que vale desde `start` dias atrás. Sem horários, encerra o uso. */
-const seedSchedule = (id, start, times) =>
-  saveOnServer(`schedules/agenda-${id}-${start}`, {
-    medicationId: text(id), kind: text(times.length ? 'fixed' : 'stopped'), doseLabel: text('1comprimido'), times: { arrayValue: { values: times.map(text) } },
-    weekdays: none, intervalHours: none, effectiveFrom: text(`${daysAgo(start).slice(0, 10)}T00:00`), endDate: none, createdAt: { timestampValue: daysAgo(start) },
-  });
 
 test('Hoje mostra as doses por horário; sem internet, não afirma que falta registro; e cabe com a letra no máximo', async () => {
   // Um remédio de dez dias atrás, com uma dose que já passou e uma que falta.
@@ -928,7 +835,8 @@ async function stallsDuring(description, action) {
 test('com um ano de histórico e os lembretes ligados, salvar uma dose não trava a tela', async () => {
   // Cada registro refaz o plano de avisos.
   closeApp();
-  shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
+  // Antes do Android 13, não há essa permissão: os avisos já vêm permitidos.
+  if (sdk() >= 33) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
   openLink(`${SCHEME}:///avisos?order=${encodeURIComponent(JSON.stringify({ id: 'ligar', preferences: { isOn: true, showsMedications: true } }))}`);
   await until('os lembretes ligados', shows(/^Pronto ligar,/), { timeout: 90_000 });
   closeApp();
@@ -998,6 +906,8 @@ test('a cópia de um celular para outro não leva nada do app', () => {
   try {
     // Na cópia comum, `allowBackup: false` basta: o Android nem tenta.
     assert.match(backUp(), /Backup is not allowed/);
+    // Antes do Android 12, vale também para a passagem direta entre aparelhos.
+    if (sdk() < 31) return;
     // Na passagem direta entre aparelhos, ele não vale (Android 12 em diante), e só as regras de extração protegem.
     shell('settings', 'put', 'secure', PARAMETERS, 'is_device_transfer=true');
     // Este transporte recusa o pacote quando há zero bytes a copiar.

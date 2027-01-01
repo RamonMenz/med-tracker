@@ -152,7 +152,7 @@ O que a T-602 definiu (`src/features/reminders/`):
 - Com o nome desligado, nem o texto **nem os dados internos** do aviso levam o nome. A biblioteca guarda esse conteúdo no armazenamento do app.
 - Dados internos: dono (`uid`), horário e, se houver, o dia.
 - O aviso repetido tem sempre o mesmo conteúdo e não sabe o dia. O app usa a hora de entrega: vale a ocorrência mais recente daquele horário até aquele momento. Um aviso das 23:50 entregue às 00:02 é do dia anterior.
-- O toque abre `/slot/2026-12-28/0800`, com só as doses daquele horário. O dia e o horário vêm dos dados do aviso, sem passar por um link (DEC-75), e o endereço nunca leva nome de remédio. Aviso de outra conta não abre nada; sem conta aberta, o toque espera a entrada. O toque só é atendido com o app à frente: ele chega antes, e o Android pode estar para recriar a tela, que se perderia (visto no emulador). Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
+- O toque abre `/slot/2026-12-28/0800`, com só as doses daquele horário. O dia e o horário vêm dos dados do aviso, sem passar por um link (DEC-75), e o endereço nunca leva nome de remédio. Aviso de outra conta não abre nada; sem conta aberta, o toque espera a entrada. O toque só é atendido com o app à frente: ele chega antes, e o Android pode estar para recriar a tela, que se perderia (visto no emulador). Se ela for recriada até 10 s depois de o aviso abrir, a nova o abre de novo (`recently-opened.ts`; visto no Android 10). Base: `useNotificationRedirect.native.ts` e `bp-tracker/app/record.tsx`.
 
 ### 3.5 Módulo Android `med-reminders`
 
@@ -331,7 +331,7 @@ O limite é de 50 mil por dia no projeto: por volta de 40 pessoas ativas. Basta 
 | Telas | Comportamento, papéis, nomes, textos proibidos | Testing Library |
 | Tema | Contraste AA | Jest |
 | Web de ponta a ponta | Do login ao CSV; todas as telas em pé, deitado, a 200% e no computador; servidor mudo; alvos de 48 px | Playwright e emuladores |
-| Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede, letra no máximo | Emulador Android, no GitHub: quando muda a parte nativa ou o próprio teste, ou à mão ([como funciona](../../tools/e2e-android/README.md)) |
+| Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede; todas as telas com a letra no máximo, em pé e deitado, nos dois temas; Android 14 e 10 | Emulador Android, no GitHub: quando muda a parte nativa ou o próprio teste, ou à mão ([como funciona](../../tools/e2e-android/README.md)) |
 | Aparelho | Doze real, fabricante, TalkBack, 14 dias de uso | Roteiro manual |
 
 **Casos obrigatórios do domínio**
