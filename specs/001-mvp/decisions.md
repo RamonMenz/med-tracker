@@ -109,7 +109,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | A-08 | App Check no MVP? | Autor | T-805 | Fica fora; as rules protegem os dados |
 | A-09 | Quem é o controlador e qual o contato. O texto da política e da autorização foi aprovado pelo autor em 28/12/2026 | Autor | T-805 | A política aparece como rascunho (`PRIVACY_CONTROLLER` em `src/lib/legal.ts`), e o app não vai para outras pessoas |
 | A-11 | Licença do repositório público | Autor | Quando quiser | Sem licença: todos os direitos reservados |
-| A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`), a confirmar no console |
+| A-12 | Região dos bancos | Autor | T-003; **não muda depois** | São Paulo (`southamerica-east1`). Confirmada no banco de teste em 31/12/2026; falta a produção, que deve usar a mesma |
 
 ## 3. Suposições
 
@@ -150,7 +150,7 @@ Surgiram ao escrever e não estavam nas perguntas.
 | Políticas da Play e Anvisa | Só trechos de busca; as páginas não abriram neste ambiente |
 | Botão de ação com o app fechado pela biblioteca | **Provado** no emulador com o serviço próprio que estende o dela (T-106) |
 | Avisos sem `google-services.json` | **Provado** no emulador e no aparelho (T-106) |
-| Login sem `google-services.json` | Hipótese (T-302) |
+| Login sem `google-services.json` | **Provado** no aparelho, no projeto de teste (T-302) |
 | Cota diária | Estimativa (T-705) |
 
 No Aferi, quase tudo do Android foi conferido em **emulador**. O comportamento em aparelho, sobretudo a economia de energia dos fabricantes, é a maior incerteza deste projeto.

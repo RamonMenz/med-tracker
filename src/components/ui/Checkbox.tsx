@@ -26,10 +26,13 @@ export function Checkbox({ label, isChecked, onChange, disabled = false }: Check
       aria-disabled={disabled}
       disabled={disabled}
       onPress={() => onChange(!isChecked)}
-      className="min-h-[56px] flex-row items-center gap-3 rounded-2xl border-2 bg-light-surface p-4 dark:bg-dark-surface"
+      className="min-h-[56px] flex-row flex-wrap items-center gap-3 rounded-2xl border-2 bg-light-surface p-4 dark:bg-dark-surface"
       style={{ borderColor: disabled ? palette.controlBorder : palette.primary }}
     >
-      <Icon size={28} color={disabled ? palette.muted : palette.primary} aria-hidden />
+      {/* Com zoom de 200%, os dois não cabem lado a lado: o texto desce para a linha de baixo. */}
+      <View className="shrink-0">
+        <Icon size={28} color={disabled ? palette.muted : palette.primary} aria-hidden />
+      </View>
       <View className="shrink grow basis-24">
         <Text variant="label" color={disabled ? palette.muted : undefined}>
           {label}

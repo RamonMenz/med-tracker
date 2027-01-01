@@ -326,7 +326,7 @@ O limite é de 50 mil por dia no projeto: por volta de 40 pessoas ativas. Basta 
 | Sincronização | Rede que cai, app fechado, dois aparelhos, resposta perdida | Emulador, modelo de `tests/random-use.rules.test.ts` |
 | Telas | Comportamento, papéis, nomes, textos proibidos | Testing Library |
 | Tema | Contraste AA | Jest |
-| Web de ponta a ponta | Do login ao CSV, 360 px, 200%, servidor mudo, alvos de 48 px | Playwright e emuladores |
+| Web de ponta a ponta | Do login ao CSV; todas as telas em pé, deitado, a 200% e no computador; servidor mudo; alvos de 48 px | Playwright e emuladores |
 | Android de ponta a ponta | Avisos, adiar, reinício, fuso, sem rede, letra no máximo | Emulador Android, no GitHub: quando muda a parte nativa ou o próprio teste, ou à mão ([como funciona](../../tools/e2e-android/README.md)) |
 | Aparelho | Doze real, fabricante, TalkBack, 14 dias de uso | Roteiro manual |
 

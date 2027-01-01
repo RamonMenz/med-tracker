@@ -12,7 +12,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 - [x] **T-001** 👤 Revisar e aprovar as specs neste PR.
 - [ ] **T-002** 👤 Proteger `main` e `staging`: PR obrigatório; CI obrigatório, com os três jobs: "App (lint, tipos e testes)", "Regras do banco (emulador do Firestore)" e "Web de ponta a ponta (Chromium e emulador)".
-- [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.** O de teste primeiro; o de produção, só depois da homologação (DEC-84).
+- [ ] **T-003** 👤 Criar os dois projetos Firebase (teste e produção), no Spark, com login do Google e Firestore. **Escolher a região com cuidado: ela não muda depois.** O de teste primeiro; o de produção, só depois da homologação (DEC-84). **O de teste está pronto** desde 31/12/2026, em `southamerica-east1`.
 - [ ] **T-004** 👤 Criar o projeto na Vercel, com as variáveis de cada ambiente.
 - [ ] **T-005** 👤 Criar o projeto na EAS e confirmar o pacote (A-02). Só para produção: o APK de teste sai do GitHub (DEC-82).
 - [x] **T-006** 🤖 Preparar o primeiro deploy só pelo navegador: `vercel.json`, página da T-704 na prévia, APK de teste pelo GitHub e [passo a passo](../../docs/primeiro-deploy.md) (DEC-82 e DEC-83). *Pronto quando* a build da Vercel passa aqui com valores de mentira, e o GitHub compila e assina o APK de 64 bits.
@@ -43,7 +43,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 ## Fase 3 — Conta e consentimento
 
 - [x] **T-301** 🤖 Login com Google na Web e no Android, sessão que persiste e abertura com servidor mudo. *Pronto quando* RF-01 e RNF-03 passam nos emuladores.
-- [ ] **T-302** 👤📱 Login real no projeto de teste, com o certificado do [APK de teste](../../docs/primeiro-deploy.md). *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável.
+- [x] **T-302** 👤📱 Login real no projeto de teste, com o certificado do [APK de teste](../../docs/primeiro-deploy.md). *Pronto quando* o autor entra no aparelho. Confirmar se `google-services.json` é mesmo dispensável. **Conferido** em 31/12/2026: o autor entrou no celular com o APK do GitHub, gerado sem esse arquivo, e viu lá o remédio cadastrado na Web.
 - [x] **T-303** 🤖👤 Consentimento, política de privacidade e apresentação. *Pronto quando* RF-02 passa, inclusive por link direto. Textos aprovados pelo autor em 28/12/2026; o responsável e o contato ficam na A-09.
 - [x] **T-304** 🤖 Sair, com aviso de pendências e limpeza do aparelho e do navegador, inclusive da cópia do aceite. A T-303 fez só a saída simples, para quem não autoriza. *Pronto quando* RF-03 passa, e não sobra dado no IndexedDB.
 - [x] **T-305** 🤖 Excluir a conta, com retomada e nova identificação, também para quem não aceita uma versão nova da política. *Pronto quando* RF-04 passa com falha simulada **em cada etapa**, e o banco é lido depois para provar que está vazio.
@@ -94,7 +94,7 @@ Uma tarefa só é marcada com `[x]` quando o critério foi **executado**, com o 
 
 ## Fase 8 — Robustez e entrega
 
-- [ ] **T-801** 🤖 e2e da Web completo no CI: 360 px, 200%, servidor mudo, alvos de 48 px.
+- [x] **T-801** 🤖 e2e da Web completo no CI: 360 px, 200%, celular deitado, servidor mudo, alvos de 48 px. *Pronto quando* todas as telas e perguntas são medidas nos cinco formatos, e nenhuma ação fica presa com o servidor mudo. O teclado aberto (RNF-02) não existe no Chromium: fica com o teste do Android.
 - [ ] **T-802** 🤖 e2e do Android no GitHub: sem rede, reinício, fuso, letra no máximo, temas.
 - [x] **T-803** 🤖 Medir com um ano de histórico (RNF-07, DEC-73). *Pronto quando* o teste do Android com 2.912 doses passa.
 - [ ] **T-804** 📱 TalkBack do login ao registro. *Pronto quando* o autor registra uma dose sem olhar a tela.

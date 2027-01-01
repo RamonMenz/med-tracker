@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -1380,9 +1380,9 @@ test('com zoom de 200% numa tela de 360 px, o cadastro inteiro cabe e se toca', 
     assert.deepEqual(await measureProblems(page), []);
   }));
 
-/** O que passa da largura da tela, tem texto cortado ou é menor que 48 × 48. */
+/** O que passa da largura da tela, tem texto cortado ou não oferece 48 × 48 livres ao toque. */
 const measureProblems = (page, area = '[role="main"]') =>
-  page.evaluate((selector) => {
+  page.evaluate(async (selector) => {
     const problems = [];
     const width = document.documentElement.clientWidth;
     // A tela anterior continua na página, escondida.
@@ -1390,20 +1390,182 @@ const measureProblems = (page, area = '[role="main"]') =>
     const [main, ...others] = visible(selector);
     if (!main || others.length > 0) return [`${others.length + (main ? 1 : 0)} telas à vista`];
     const bar = selector.includes('main') ? visible('[role="tablist"]') : [];
+    const nameOf = (element) => (element.getAttribute('aria-label') ?? element.textContent).slice(0, 40);
+    const touchable = [];
     for (const element of [main, ...bar].flatMap((part) => [...part.querySelectorAll('*')])) {
       const { left, right, width: own, height } = element.getBoundingClientRect();
       if (element.tagName === 'svg' && Math.round(own) !== Number(element.getAttribute('width'))) problems.push(`ícone com ${own} de largura`);
       if (own === 0 || element.closest('svg')) continue;
-      const name = (element.getAttribute('aria-label') ?? element.textContent).slice(0, 40);
+      const name = nameOf(element);
       if (left < -0.5 || right > width + 0.5) problems.push(`${name} sai da tela: ${left} a ${right}`);
       if (element.scrollWidth > element.clientWidth + 1 && element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA' && element.clientWidth > 0) {
         problems.push(`${name} não cabe: ${element.scrollWidth} em ${element.clientWidth}`);
       }
-      const isTouchable = ['button', 'radio', 'checkbox', 'tab'].includes(element.getAttribute('role')) || ['INPUT', 'TEXTAREA'].includes(element.tagName);
-      if (isTouchable && (own < 47.5 || height < 47.5)) problems.push(`${name} tem ${own} × ${height}`);
+      const isTouchable =
+        ['button', 'link', 'radio', 'checkbox', 'switch', 'tab'].includes(element.getAttribute('role')) || ['A', 'BUTTON', 'INPUT', 'TEXTAREA'].includes(element.tagName);
+      if (!isTouchable) continue;
+      if (own < 47.5 || height < 47.5) problems.push(`${name} tem ${own} × ${height}`);
+      // Desligado, não recebe o toque: dele só interessa o tamanho.
+      else if (!element.matches(':disabled, [aria-disabled="true"]')) touchable.push(element);
+    }
+    /** Quanto do controle responde ao toque, a partir do meio, até 24 px para cada lado. */
+    const freeArea = (element) => {
+      const { left, top, width: own, height } = element.getBoundingClientRect();
+      const [x, y] = [left + own / 2, top + height / 2];
+      const reach = (dx, dy) => {
+        let distance = 0;
+        while (distance < 24 && element.contains(document.elementFromPoint(x + dx * distance, y + dy * distance))) distance += 1;
+        return distance;
+      };
+      return [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)];
+    };
+    // Cada um é trazido à vista, como quem rola a tela, e o que está por cima dele ou o corta é descontado.
+    for (const element of touchable) {
+      let free = [0, 0];
+      // As doses que chegam e as linhas que o Histórico troca empurram o controle: aí ele é trazido de novo.
+      for (let attempt = 0; attempt < 20 && element.isConnected && Math.min(...free) < 47; attempt += 1) {
+        element.scrollIntoView({ block: 'center', behavior: 'instant' });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        free = freeArea(element);
+      }
+      if (element.isConnected && Math.min(...free) < 47) problems.push(`${nameOf(element)} só tem ${free.join(' × ')} livres ao toque`);
     }
     return [...new Set(problems)];
   }, area);
+
+/** RNF-02. O zoom de 200% deixa a página com metade da largura e da altura. */
+const SHAPES = { 'em pé': [360, 740], 'em pé, 200%': [180, 370], deitado: [740, 360], 'deitado, 200%': [370, 180], computador: [1280, 800] };
+
+test('todas as telas e perguntas cabem e se tocam: em pé, deitado, no computador e com zoom de 200%', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    const found = [];
+    const measured = new Set();
+    /** `name` é o arquivo da tela em `app/`, ou o título da pergunta. */
+    async function measure(name, area) {
+      for (const [shape, [width, height]] of Object.entries(SHAPES)) {
+        await page.setViewportSize({ width, height });
+        for (const problem of await measureProblems(page, area)) found.push(`${name}, ${shape}: ${problem}`);
+        if (process.env.E2E_CAPTURES) await page.screenshot({ path: `${process.env.E2E_CAPTURES}/${name.replace(/[^\p{L}\d]+/gu, '-')}-${width}.png` });
+      }
+      await page.setViewportSize({ width: 360, height: 740 });
+      measured.add(name);
+    }
+    const act = (name) => page.getByRole('button', { name, exact: true });
+    const heading = (name) => page.getByRole('heading', { name, exact: true }).waitFor();
+    /** Um toque a menos de 1 s de outro não registra nada (DEC-53). */
+    const pause = () => page.waitForTimeout(1100);
+    /** Abre a pergunta, mede e desiste dela. */
+    async function measureQuestion(title, opener, prepare = () => undefined) {
+      await opener.click();
+      const question = page.getByRole('dialog', { name: title, exact: true });
+      await question.waitFor();
+      await prepare(question);
+      await measure(title, '[role="dialog"]');
+      await page.keyboard.press('Escape');
+      await question.waitFor({ state: 'detached' });
+    }
+
+    await signIn(page).waitFor();
+    await measure('(auth)/sign-in');
+    await page.goto(`${origin}/privacy`);
+    await heading('Política de privacidade');
+    await measure('privacy');
+    await page.goto(`${origin}/nao-existe`);
+    await heading('Página não encontrada');
+    await measure('+not-found');
+    await act('Ir para o início').click();
+    await signIn(page).click();
+    await consent(page).waitFor();
+    await measure('consent');
+    await measureQuestion('Sair sem autorizar?', act('Não autorizo'));
+    await consent(page).click();
+    await next(page).click();
+    await start(page).waitFor();
+    await measure('onboarding');
+    await start(page).click();
+    await home(page).waitFor();
+    await measure('(app)/(tabs)/index');
+
+    const [uid] = await readUserIds();
+    const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+    const longName = 'Remédio de nome bem comprido 0,5 mg/mL';
+    await seedMedication(uid, 'A', longName, '20 gotas em meio copo de água', ['06:00', '23:50']);
+    await seedMedication(uid, 'C', 'Remédio C', '1 sachê', [], 'asNeeded');
+    await heading('Se necessário');
+    await measure('(app)/(tabs)/index');
+    await measureQuestion('Registrar antes do horário?', act(`Tomei, ${longName}, 23:50`));
+    await pause();
+    await measureQuestion('Quando você tomou?', act(`Tomei, ${longName}, 06:00`), (question) => question.getByRole('button', { name: 'Outro horário' }).click());
+    await pause();
+    await act(`Pular, ${longName}, 06:00`).click();
+    await pause();
+    await act(`Corrigir, ${longName}, 06:00`).click();
+    await heading('Corrigir registro');
+    await page.getByRole('radio', { name: 'Tomada' }).click();
+    await measure('(app)/dose/[id]');
+    await measureQuestion('Apagar este registro?', act('Apagar registro'));
+
+    await page.goto(`${origin}/slot/${today}/2350`);
+    await heading('Doses do horário');
+    await act(`Tomei, ${longName}, 23:50`).waitFor();
+    await measure('(app)/slot/[day]/[time]');
+    await page.goto(`${origin}/history/${today}`);
+    await heading('Doses do dia');
+    await act(`Tomei, ${longName}, 23:50`).waitFor();
+    await measure('(app)/history/[day]');
+
+    await page.goto(`${origin}/history`);
+    await page.getByRole('button', { name: /^Abrir / }).first().waitFor();
+    await measure('(app)/(tabs)/history');
+    await measureQuestion('Filtrar por remédio', page.getByRole('button', { name: /^Filtrar por remédio\. / }));
+
+    await medications(page).click();
+    await addNew(page).waitFor();
+    await measure('(app)/(tabs)/medications');
+    await addNew(page).click();
+    await option(page, 'Em horários fixos').click();
+    await option(page, 'Só em alguns dias').click();
+    await measure('(app)/medications/new');
+    await page.goBack();
+    await page.getByRole('button', { name: `Mudar, ${longName}` }).click();
+    await act('Encerrar uso').waitFor();
+    await measure('(app)/medications/[id]');
+    await measureQuestion(`Encerrar o uso de ${longName}?`, act('Encerrar uso'));
+    await measureQuestion(`Apagar ${longName}?`, act('Apagar remédio'));
+    await page.goBack();
+
+    await settings(page).click();
+    await leave(page).waitFor();
+    await measure('(app)/(tabs)/settings');
+    await measureQuestion('Exportar o histórico', act('Exportar o histórico'), () => option(page, 'Escolher os dias').click());
+    await act('Rever como funciona').click();
+    await heading('Como funciona');
+    await measure('(app)/how-it-works');
+    await back(page).click();
+
+    // Com algo por enviar, sair pergunta.
+    await context.setOffline(true);
+    await register(page, 'Remédio perdido');
+    await settings(page).click();
+    await measureQuestion('Há registros não enviados', leave(page));
+    await context.setOffline(false);
+
+    // A exclusão que para no meio tem a própria tela.
+    await context.route(/documents.*:runQuery/, (route) => route.abort('internetdisconnected'));
+    await measureQuestion('Excluir a conta para sempre?', erase(page));
+    await erase(page).click();
+    await eraseForever(page).click();
+    await keepErasing(page).waitFor({ timeout: 60_000 });
+    await measure('delete-account');
+
+    assert.deepEqual(found, []);
+    // Tela nova sem medida reprova aqui.
+    const routes = (await readdir('app', { recursive: true })).filter((file) => file.endsWith('.tsx') && !file.endsWith('_layout.tsx')).map((file) => file.slice(0, -'.tsx'.length));
+    assert.ok(routes.length > 10);
+    assert.deepEqual(routes.filter((route) => !measured.has(route)), [], 'toda tela é medida');
+  }, { timezoneId });
+});
 
 test('excluir a conta: sem internet não apaga nada, interrompida continua, e no fim não sobra nada', () =>
   withPage(async ({ context, page }) => {
@@ -1533,6 +1695,73 @@ test('com os servidores fora do ar ou mudos, o app abre em até 10 s na mesma co
       await context.unrouteAll();
     }
   }));
+
+test('com o banco e o login mudos, nada fica preso: autorizar, registrar, exportar, apagar, excluir e sair respondem', () => {
+  const timezoneId = middayZone();
+  return withPage(async ({ context, page }) => {
+    // Aceitam o pedido e nunca respondem, como com sinal fraco.
+    const silence = async () => {
+      await context.route(`${DATABASE}/**`, () => undefined);
+      await context.route(AUTH_EMULATOR, () => undefined);
+    };
+    const act = (name) => page.getByRole('button', { name, exact: true });
+    const alert = (text) => page.getByRole('alert').getByText(text);
+    /** Faz e espera a resposta na tela, no prazo do plano: 10 s, com folga para a máquina. */
+    async function answers(description, run, answer, limit = 12_000) {
+      const startedAt = Date.now();
+      await run();
+      await answer.waitFor({ timeout: limit });
+      process.stdout.write(`# servidor mudo, ${description}: ${((Date.now() - startedAt) / 1000).toFixed(1)} s\n`);
+    }
+
+    await signIn(page).click();
+    await consent(page).click();
+    await silence();
+    await answers('autorizar', () => next(page).click(), alert('O servidor não respondeu. Verifique a conexão e tente de novo.'));
+    await context.unrouteAll();
+    assert.equal(await readProfile(), null, 'o aceite sem resposta não fica na fila');
+    await next(page).click();
+    await start(page).click();
+    await home(page).waitFor();
+
+    const [uid] = await readUserIds();
+    await seedMedication(uid, 'A', 'Remédio A', '1 comprimido', ['06:00']);
+    await seedMedication(uid, 'B', 'Remédio B', '5 ml', ['07:00']);
+    const everything = await readAccount(uid);
+    await act('Pular, Remédio B, 07:00').waitFor();
+    await silence();
+    await answers('abrir', () => page.reload(), act('Pular, Remédio A, 06:00'));
+    await answers('registrar', () => act('Pular, Remédio A, 06:00').click(), page.getByText('Pendente de sincronização'), 2_000);
+    await answers('Histórico', () => tab(page, 'Histórico').click(), page.getByText('O servidor ainda não respondeu. Esta lista pode estar incompleta.'));
+    await page.getByText(/^06:00: Remédio A/).filter({ visible: true }).first().waitFor();
+    await answers('Remédios', () => medications(page).click(), card(page, 'Remédio A'), 2_000);
+
+    await page.getByRole('button', { name: 'Mudar, Remédio A' }).click();
+    const erasing = page.getByRole('dialog', { name: 'Apagar Remédio A?' });
+    await act('Apagar remédio').click();
+    await answers('apagar um remédio', () => erasing.getByRole('button', { name: 'Apagar para sempre' }).click(), alert('Para apagar o remédio, é preciso estar conectado à internet. Nada foi apagado.'), 22_000);
+    await page.goBack();
+
+    await settings(page).click();
+    await act('Exportar o histórico').click();
+    await answers('exportar', () => act('Exportar').click(), page.getByRole('dialog').getByText(/^O servidor não respondeu\. O arquivo terá só o que está neste aparelho/));
+    await page.keyboard.press('Escape');
+    await erase(page).click();
+    await answers('excluir a conta', () => eraseForever(page).click(), alert('Para excluir a conta, é preciso estar conectado à internet. Nada foi apagado.'), 22_000);
+    await answers('sair', () => leave(page).click(), page.getByText(/^Ainda não chegaram ao servidor: /), 5_000);
+    await act('Continuar no app').click();
+    assert.deepEqual([await readAccount(uid), await readMarkedIds()], [everything, []]);
+
+    // Quando ele volta a responder, a dose sobe, uma vez, e nada do que foi recusado acontece depois.
+    await context.unrouteAll();
+    await page.reload();
+    await waitUntil('a dose no servidor', async () => (await readCollection(`users/${uid}/doses`)).length === 1, 60_000);
+    await tab(page, 'Hoje').click();
+    await page.getByText('Pendente de sincronização').waitFor({ state: 'detached', timeout: 60_000 });
+    assert.equal(await readMedications(uid), 'Remédio A,Remédio B');
+    assert.deepEqual([await readMarkedIds(), (await readSignInIds()).length], [[], 1]);
+  }, { timezoneId });
+});
 
 test('fechada e reaberta sem internet, a página abre na mesma conta', () =>
   withPage(async ({ context, page }) => {

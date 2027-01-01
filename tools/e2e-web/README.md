@@ -15,7 +15,9 @@ Gera a versão Web, abre no Chromium e confere, contra os emuladores de login e 
 - apagar um remédio com mais de 500 doses: diz quantas são, não apaga nada sem internet, continua ao abrir se parar no meio, não toca nos outros, e a mudança atrasada de outro aparelho é recusada com explicação;
 - excluir a conta não apaga nada sem internet, continua depois de interrompida e não deixa nada no banco, no login nem no navegador; o registro atrasado de outro aparelho é recusado;
 - quem entrou há mais tempo confirma a identidade antes, e quem não autoriza também pode excluir;
+- todas as telas e perguntas do app cabem e se tocam em cinco formatos: em pé (360 × 740), deitado (740 × 360), os dois com zoom de 200%, e no computador (1280 × 800). Cada botão ou campo precisa de 48 × 48 px livres, descontado o que o corta ou cobre. Uma tela nova em `app/` que não entre nesta volta reprova o teste;
 - com os servidores fora do ar ou mudos, o app abre em até 10 s, na mesma conta;
+- com eles mudos, autorizar, registrar, exportar, apagar um remédio, excluir a conta e sair respondem na tela, e nada do que foi recusado acontece depois;
 - fechada e reaberta sem internet, a página abre na mesma conta, e só arquivos do app ficam guardados;
 - o app guardado cede à versão nova, resiste a uma publicação pela metade, a sinal fraco e a um navegador sem espaço;
 - nenhum pedido sai do computador, fora uma imagem vazia do Google com que o SDK confere se há internet, nenhum erro fica sem tratamento e nada da conta vai para o console.
