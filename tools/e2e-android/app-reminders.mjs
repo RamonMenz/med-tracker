@@ -11,7 +11,7 @@ import {
   trayTexts, waitUntil,
 } from './alarms.mjs';
 import {
-  adb, findInSettings, find, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, setAirplaneMode, shell, shows, sleep, tap, until,
+  adb, findInSettings, find, isGone, KEYCODE_BACK, mark, pick, pixelsPerDp, press, quote, readBytes, readScreen, report, scrollDown, scrollUp, sdk, setAirplaneMode, shell, shows, sleep, tap, until,
 } from './device.mjs';
 
 const APK = process.env.E2E_APK;
@@ -118,15 +118,27 @@ const BLOCKED = 'Os lembretes não vão tocar: as notificações deste app estã
 const LATE = 'Os lembretes podem atrasar: falta permitir alarmes e lembretes no Android.';
 const DENY = /^Don.t allow$/i;
 const ALLOW = /^Allow$/i;
-/** Liga a primeira chave da tela do Android, que deve ser a deste app. */
-async function turnOnInSettings() {
+/** Liga ou desliga a primeira chave da tela do Android, que deve ser a deste app. */
+async function switchInSettings(isOn) {
   const theSwitch = (screen) => screen.find(({ isCheckable }) => isCheckable);
-  const screen = await until('a chave, na tela deste app', (elements) => theSwitch(elements)?.isChecked === false && shows(/med-tracker/)(elements));
+  const screen = await until('a chave, na tela deste app', (elements) => theSwitch(elements)?.isChecked === !isOn && shows(/med-tracker/)(elements));
   press(theSwitch(screen));
-  await until('a chave ligada', (elements) => theSwitch(elements)?.isChecked === true);
+  await until(`a chave ${isOn ? 'ligada' : 'desligada'}`, (elements) => theSwitch(elements)?.isChecked === isOn);
 }
 /** A pergunta do Android sobre as notificações. */
 const isAsking = (screen) => shows(ALLOW)(screen) && shows(DENY)(screen);
+
+async function refuseTwice() {
+  await tap('Ligar lembretes', isAsking);
+  capture('permissao-do-android');
+  await tap(DENY, shows(BLOCKED));
+  capture('bloqueados');
+  assert.ok(!shows(INVITE)(readScreen()));
+
+  // Negada de novo, o Android não pergunta mais: o botão passa a abrir as configurações dele.
+  await tap('Permitir notificações', isAsking);
+  await tap(DENY, (screen) => shows(BLOCKED)(screen) && !isAsking(screen));
+}
 
 test('RF-30 e RF-36: o convite pede a permissão só depois do toque; negada, Hoje diz e leva a ela', async () => {
   for (const id of ['A', 'B', 'C', 'D']) await seedMedication(id);
@@ -137,26 +149,36 @@ test('RF-30 e RF-36: o convite pede a permissão só depois do toque; negada, Ho
   assert.ok(!isAsking(readScreen()), 'o Android só pergunta depois do toque');
   assert.deepEqual(readAlarms(), []);
 
-  await tap('Ligar lembretes', isAsking);
-  capture('permissao-do-android');
-  await tap(DENY, shows(BLOCKED));
-  capture('bloqueados');
-  assert.ok(!shows(INVITE)(readScreen()));
-
-  // Negada de novo, o Android não pergunta mais: o botão passa a abrir as configurações dele.
-  await tap('Permitir notificações', isAsking);
-  await tap(DENY, (screen) => shows(BLOCKED)(screen) && !isAsking(screen));
+  if (sdk() < 33) {
+    // Antes do Android 13, não há o que pedir: eles já vêm permitidos, e só as configurações bloqueiam.
+    await tap('Ligar lembretes', isGone(INVITE));
+    await waitUntil('o aviso agendado', () => readAlarms().length === 1);
+    shell('am', 'start', '-W', '-a', 'android.settings.APP_NOTIFICATION_SETTINGS', '--es', 'android.provider.extra.APP_PACKAGE', PACKAGE);
+    await switchInSettings(false);
+    await openToday();
+    await until('o aviso de bloqueio', shows(BLOCKED));
+    capture('bloqueados');
+  } else {
+    await refuseTwice();
+  }
   await tap('Permitir notificações', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
   await sleep(2000);
   capture('configuracoes-de-notificacoes');
   report(readScreen().flatMap(({ names }) => names).join(' | '));
-  await turnOnInSettings();
+  await switchInSettings(true);
   await sleep(1500);
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('de volta a Hoje, sem o aviso', (screen) => shows(HOME)(screen) && !shows(BLOCKED)(screen));
 });
 
 test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dada, passam a exatos', async () => {
+  if (sdk() < 31) {
+    // Antes do Android 12, essa permissão não existe, e nada pode atrasar por falta dela.
+    await waitUntil('o aviso agendado, com hora exata', () => readAlarms().length === 1 && readAlarms()[0].isExact);
+    await findInSettings(REMINDERS_ON);
+    assert.ok(isGone(LATE)(readScreen()));
+    return;
+  }
   await waitUntil('o aviso agendado, sem hora exata', () => readAlarms().length === 1 && !readAlarms()[0].isExact);
   await tap('Ajustes', shows('Lembretes neste celular'));
   await until('o motivo do atraso', shows(LATE), { act: scrollDown });
@@ -165,7 +187,7 @@ test('RF-36: sem a permissão de alarmes, eles são inexatos, e Ajustes diz; dad
   await tap('Permitir alarmes', (screen) => screen.some(({ package: owner }) => owner === SETTINGS));
   await sleep(2000);
   capture('configuracoes-de-alarmes');
-  await turnOnInSettings();
+  await switchInSettings(true);
   await sleep(1500);
   shell('input', 'keyevent', KEYCODE_BACK);
   await until('de volta a Ajustes, sem o aviso', (screen) => shows(REMINDERS_ON)(screen) && !shows(LATE)(screen), { act: scrollUp });
@@ -294,7 +316,16 @@ test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque 
     await prepare();
     await advanceTo(alarms()[0]);
     await tapReminder(time);
-    await until(`${state}: as doses das ${time}`, showsSlot(today(), time), { timeout: 90_000 });
+    const tapped = Date.now();
+    await until(`${state}: as doses das ${time}`, showsSlot(today(), time), {
+      timeout: 90_000,
+      act: (screen) => {
+        // Visto no Android 10, logo depois de mudar o tamanho da tela: o toque vale, e o painel fica aberto por cima do app.
+        if (Date.now() - tapped < 15_000 || !shows(/^(Manage|Clear all)$/i)(screen)) return;
+        report(`${state}: o painel de avisos continuou aberto depois do toque`);
+        shell('cmd', 'statusbar', 'collapse');
+      },
+    });
     capture(`toque-${state}`);
     realTime();
     await tap(button, shows(`Corrigir, Remedio${id}, ${time}`));
@@ -330,8 +361,9 @@ test('RF-32 e META-1: tocar no aviso abre as doses do horário, e mais um toque 
       }, takeG(time), 'G');
     }
     assert.equal(processId(), before, 'o app continuou no mesmo processo');
-    report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch/.test(line) && line.includes(PACKAGE)).slice(-3).join('\n# '));
   } finally {
+    // Quando o Android refez a tela, e em que ordem.
+    report(shell('logcat', '-d', '-b', 'events').split('\n').filter((line) => /relaunch|resume_activity|resume_called|destroy/.test(line) && line.includes(PACKAGE)).slice(-20).join('\n# '));
     shell('wm', 'density', 'reset');
   }
 });

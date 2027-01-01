@@ -1,6 +1,8 @@
 # Teste no emulador Android
 
-Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
+Compila o APK, instala em oito emuladores e confere, só com `adb`: cada um dos três grupos abaixo roda no Android 14 e no Android 10, o mais antigo que o app promete. O das telas ocupa dois em cada versão, um por formato.
+
+O Android 10 não tem permissão de notificações (veio no 13) nem de alarmes (veio no 12). Nele, os testes conferem que os avisos já vêm permitidos e exatos, e que bloqueá-los nas configurações aparece em Hoje.
 
 `e2e.mjs`, o app:
 
@@ -34,6 +36,11 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - o aviso aparece com o app aberto, e os alarmes voltam depois de uma parada forçada;
 - sair da conta tira os avisos da agenda e da barra.
 
+`screens.mjs`, todas as telas e perguntas do app:
+
+- em pé, com o tema escuro, e com o celular deitado, com o tema claro; nos dois, com a letra no máximo e 360 dp na menor medida: nada sai para os lados, e o que se toca tem 48 dp; tela nova sem medida reprova;
+- girar o celular no meio do cadastro não perde o que foi escrito, e o teclado deitado não cobre o campo.
+
 `reminders.mjs`, a parte nativa dos lembretes, com o app fechado:
 
 - adiar funciona por horário, quantas vezes for preciso, sem abrir o app;
@@ -41,7 +48,7 @@ Compila o APK, instala em dois emuladores (Android 14) e confere, só com `adb`.
 - um aviso entregue depois da meia-noite é da dose de ontem;
 - a agenda segue a hora local depois de mudar o fuso, atualizar o app e reiniciar o celular, com 400 avisos.
 
-Os dois adiantam o relógio em vez de esperar: não medem o atraso por economia de energia.
+Os dois de lembretes adiantam o relógio em vez de esperar: não medem o atraso por economia de energia.
 
 O login e o banco são os emuladores do Firebase: veja [app ligado aos emuladores](../emulators/README.md).
 

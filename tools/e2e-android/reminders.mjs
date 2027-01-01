@@ -201,7 +201,9 @@ test('atualizar o app e reiniciar o celular em outro fuso, com 400 avisos', asyn
   await waitUntil('a agenda foi refeita depois da atualização, sem abrir o app', () => wallTimes() === planned);
   assert.equal(old[0] - alarms()[0], HOUR, 'uma hora antes, no fuso novo');
 
+  // O Android 10 religa no fuso que ficou gravado; o emulador do 14, em UTC (visto na T-106).
   const before = offset();
+  shell('setprop', 'persist.sys.timezone', 'Etc/GMT+1');
   try {
     shell('svc', 'power', 'reboot');
   } catch {
@@ -223,7 +225,6 @@ test('atualizar o app e reiniciar o celular em outro fuso, com 400 avisos', asyn
   }
   await becomeRoot();
   await waitUntil('a agenda foi refeita depois do reinício, sem abrir o app', () => wallTimes() === planned, 150_000);
-  // Visto na T-106: o emulador liga em UTC, seja qual for o fuso de antes.
   report(`diferença para o UTC: ${before / HOUR} h antes de reiniciar, ${offset() / HOUR} h depois`);
   assert.notEqual(offset(), before, 'o fuso mudou com o celular desligado');
 });

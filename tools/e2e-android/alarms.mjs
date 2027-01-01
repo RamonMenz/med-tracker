@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { adb, becomeRoot, readBytes, report, shell, sleep } from './device.mjs';
+import { adb, becomeRoot, readBytes, report, sdk, shell, sleep } from './device.mjs';
 
 const { android, name, scheme } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
 export const PACKAGE = android.package;
@@ -65,8 +65,11 @@ const isRunning = () => shell(`pidof ${PACKAGE} || true`).trim() !== '';
 export async function closeApp() {
   shell('input', 'keyevent', '3');
   await sleep(2500);
-  shell('am', 'kill', PACKAGE);
-  await waitUntil('o app está fechado', () => !isRunning(), 20_000);
+  await waitUntil('o app está fechado', () => {
+    // De novo a cada vez: o Android não encerra quem ainda está terminando algo.
+    shell('am', 'kill', PACKAGE);
+    return !isRunning();
+  });
 }
 
 /** Relógio 3 s antes do instante, para o alarme vencer de verdade. */
@@ -82,8 +85,9 @@ export async function installApp(apk, { hasPermissions = true } = {}) {
   await becomeRoot();
   adb('install', '-r', apk);
   shell('pm', 'clear', PACKAGE);
-  shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', hasPermissions ? 'allow' : 'default');
-  if (hasPermissions) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
+  // Antes do Android 12 e do 13, elas não existem, e o que pedem já vem permitido.
+  if (sdk() >= 31) shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', hasPermissions ? 'allow' : 'default');
+  if (sdk() >= 33 && hasPermissions) shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
 }
 
 /** O relógio e o fuso passam a ser do teste. */
