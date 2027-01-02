@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "npx expo export -p web && node tools/firebase-check/export.mjs",
+  "buildCommand": "npx expo export -p web && node tools/firebase-check/export.mjs && node tools/signing-key/export.mjs",
   "outputDirectory": "dist",
   "git": {
     "deploymentEnabled": {

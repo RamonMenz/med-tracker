@@ -17,11 +17,13 @@ export const openLink = (link) =>
   shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', quote(link), PACKAGE);
 export const setSystemTheme = (theme) => shell('cmd', 'uimode', 'night', theme === 'escuro' ? 'yes' : 'no');
 
+/** Horas que o aparelho está à frente do UTC. */
+let zoneOffset = 0;
 /** Há doses às 00:00 e às 23:59: perto da meia-noite, o app não pergunta nada, e a que falta já passou. */
 function setClockToMidday() {
-  const offset = 12 - new Date().getUTCHours();
+  zoneOffset = 12 - new Date().getUTCHours();
   // Nestes nomes o sinal é ao contrário.
-  const zone = `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+  const zone = `Etc/GMT${zoneOffset > 0 ? '-' : '+'}${Math.abs(zoneOffset)}`;
   shell('settings', 'put', 'global', 'auto_time_zone', '0');
   shell('cmd', 'alarm', 'set-timezone', zone);
   assert.match(shell('date', '+%H').trim(), /^1[23]$/, `o aparelho deveria estar em ${zone}`);
@@ -71,6 +73,8 @@ export async function readUid() {
 }
 
 export const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+/** O dia no aparelho. O do UTC vira no meio do teste, e as doses de ontem cairiam em hoje. */
+export const dayAgo = (days) => new Date(Date.now() - days * 86_400_000 + zoneOffset * 3_600_000).toISOString().slice(0, 10);
 export const text = (value) => ({ stringValue: value });
 export const none = { nullValue: null };
 
@@ -91,7 +95,7 @@ export const seedMedication = (id, name) =>
 export const seedSchedule = (id, start, times) =>
   saveOnServer(`schedules/agenda-${id}-${start}`, {
     medicationId: text(id), kind: text(times.length ? 'fixed' : 'stopped'), doseLabel: text('1comprimido'), times: { arrayValue: { values: times.map(text) } },
-    weekdays: none, intervalHours: none, effectiveFrom: text(`${daysAgo(start).slice(0, 10)}T00:00`), endDate: none, createdAt: { timestampValue: daysAgo(start) },
+    weekdays: none, intervalHours: none, effectiveFrom: text(`${dayAgo(start)}T00:00`), endDate: none, createdAt: { timestampValue: daysAgo(start) },
   });
 
 /** Letra no máximo do Android 14 e tela de 360 dp de largura. */

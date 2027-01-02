@@ -7,10 +7,27 @@ export const KEYCODE_BACK = '4';
 /** Login e banco, no computador. */
 const EMULATOR_PORTS = ['9099', '8080'];
 
-export const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-export const shell = (...args) => adb('shell', ...args);
-export const readBytes = (...command) => execFileSync('adb', ['exec-out', ...command], { maxBuffer: 64 * 1024 * 1024 });
 export const report = (text) => process.stdout.write(`# ${text}\n`);
+
+const ADB_TIMEOUT = 180_000;
+/**
+ * Às vezes, um comando nunca responde: sem limite, o teste ficava parado até o GitHub o cancelar. Um gesto conta
+ * como perdido, e quem o pediu já repete o que não surtiu efeito. O resto é pedido de novo, uma vez.
+ */
+function runAdb(args, options = {}, isRetry = false) {
+  try {
+    return execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024, timeout: ADB_TIMEOUT, killSignal: 'SIGKILL', ...options });
+  } catch (error) {
+    if (error.code !== 'ETIMEDOUT') throw error;
+    report(`o adb não respondeu em ${ADB_TIMEOUT / 1000} s: ${args.join(' ')}`);
+    if (args[0] === 'shell' && args[1] === 'input') return '';
+    if (isRetry) throw error;
+    return runAdb(args, options, true);
+  }
+}
+export const adb = (...args) => runAdb(args, { encoding: 'utf8' });
+export const shell = (...args) => adb('shell', ...args);
+export const readBytes = (...command) => runAdb(['exec-out', ...command]);
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** `adb shell` junta os argumentos numa linha só: sem aspas, `&` e `?` seriam lidos pelo shell. */
 export const quote = (text) => `'${text}'`;

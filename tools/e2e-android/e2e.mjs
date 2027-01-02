@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, afterEach, before, test } from 'node:test';
 
 import {
-  APP_NAME, capture, closeApp, CONSENT, countOnServer, DATABASE, daysAgo, EVIDENCE, failRealSignIn, HOME, none, openApp, openLink, PACKAGE, prepareDevice, readUid,
+  APP_NAME, capture, closeApp, CONSENT, countOnServer, DATABASE, dayAgo, EVIDENCE, failRealSignIn, HOME, none, openApp, openLink, PACKAGE, prepareDevice, readUid,
   SCHEME, seedMedication, seedSchedule, setSystemTheme, SIGN_IN, text, withLargestText,
 } from './app.mjs';
 import {
@@ -797,7 +797,7 @@ async function seedYear() {
     await seedMedication(id, `Remedio${id}`);
     await seedSchedule(id, YEAR_DAYS - 1, times);
     for (let days = 1; days < YEAR_DAYS; days += 1) {
-      const day = daysAgo(days).slice(0, 10);
+      const day = dayAgo(days);
       for (const time of times) {
         const moment = { timestampValue: `${day}T${time}:00Z` };
         writes.push({

@@ -355,7 +355,7 @@ O limite é de 50 mil por dia no projeto: por volta de 40 pessoas ativas. Basta 
 |---|---|---|---|---|
 | Local e CI | qualquer | Emuladores, projeto `demo-med-tracker` | Playwright | Emulador |
 | Teste | `staging` | Projeto de teste | Vercel, fechada por login (DEC-83) | APK feito no GitHub, com pacote próprio (DEC-82 e DEC-85) |
-| Produção | `main` | Projeto de produção | Vercel | APK interno; Play Store depois |
+| Produção | `main` | Projeto de produção | Vercel | APK feito no GitHub, com a chave do autor (DEC-87); Play Store depois |
 
 - O PR precisa de CI verde. Depois que a proteção de branch existir, isso é obrigatório.
 - As rules são publicadas à mão, primeiro no projeto de teste, e **antes** do app que depende delas.

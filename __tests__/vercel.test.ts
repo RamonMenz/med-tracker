@@ -9,7 +9,7 @@ it.each(['/', '/history', '/medications/A', '/slot/2026-12-31/0800', '/day/2026-
 });
 
 // Um arquivo que não existe mais precisa dar erro: a página do app no lugar dele quebraria quem está na versão anterior.
-it.each(['/app-sw.js', '/_expo/static/js/web/entry-0a1b.js', '/favicon.ico', '/conferencia/index.html', '/conferencia/config.json'])(
+it.each(['/app-sw.js', '/_expo/static/js/web/entry-0a1b.js', '/favicon.ico', '/conferencia/index.html', '/conferencia/config.json', '/chave/index.html'])(
   '%s é arquivo',
   (address) => expect(opensApp(address)).toBe(false),
 );
