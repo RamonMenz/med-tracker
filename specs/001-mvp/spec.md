@@ -1,6 +1,6 @@
 # Especificação 001 — MVP: lembrar e registrar doses
 
-**Situação:** proposta, aguardando revisão do autor.
+**Situação:** aprovada pelo autor em 28/12/2026 (T-001). O que já está pronto e o que falta estão nas [tarefas](./tasks.md).
 
 **Documentos:** [constituição](../../constitution.md) · [plano](./plan.md) · [modelo de dados](./data-model.md) · [tarefas](./tasks.md) · [decisões, riscos e glossário](./decisions.md)
 
