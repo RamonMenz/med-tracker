@@ -14,6 +14,8 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { useSignOut } from '@/features/auth/useSignOut';
 import { NOT_MEDICAL_ADVICE } from '@/lib/legal';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 export default function SettingsRoute() {
   const router = useRouter();
   const { user } = useSession();

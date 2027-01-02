@@ -5,6 +5,8 @@ import { useLocalNow } from '@/features/clock/useLocalNow';
 import { useNewMedication } from '@/features/medications/useNewMedication';
 import { useReturnTo } from '@/features/navigation/useReturnTo';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 export default function NewMedicationRoute() {
   const leave = useReturnTo('/medications');
   const today = useLocalNow().slice(0, 10);

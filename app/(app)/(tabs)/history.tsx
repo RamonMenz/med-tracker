@@ -16,6 +16,8 @@ import { useHistory } from '@/features/doses/useHistory';
 import { useHistoryFilter } from '@/features/doses/useHistoryFilter';
 import type { LocalDay } from '@/types/models';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 const GAP_MESSAGES: Record<HistoryGap, string> = {
   failed: 'Não foi possível ler todos os registros. Esta lista pode estar incompleta.',
   unconfirmed: 'O servidor ainda não respondeu. Esta lista pode estar incompleta.',

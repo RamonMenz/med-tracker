@@ -13,6 +13,8 @@ import { useLocalNow } from '@/features/clock/useLocalNow';
 import { groupMedications } from '@/features/medications/medication-groups';
 import { useMedications } from '@/features/medications/MedicationsProvider';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 const SECTIONS = [
   { stage: 'inUse', title: 'Em uso' },
   { stage: 'upcoming', title: 'Começam depois' },

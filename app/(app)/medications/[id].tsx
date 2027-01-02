@@ -7,6 +7,8 @@ import { Text } from '@/components/ui/Text';
 import { useMedications } from '@/features/medications/MedicationsProvider';
 import { useReturnTo } from '@/features/navigation/useReturnTo';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 export default function ChangeMedicationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const leave = useReturnTo('/medications');
