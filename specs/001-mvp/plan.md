@@ -2,7 +2,7 @@
 
 Diz **como** cumprir a [spec](./spec.md), dentro da [constituição](../../constitution.md). Dados e rules estão no [modelo de dados](./data-model.md).
 
-**Situação:** proposta. Não há código ainda. Neste documento, "verificado" quer dizer lido no código, na documentação oficial ou executado; o resto está marcado como hipótese.
+**Situação:** aprovado pelo autor em 28/12/2026 (T-001) e já no código, das fases 1 a 7; o que falta está nas [tarefas](./tasks.md). Neste documento, "verificado" quer dizer lido no código, na documentação oficial ou executado; o resto está marcado como hipótese.
 
 ## 1. Tecnologia
 

@@ -7,7 +7,8 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 ## Situação
 
 - O projeto segue **Spec-Driven Development (SDD)**: primeiro as especificações, depois o código.
-- As especificações do MVP foram **aprovadas**. As telas e os lembretes estão no código e passam nos testes com emuladores. Falta ligar a um projeto real do Firebase e conferir no celular.
+- As especificações do MVP foram **aprovadas**. As telas e os lembretes estão no código e passam nos testes com emuladores. O projeto Firebase de teste está ligado, e o login já funcionou num celular. Faltam o teste de um dia inteiro no aparelho e a produção.
+- O que falta está nas [tarefas](./specs/001-mvp/tasks.md). O [balanço de 29/12/2026](./docs/status-2026-12-29.md) traz, no topo, o que mudou desde então.
 - "med-tracker" é um nome provisório: o **nome comercial ainda não foi decidido**.
 
 ## Por onde ler
@@ -17,6 +18,7 @@ O app lembra e registra. Ele não indica remédio nem dose e não substitui o m�
 3. [Plano técnico](./specs/001-mvp/plan.md) e [modelo de dados](./specs/001-mvp/data-model.md): como será feito.
 4. [Tarefas](./specs/001-mvp/tasks.md): a ordem do trabalho.
 5. [Decisões, riscos e glossário](./specs/001-mvp/decisions.md).
+6. [CLAUDE.md](./CLAUDE.md): como trabalhar no repositório, inclusive com sessões em paralelo.
 
 ## Como rodar
 
