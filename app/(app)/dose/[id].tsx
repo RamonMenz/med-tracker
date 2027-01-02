@@ -8,6 +8,8 @@ import { Text } from '@/components/ui/Text';
 import { DosesWithId, useDoses } from '@/features/doses/DosesProvider';
 import { useReturnTo } from '@/features/navigation/useReturnTo';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 /** Corrige um registro, de qualquer dia. */
 export default function CorrectDoseRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();

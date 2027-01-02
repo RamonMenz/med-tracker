@@ -19,6 +19,8 @@ import { groupMedications } from '@/features/medications/medication-groups';
 import { useMedications } from '@/features/medications/MedicationsProvider';
 import { describeDay } from '@/lib/calendar';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 /** A tela inicial. */
 export default function TodayRoute() {
   const router = useRouter();

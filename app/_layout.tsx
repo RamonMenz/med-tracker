@@ -1,7 +1,8 @@
 import '../global.css';
 
-import { Stack } from 'expo-router';
+import { type ErrorBoundaryProps, Stack } from 'expo-router';
 
+import { ErrorScreen } from '@/components/ui/ErrorScreen';
 import { Loading } from '@/components/ui/Loading';
 import { SystemBars } from '@/components/ui/SystemBars';
 import { AccountDeletionProvider } from '@/features/account-deletion/AccountDeletionProvider';
@@ -30,6 +31,19 @@ export default function RootLayout() {
           </AccountDeletionProvider>
         </ConsentProvider>
       </SessionProvider>
+    </ThemePreferenceProvider>
+  );
+}
+
+/**
+ * Entra no lugar de tudo o que está acima, provedores inclusive. O do tema volta aqui porque a falha pode ter vindo
+ * antes de a escolha ser aplicada, e a Web ficaria clara num aparelho escuro.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return (
+    <ThemePreferenceProvider>
+      <SystemBars />
+      <ErrorScreen {...props} />
     </ThemePreferenceProvider>
   );
 }

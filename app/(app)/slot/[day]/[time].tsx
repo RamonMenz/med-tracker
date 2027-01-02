@@ -16,6 +16,8 @@ import { useReturnTo } from '@/features/navigation/useReturnTo';
 import { timeOfSlotPath } from '@/features/reminders/slot-path';
 import { describeDay } from '@/lib/calendar';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 /** As doses de um horário: é o que a notificação abre (RF-32). */
 export default function SlotRoute() {
   const { day, time: path } = useLocalSearchParams<{ day: string; time: string }>();

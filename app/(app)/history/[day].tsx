@@ -16,6 +16,8 @@ import { useMedications } from '@/features/medications/MedicationsProvider';
 import { useReturnTo } from '@/features/navigation/useReturnTo';
 import { describeDay } from '@/lib/calendar';
 
+export { ErrorScreen as ErrorBoundary } from '@/components/ui/ErrorScreen';
+
 /** Um dia do Histórico, para registrar e corrigir. */
 export default function HistoryDayRoute() {
   const { day } = useLocalSearchParams<{ day: string }>();
